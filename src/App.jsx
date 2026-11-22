@@ -1,15 +1,19 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import MainLayout from './components/layout/MainLayout';
 import Dashboard from './pages/dashboard/Dashboard';
-
+import { IncidentsProvider } from './context/IncidentsContext.jsx';
+import Reports from './pages/dashboard/Reports';
+import IncidentDetails from './pages/dashboard/IncidentDetails';
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route element={<MainLayout />}>
-          <Route path="dashboard" element={<Dashboard />} />
-          <Route path="reports" element={<h1 className="text-2xl font-semibold text-fog-silver">Reports</h1>} />
+    <IncidentsProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route element={<MainLayout />}>
+            <Route path="dashboard" element={<Dashboard />} />
+            <Route path="reports" element={<Reports />} />
+            <Route path="reports/:id" element={<IncidentDetails />} />
           <Route path="map" element={<h1 className="text-2xl font-semibold text-fog-silver">Map</h1>} />
           <Route path="assistance" element={<h1 className="text-2xl font-semibold text-fog-silver">Assistance</h1>} />
           <Route path="volunteers" element={<h1 className="text-2xl font-semibold text-fog-silver">Volunteers</h1>} />
@@ -19,6 +23,7 @@ function App() {
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </BrowserRouter>
+    </IncidentsProvider>
   );
 }
 

@@ -1,0 +1,125 @@
+import { useState, useEffect,useCallback } from 'react';
+import {
+  initializeIncidents,
+  getAllIncidents,
+  getIncidentById,
+  createIncident,
+  updateIncident,
+  deleteIncident,
+} from '../services/incidentsService';
+import { IncidentsContext } from './incidentsContext';
+
+export const IncidentsProvider = ({ children }) => {
+  const [incidents, setIncidents] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadIncidents = async () => {
+      try {
+        setIsLoading(true);
+        setError(null);
+        await initializeIncidents();
+        if (!mounted) return;
+        const data = await getAllIncidents();
+        setIncidents(data);
+      } catch (err) {
+        if (!mounted) return;
+        setError(err.message ?? 'Failed to load incidents');
+      } finally {
+        if (mounted) setIsLoading(false);
+      }
+    };
+
+    loadIncidents();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const create = async (incident) => {
+    try {
+      setError(null);
+      const newIncident = await createIncident(incident);
+      setIncidents((prev) => [...prev, newIncident]);
+      return newIncident;
+    } catch (err) {
+      setError(err.message ?? 'Failed to create incident');
+      throw err;
+    }
+  };
+
+  const update = async (id, updates) => {
+    try {
+      setError(null);
+      const updatedIncident = await updateIncident(id, updates);
+      if (updatedIncident) {
+        setIncidents((prev) =>
+          prev.map((inc) => (inc.id === id ? updatedIncident : inc))
+        );
+      }
+      return updatedIncident;
+    } catch (err) {
+      setError(err.message ?? 'Failed to update incident');
+      throw err;
+    }
+  };
+
+  const remove = async (id) => {
+    try {
+      setError(null);
+      const deleted = await deleteIncident(id);
+      if (deleted) {
+        setIncidents((prev) => prev.filter((inc) => inc.id !== id));
+      }
+      return deleted;
+    } catch (err) {
+      setError(err.message ?? 'Failed to delete incident');
+      throw err;
+    }
+  };
+
+  const getById = useCallback(async (id) => {
+  try {
+    return await getIncidentById(id);
+  } catch (err) {
+    setError(err.message ?? 'Failed to get incident');
+    throw err;
+  }
+}, []);
+
+  const refresh = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await getAllIncidents();
+      setIncidents(data);
+    } catch (err) {
+      setError(err.message ?? 'Failed to refresh incidents');
+      throw err;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const value = {
+    incidents,
+    isLoading,
+    error,
+    create,
+    update,
+    remove,
+    getById,
+    refresh,
+  };
+
+  return (
+    <IncidentsContext.Provider value={value}>
+      {children}
+    </IncidentsContext.Provider>
+  );
+};
+

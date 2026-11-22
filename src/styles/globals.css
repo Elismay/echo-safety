@@ -1,13 +1,14 @@
 @import "tailwindcss";
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap");
 
 @theme {
   /* ===== Echo Safety — Blue Rainy Sky Liquid Glass Color Palette ===== */
-  --color-storm-navy: #182B40;
-  --color-rain-blue: #405D78;
-  --color-cloud-grey: #8499AA;
-  --color-fog-silver: #B8C8D3;
-  --color-ice-glass: #DCE8EF;
-  --color-rain-mist: #A9C5D8;
+  --color-storm-navy: #182b40;
+  --color-rain-blue: #405d78;
+  --color-cloud-grey: #c1d0da;
+  --color-fog-silver: #eaf4fa;
+  --color-ice-glass: #dce8ef;
+  --color-rain-mist: #a9c5d8;
 
   /* Semantic aliases for easier usage */
   --color-bg-primary: var(--color-storm-navy);
@@ -19,15 +20,15 @@
   --color-accent: var(--color-rain-mist);
 
   /* Monochromatic blue status colors (replacing green/red/yellow where possible) */
-  --color-status-pending: #f59e0b;      /* amber-500 - warning kept distinct */
-  --color-status-verified: #0ea5e9;     /* sky-500 - blue instead of green */
-  --color-status-processing: #3b82f6;   /* blue-500 */
-  --color-status-resolved: #06b6d4;     /* cyan-500 - blue family */
-  --color-status-rejected: #ef4444;     /* red-500 - danger kept distinct */
+  --color-status-pending: #f97316;
+  --color-status-verified: #0ea5e9;
+  --color-status-processing: #6366f1;
+  --color-status-resolved: #22c55e;
+  --color-status-rejected: #ef4444;
 
   /* Spacing & sizing tokens */
   --spacing-glass: 1.5rem; /* 24px */
-  --radius-glass: 1rem;    /* 16px */
+  --radius-glass: 1rem; /* 16px */
 }
 
 @layer base {
@@ -46,14 +47,14 @@
   }
 
   html {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: "DM Sans", sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   body {
     background-color: var(--color-bg-primary);
-    color: var(--color-text-primary);
+    color: #eaf4fa;
     min-height: 100vh;
     background-attachment: fixed;
   }
@@ -98,7 +99,10 @@
     border-radius: var(--radius-glass);
     padding: var(--spacing-glass);
     /* Specific transitions - no backdrop-filter animation */
-    transition: background-color 0.3s ease-out, border-color 0.3s ease-out, box-shadow 0.3s ease-out;
+    transition:
+      background-color 0.3s ease-out,
+      border-color 0.3s ease-out,
+      box-shadow 0.3s ease-out;
   }
 
   .glass-card:hover {
@@ -120,7 +124,11 @@
     font-weight: 500;
     font-size: 0.875rem;
     /* Specific transitions */
-    transition: background-color 0.2s ease-out, border-color 0.2s ease-out, box-shadow 0.2s ease-out, transform 0.1s ease-out;
+    transition:
+      background-color 0.2s ease-out,
+      border-color 0.2s ease-out,
+      box-shadow 0.2s ease-out,
+      transform 0.1s ease-out;
     outline: none;
   }
 
@@ -192,7 +200,10 @@
     color: var(--color-text-primary);
     border: 1px solid var(--glass-border);
     /* Specific transitions */
-    transition: background-color 0.2s ease-out, border-color 0.2s ease-out, box-shadow 0.2s ease-out;
+    transition:
+      background-color 0.2s ease-out,
+      border-color 0.2s ease-out,
+      box-shadow 0.2s ease-out;
     outline: none;
   }
 
@@ -225,34 +236,34 @@
   }
 
   .badge-pending {
-    background-color: rgba(245, 158, 11, 0.2);   /* amber-500/20 */
-    color: #fde047;                                 /* yellow-300 */
-    border: 1px solid rgba(245, 158, 11, 0.3);
-  }
+  background-color: rgba(249, 115, 22, 0.22);
+  color: #FDBA74;
+  border: 1px solid #F97316;
+}
 
-  .badge-verified {
-    background-color: rgba(14, 165, 233, 0.2);    /* sky-500/20 */
-    color: #7dd3fc;                                 /* sky-300 */
-    border: 1px solid rgba(14, 165, 233, 0.3);
-  }
+.badge-verified {
+  background-color: rgba(14, 165, 233, 0.22);
+  color: #7DD3FC;
+  border: 1px solid #0EA5E9;
+}
 
-  .badge-processing {
-    background-color: rgba(59, 130, 246, 0.2);    /* blue-500/20 */
-    color: #93c5fd;                                 /* blue-300 */
-    border: 1px solid rgba(59, 130, 246, 0.3);
-  }
+.badge-processing {
+  background-color: rgba(99, 102, 241, 0.22);
+  color: #A5B4FC;
+  border: 1px solid #6366F1;
+}
 
-  .badge-resolved {
-    background-color: rgba(6, 182, 212, 0.2);     /* cyan-500/20 */
-    color: #67e8f9;                                 /* cyan-300 */
-    border: 1px solid rgba(6, 182, 212, 0.3);
-  }
+.badge-resolved {
+  background-color: rgba(34, 197, 94, 0.22);
+  color: #86EFAC;
+  border: 1px solid #22C55E;
+}
 
-  .badge-rejected {
-    background-color: rgba(239, 68, 68, 0.2);     /* red-500/20 */
-    color: #fca5a5;                                 /* red-300 */
-    border: 1px solid rgba(239, 68, 68, 0.3);
-  }
+.badge-rejected {
+  background-color: rgba(239, 68, 68, 0.22);
+  color: #FCA5A5;
+  border: 1px solid #EF4444;
+}
 }
 
 @layer utilities {
@@ -282,9 +293,22 @@
 
   /* ===== Text Gradient Utility ===== */
   .text-gradient {
-    background: linear-gradient(to right, var(--color-accent), var(--color-fog-silver));
+    background: linear-gradient(
+      to right,
+      var(--color-accent),
+      var(--color-fog-silver)
+    );
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
   }
+}
+select option {
+  background-color: #182b40;
+  color: #dce8ef;
+}
+
+select option:checked {
+  background-color: #405d78;
+  color: #ffffff;
 }
