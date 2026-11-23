@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useIncidents } from '../../context/incidentsContext';
@@ -72,8 +73,11 @@ function formatTypeLabel(type) {
 
 function formatDateTime(value) {
   if (!value) return 'Unknown date & time';
+
   const date = new Date(value);
+
   if (Number.isNaN(date.getTime())) return String(value);
+
   return date.toLocaleString('en-US', {
     year: 'numeric',
     month: 'short',
@@ -85,6 +89,7 @@ function formatDateTime(value) {
 
 function getReporterName(incident) {
   if (!incident || typeof incident !== 'object') return 'Anonymous';
+
   return (
     incident.reporterName ??
     incident.reportedBy ??
@@ -96,58 +101,109 @@ function getReporterName(incident) {
 
 function resolveLookupId(rawId) {
   const numericId = Number(rawId);
-  return Number.isInteger(numericId) && String(numericId) === rawId ? numericId : rawId;
+
+  return Number.isInteger(numericId) && String(numericId) === rawId
+    ? numericId
+    : rawId;
 }
 
 const IncidentDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { getById } = useIncidents();
+  const { getById, getImageURLs } = useIncidents();
 
   const [incident, setIncident] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const loadIncident = useCallback(async () => {
-    if (!id) {
-      setIncident(null);
-      setError('Invalid incident ID.');
-      setIsLoading(false);
-      return;
-    }
+  const [imageUrlsById, setImageUrlsById] = useState({});
+  const [isLoadingImages, setIsLoadingImages] = useState(false);
+  const [imageError, setImageError] = useState(null);
 
-    try {
-      const result = await getById(resolveLookupId(id));
-      setIncident(result ?? null);
-    } catch (err) {
-      setIncident(null);
-      setError(err instanceof Error && err.message ? err.message : 'Failed to load incident details.');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [id, getById]);
+  const [retryToken, setRetryToken] = useState(0);
 
   useEffect(() => {
     let active = true;
+    let createdUrls = [];
 
-    const fetchIncident = async () => {
-      if (!id) {
-        if (!active) return;
-        setIncident(null);
-        setError('Invalid incident ID.');
-        setIsLoading(false);
-        return;
-      }
+    const loadIncident = async () => {
+      setIsLoading(true);
+      setError(null);
+      setIncident(null);
+
+      setImageUrlsById({});
+      setIsLoadingImages(false);
+      setImageError(null);
 
       try {
+        if (!id) {
+          throw new Error('Invalid incident ID.');
+        }
+
         const result = await getById(resolveLookupId(id));
+
         if (!active) return;
-        setIncident(result ?? null);
-        setError(null);
+
+        if (!result) {
+          setIncident(null);
+          return;
+        }
+
+        setIncident(result);
+
+        const imageIds = Array.isArray(result.images)
+          ? [...new Set(result.images.filter(Boolean))]
+          : [];
+
+        if (imageIds.length === 0) return;
+
+        setIsLoadingImages(true);
+
+        try {
+          const imageResults = await getImageURLs(imageIds);
+
+          const urlMap = {};
+
+          imageResults.forEach(({ id: imageId, url }) => {
+            if (typeof url === 'string' && url.startsWith('blob:')) {
+              urlMap[imageId] = url;
+              createdUrls.push(url);
+            }
+          });
+
+          if (!active) {
+            createdUrls.forEach((url) => URL.revokeObjectURL(url));
+            createdUrls = [];
+            return;
+          }
+
+          setImageUrlsById(urlMap);
+
+          if (Object.keys(urlMap).length < imageIds.length) {
+            setImageError('Some incident photos could not be loaded.');
+          }
+        } catch (imageErr) {
+          if (!active) return;
+
+          setImageError(
+            imageErr instanceof Error
+              ? imageErr.message
+              : 'Failed to load incident photos.'
+          );
+        } finally {
+          if (active) {
+            setIsLoadingImages(false);
+          }
+        }
       } catch (err) {
         if (!active) return;
+
         setIncident(null);
-        setError(err instanceof Error && err.message ? err.message : 'Failed to load incident details.');
+        setError(
+          err instanceof Error && err.message
+            ? err.message
+            : 'Failed to load incident details.'
+        );
       } finally {
         if (active) {
           setIsLoading(false);
@@ -155,18 +211,20 @@ const IncidentDetails = () => {
       }
     };
 
-    fetchIncident();
+    loadIncident();
 
     return () => {
       active = false;
-    };
-  }, [id, getById]);
 
-  const handleRetry = () => {
-    setIsLoading(true);
-    setError(null);
-    loadIncident();
-  };
+      createdUrls.forEach((url) => {
+        URL.revokeObjectURL(url);
+      });
+    };
+  }, [id, getById, getImageURLs, retryToken]);
+
+  const handleRetry = useCallback(() => {
+    setRetryToken((prev) => prev + 1);
+  }, []);
 
   const handleBack = () => {
     navigate('/reports');
@@ -181,6 +239,7 @@ const IncidentDetails = () => {
             Back to Reports
           </Button>
         </header>
+
         <Card className="glass-surface border border-rain-mist/30 h-[420px] flex items-center justify-center">
           <Spinner size="lg" label="Loading incident details..." />
         </Card>
@@ -197,13 +256,16 @@ const IncidentDetails = () => {
             Back to Reports
           </Button>
         </header>
+
         <Card className="glass-surface border border-rain-mist/30 p-6">
           <Alert type="error" title="Unable to load incident">
             <p>{error}</p>
+
             <div className="mt-4 flex flex-wrap gap-3">
               <Button type="button" variant="secondary" onClick={handleRetry}>
                 Try Again
               </Button>
+
               <Button type="button" variant="primary" onClick={handleBack}>
                 Return to Reports
               </Button>
@@ -223,9 +285,11 @@ const IncidentDetails = () => {
             Back to Reports
           </Button>
         </header>
+
         <Card className="glass-surface border border-rain-mist/30 p-6">
           <Alert type="warning" title="Incident Not Found">
             <p>No incident report matches ID #{id ?? 'unknown'}. It may have been removed or never existed.</p>
+
             <div className="mt-4">
               <Button type="button" variant="primary" onClick={handleBack}>
                 Back to Reports
@@ -237,12 +301,26 @@ const IncidentDetails = () => {
     );
   }
 
-  const images = Array.isArray(incident.images) ? incident.images.filter(Boolean) : [];
+  const images = Array.isArray(incident.images)
+    ? incident.images.filter(Boolean)
+    : [];
+
   const typeColorClass = typeColors[incident.type] ?? 'bg-gray-500';
   const statusLabel = incident.status ?? 'Pending';
-  const statusVariant = typeof incident.status === 'string' && incident.status.trim()
-    ? incident.status.toLowerCase()
-    : 'pending';
+
+  const statusVariant =
+    typeof incident.status === 'string' && incident.status.trim()
+      ? incident.status.toLowerCase()
+      : 'pending';
+
+  const availableImages = images
+    .map((imageId) => ({
+      id: imageId,
+      url: imageUrlsById[imageId],
+    }))
+    .filter((image) => image.url);
+
+  const hasMissingImages = availableImages.length < images.length;
 
   return (
     <div className="space-y-6">
@@ -251,6 +329,7 @@ const IncidentDetails = () => {
           <ArrowLeftIcon className="w-4 h-4" />
           Back to Reports
         </Button>
+
         <span className="text-sm font-mono text-cloud-grey">
           Incident ID: <strong className="text-fog-silver">#{incident.id ?? id}</strong>
         </span>
@@ -261,11 +340,13 @@ const IncidentDetails = () => {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rain-mist/20 pb-4">
             <div className="flex flex-wrap items-center gap-3">
               <Badge variant={statusVariant}>{statusLabel}</Badge>
+
               <span className="inline-flex items-center gap-2 text-sm text-fog-silver bg-storm-navy/40 border border-rain-mist/20 px-3 py-1 rounded-full">
                 <span className={`w-2.5 h-2.5 rounded-full ${typeColorClass}`} aria-hidden="true" />
                 {formatTypeLabel(incident.type)}
               </span>
             </div>
+
             <span className="text-xs font-mono text-cloud-grey">ID #{incident.id ?? id}</span>
           </div>
 
@@ -273,6 +354,7 @@ const IncidentDetails = () => {
             <h1 className="text-2xl sm:text-3xl font-semibold text-fog-silver break-words">
               {incident.title ?? 'Untitled Incident'}
             </h1>
+
             <p className="text-cloud-grey leading-relaxed whitespace-pre-line">
               {incident.description ?? 'No description provided for this incident.'}
             </p>
@@ -282,26 +364,55 @@ const IncidentDetails = () => {
             <h2 className="text-sm font-semibold uppercase tracking-wider text-cloud-grey">
               Incident Photos ({images.length})
             </h2>
-            {images.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                {images.map((src, index) => (
-                  <div
-                    key={`${src}-${index}`}
-                    className="group relative aspect-video rounded-xl overflow-hidden border border-rain-mist/25 bg-storm-navy/50"
-                  >
-                    <img
-                      src={src}
-                      alt={`${incident.title ?? 'Incident'} photo ${index + 1}`}
-                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      loading="lazy"
-                    />
-                  </div>
-                ))}
+
+            {isLoadingImages ? (
+              <div className="rounded-xl border border-rain-mist/25 bg-storm-navy/30 p-6 flex items-center justify-center">
+                <Spinner size="md" label="Loading incident photos..." />
               </div>
-            ) : (
+            ) : images.length === 0 ? (
               <div className="rounded-xl border border-dashed border-rain-mist/25 bg-storm-navy/30 p-6 text-center text-sm text-cloud-grey">
                 No images attached to this incident report.
               </div>
+            ) : availableImages.length > 0 ? (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                  {availableImages.map((image, index) => (
+                    <div
+                      key={image.id}
+                      className="group relative aspect-video rounded-xl overflow-hidden border border-rain-mist/25 bg-storm-navy/50"
+                    >
+                      <img
+                        src={image.url}
+                        alt={`${incident.title ?? 'Incident'} photo ${index + 1}`}
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        loading="lazy"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {hasMissingImages && (
+                  <Alert type="warning" title="Some photos are unavailable">
+                    Some incident photos could not be loaded.
+                  </Alert>
+                )}
+              </>
+            ) : (
+              <div className="space-y-3">
+                <Alert type="warning" title="Photos unavailable">
+                  {imageError ?? 'The incident photos could not be retrieved.'}
+                </Alert>
+
+                <Button type="button" variant="secondary" onClick={handleRetry}>
+                  Retry Loading Photos
+                </Button>
+              </div>
+            )}
+
+            {imageError && availableImages.length > 0 && (
+              <Alert type="warning" title="Photo loading warning">
+                {imageError}
+              </Alert>
             )}
           </div>
         </Card>

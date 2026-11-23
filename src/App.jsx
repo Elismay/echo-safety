@@ -4,6 +4,7 @@ import Dashboard from './pages/dashboard/Dashboard';
 import { IncidentsProvider } from './context/IncidentsContext.jsx';
 import Reports from './pages/dashboard/Reports';
 import IncidentDetails from './pages/dashboard/IncidentDetails';
+import CreateReport from './pages/dashboard/CreateReport';
 function App() {
   return (
     <IncidentsProvider>
@@ -13,6 +14,7 @@ function App() {
           <Route element={<MainLayout />}>
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="reports" element={<Reports />} />
+            <Route path="reports/create" element={<CreateReport />} />
             <Route path="reports/:id" element={<IncidentDetails />} />
           <Route path="map" element={<h1 className="text-2xl font-semibold text-fog-silver">Map</h1>} />
           <Route path="assistance" element={<h1 className="text-2xl font-semibold text-fog-silver">Assistance</h1>} />

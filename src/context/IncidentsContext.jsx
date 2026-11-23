@@ -1,11 +1,13 @@
-import { useState, useEffect,useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   initializeIncidents,
   getAllIncidents,
   getIncidentById,
   createIncident,
+  createIncidentWithImages,
   updateIncident,
   deleteIncident,
+  getImageURLs,
 } from '../services/incidentsService';
 import { IncidentsContext } from './incidentsContext';
 
@@ -52,6 +54,18 @@ export const IncidentsProvider = ({ children }) => {
     }
   };
 
+  const createWithImages = async (incidentData, imageBlobs) => {
+    try {
+      setError(null);
+      const newIncident = await createIncidentWithImages(incidentData, imageBlobs);
+      setIncidents((prev) => [...prev, newIncident]);
+      return newIncident;
+    } catch (err) {
+      setError(err.message ?? 'Failed to create incident with images');
+      throw err;
+    }
+  };
+
   const update = async (id, updates) => {
     try {
       setError(null);
@@ -83,13 +97,13 @@ export const IncidentsProvider = ({ children }) => {
   };
 
   const getById = useCallback(async (id) => {
-  try {
-    return await getIncidentById(id);
-  } catch (err) {
-    setError(err.message ?? 'Failed to get incident');
-    throw err;
-  }
-}, []);
+    try {
+      return await getIncidentById(id);
+    } catch (err) {
+      setError(err.message ?? 'Failed to get incident');
+      throw err;
+    }
+  }, []);
 
   const refresh = async () => {
     setIsLoading(true);
@@ -110,10 +124,12 @@ export const IncidentsProvider = ({ children }) => {
     isLoading,
     error,
     create,
+    createWithImages,
     update,
     remove,
     getById,
     refresh,
+    getImageURLs,
   };
 
   return (
@@ -122,4 +138,3 @@ export const IncidentsProvider = ({ children }) => {
     </IncidentsContext.Provider>
   );
 };
-

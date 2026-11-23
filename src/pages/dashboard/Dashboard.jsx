@@ -1,9 +1,11 @@
+import { useNavigate } from 'react-router-dom';
 import Button from '../../components/common/Button';
 import MapOverview from './MapOverview';
 import WeatherWidget from './WeatherWidget';
 import { mockIncidents } from '../../data/mock/incidents';
 
 const Dashboard = () => {
+  const navigate = useNavigate();
   const incidentTypes = [
     { id: 'flood', label: 'Flood', color: 'bg-blue-500', ring: 'ring-blue-400', bg: 'bg-blue-500/20' },
     { id: 'snowfall', label: 'Snowfall', color: 'bg-indigo-500', ring: 'ring-indigo-400', bg: 'bg-indigo-500/20' },
@@ -31,7 +33,7 @@ const Dashboard = () => {
             Monitor active incidents, weather conditions, and coordinate response efforts across the region.
           </p>
         </div>
-        <Button variant="primary">Create Report</Button>
+        <Button variant="primary" onClick={() => navigate('/reports/create')}>Create Report</Button>
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
