@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useIncidents } from "../../context/incidentsContext";
+import { useAuth } from "../../hooks/useAuth";
 import FileUpload from "../../components/common/FileUpload";
 import Input from "../../components/common/Input";
 import Textarea from "../../components/common/Textarea";
@@ -22,6 +23,7 @@ const INCIDENT_TYPES = [
 const CreateReport = () => {
   const navigate = useNavigate();
   const { createWithImages, error: contextError } = useIncidents();
+  const { user } = useAuth();
 
   const [formData, setFormData] = useState({
     title: "",
@@ -75,6 +77,7 @@ const CreateReport = () => {
         description: formData.description.trim(),
         type: formData.type,
         location: formData.location.trim(),
+        reporterId: user.id,
       };
 
       const newIncident = await createWithImages(incidentData, imageBlobs);

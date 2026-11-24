@@ -12,6 +12,7 @@ export const mockIncidents = [
     location: 'Boulevard Abdelmoumen, Sidi Maarouf, Casablanca',
     createdAt: '2026-11-15T14:30:00Z',
     reporterName: 'Ahmed Benali',
+    reporterId: 1,
     images: []
   },
   {
@@ -27,6 +28,7 @@ export const mockIncidents = [
     location: 'Avenue des FAR, Ifrane',
     createdAt: '2026-11-14T10:15:00Z',
     reporterName: 'Fatima Zahraoui',
+    reporterId: 2,
     images: []
   },
   {
@@ -42,6 +44,7 @@ export const mockIncidents = [
     location: 'Route Nationale 8, Tizi n\'Test, Taroudant Province',
     createdAt: '2026-11-13T16:45:00Z',
     reporterName: 'Mohammed El Amrani',
+    reporterId: 1,
     images: []
   },
   {
@@ -57,6 +60,7 @@ export const mockIncidents = [
     location: 'Forêt de la Maamora, Kenitra Province',
     createdAt: '2026-11-15T11:20:00Z',
     reporterName: 'Youssef Tazi',
+    reporterId: 2,
     images: []
   },
   {
@@ -72,6 +76,7 @@ export const mockIncidents = [
     location: 'National Road 1, Km 62, Mohammedia',
     createdAt: '2026-11-15T08:30:00Z',
     reporterName: 'Karim El Fassi',
+    reporterId: 1,
     images: []
   },
   {
@@ -87,6 +92,7 @@ export const mockIncidents = [
     location: 'Route Régionale 407, Sidi Slimane Province',
     createdAt: '2026-11-12T14:00:00Z',
     reporterName: 'Omar Bennis',
+    reporterId: 2,
     images: []
   },
   {
@@ -102,6 +108,7 @@ export const mockIncidents = [
     location: 'Boulevard Mohamed V, Tetouan',
     createdAt: '2026-11-14T06:45:00Z',
     reporterName: 'Amina Bouazza',
+    reporterId: 1,
     images: []
   },
   {
@@ -117,6 +124,7 @@ export const mockIncidents = [
     location: 'Zone Portuaire, Tanger',
     createdAt: '2026-11-15T09:10:00Z',
     reporterName: 'Hassan El Idrissi',
+    reporterId: 2,
     images: []
   },
   {
@@ -132,6 +140,7 @@ export const mockIncidents = [
     location: 'Route Nationale 9, Km 45, Azilal Province',
     createdAt: '2026-11-14T11:30:00Z',
     reporterName: 'Samira Chakir',
+    reporterId: 1,
     images: []
   },
   {
@@ -147,6 +156,7 @@ export const mockIncidents = [
     location: 'Avenue Hassan II, Talborjt, Agadir',
     createdAt: '2026-11-12T07:20:00Z',
     reporterName: 'Rachid Amrani',
+    reporterId: 2,
     images: []
   }
 ];
