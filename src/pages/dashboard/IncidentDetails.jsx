@@ -66,6 +66,14 @@ function UserIcon({ className }) {
   );
 }
 
+function CloseIcon({ className }) {
+  return (
+    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+    </svg>
+  );
+}
+
 function formatTypeLabel(type) {
   if (!type || typeof type !== 'string') return 'Unknown';
   return type.charAt(0).toUpperCase() + type.slice(1).replace('-', ' ');
@@ -121,6 +129,7 @@ const IncidentDetails = () => {
   const [imageError, setImageError] = useState(null);
 
   const [retryToken, setRetryToken] = useState(0);
+  const [selectedImage, setSelectedImage] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -134,6 +143,7 @@ const IncidentDetails = () => {
       setImageUrlsById({});
       setIsLoadingImages(false);
       setImageError(null);
+      setSelectedImage(null);
 
       try {
         if (!id) {
@@ -161,7 +171,6 @@ const IncidentDetails = () => {
 
         try {
           const imageResults = await getImageURLs(imageIds);
-
           const urlMap = {};
 
           imageResults.forEach(({ id: imageId, url }) => {
@@ -222,12 +231,37 @@ const IncidentDetails = () => {
     };
   }, [id, getById, getImageURLs, retryToken]);
 
+  useEffect(() => {
+    if (!selectedImage) return;
+
+    const previousOverflow = document.body.style.overflow;
+
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setSelectedImage(null);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [selectedImage]);
+
   const handleRetry = useCallback(() => {
     setRetryToken((prev) => prev + 1);
   }, []);
 
   const handleBack = () => {
     navigate('/reports');
+  };
+
+  const handleCloseLightbox = () => {
+    setSelectedImage(null);
   };
 
   if (isLoading) {
@@ -377,9 +411,15 @@ const IncidentDetails = () => {
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                   {availableImages.map((image, index) => (
-                    <div
+                    <button
                       key={image.id}
-                      className="group relative aspect-video rounded-xl overflow-hidden border border-rain-mist/25 bg-storm-navy/50"
+                      type="button"
+                      onClick={() => setSelectedImage({
+                        url: image.url,
+                        alt: `${incident.title ?? 'Incident'} photo ${index + 1}`,
+                      })}
+                      className="group relative aspect-video rounded-xl overflow-hidden border border-rain-mist/25 bg-storm-navy/50 cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-rain-blue"
+                      aria-label={`View incident photo ${index + 1} in full size`}
                     >
                       <img
                         src={image.url}
@@ -387,7 +427,15 @@ const IncidentDetails = () => {
                         className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                         loading="lazy"
                       />
-                    </div>
+
+                      <span className="absolute inset-0 flex items-center justify-center bg-storm-navy/0 group-hover:bg-storm-navy/30 transition-colors duration-300">
+                        <span className="rounded-full bg-storm-navy/70 border border-rain-mist/40 p-3 text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 3h6v6m-11 4L21 3M9 21H3V15m8-4L3 21" />
+                          </svg>
+                        </span>
+                      </span>
+                    </button>
                   ))}
                 </div>
 
@@ -468,6 +516,37 @@ const IncidentDetails = () => {
           </div>
         </Card>
       </div>
+
+      {selectedImage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-storm-navy/90 backdrop-blur-xl p-4 sm:p-8"
+          onClick={handleCloseLightbox}
+          role="presentation"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Incident photo preview"
+            className="relative flex items-center justify-center w-full h-full"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={handleCloseLightbox}
+              className="absolute top-2 right-2 sm:top-4 sm:right-4 z-10 rounded-full border border-rain-mist/40 bg-storm-navy/70 p-3 text-fog-silver hover:bg-rain-blue/70 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-rain-mist"
+              aria-label="Close image preview"
+            >
+              <CloseIcon className="w-5 h-5" />
+            </button>
+
+            <img
+              src={selectedImage.url}
+              alt={selectedImage.alt}
+              className="max-w-full max-h-full object-contain rounded-xl shadow-2xl"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };
