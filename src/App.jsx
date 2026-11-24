@@ -6,6 +6,7 @@ import Reports from './pages/dashboard/Reports';
 import IncidentDetails from './pages/dashboard/IncidentDetails';
 import CreateReport from './pages/dashboard/CreateReport';
 import Login from './pages/auth/Login';
+import Register from './pages/auth/Register';
 import { useAuth } from './hooks/useAuth';
 
 // GuestRoute: redirects authenticated users to dashboard
@@ -36,6 +37,14 @@ function App() {
             element={
               <GuestRoute>
                 <Login />
+              </GuestRoute>
+            }
+          />
+          <Route
+            path="register"
+            element={
+              <GuestRoute>
+                <Register />
               </GuestRoute>
             }
           />

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
+import { useAuth } from "../../hooks/useAuth";
 
 const navigation = [
   { path: "/dashboard", label: "Dashboard", icon: DashboardIcon },
@@ -138,7 +139,7 @@ function SettingsIcon({ className }) {
         strokeLinecap="round"
         strokeLinejoin="round"
         strokeWidth={2}
-        d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+        d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
       />
       <path
         strokeLinecap="round"
@@ -188,9 +189,88 @@ function CloseIcon({ className }) {
   );
 }
 
+// --- NEW icon components for auth section ---
+function LoginIcon({ className }) {
+  return (
+    <svg
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"
+      />
+    </svg>
+  );
+}
+
+function SignUpIcon({ className }) {
+  return (
+    <svg
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"
+      />
+    </svg>
+  );
+}
+
+function UserIcon({ className }) {
+  return (
+    <svg
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+      />
+    </svg>
+  );
+}
+
+function LogoutIcon({ className }) {
+  return (
+    <svg
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
+      />
+    </svg>
+  );
+}
+
 const Sidebar = ({ className = "" }) => {
   const [isMobile, setIsMobile] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const { user, isAuthenticated, logout, isLoading } = useAuth();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const checkMobile = () => {
@@ -225,10 +305,19 @@ const Sidebar = ({ className = "" }) => {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, handleKeyDown]);
 
+  const handleLogout = async () => {
+    try {
+      await logout();
+      navigate("/");
+    } catch (err) {
+      console.error("Logout failed:", err);
+    }
+  };
+
   const sidebarId = "sidebar-navigation";
 
   const renderNavigation = () => (
-    <nav aria-label="Sidebar navigation">
+    <nav aria-label="Sidebar navigation" className="flex-1 overflow-y-auto py-2">
       <ul className="space-y-1" role="list">
         {navigation.map((item) => (
           <li key={item.path}>
@@ -255,6 +344,118 @@ const Sidebar = ({ className = "" }) => {
       </ul>
     </nav>
   );
+
+  const getUserRoleLabel = () => {
+    if (!user) return "";
+    if (user.role === "admin") return "Administrator";
+    if (user.volunteerStatus === "approved") return "Volunteer";
+    return "User";
+  };
+
+  const renderAuthSection = () => {
+    if (isLoading) {
+      return (
+        <div className="px-4 py-3 space-y-2 border-b border-rain-mist/30">
+          <div className="h-8 w-3/4 animate-pulse bg-white/10 rounded" />
+          <div className="h-8 w-1/2 animate-pulse bg-white/10 rounded" />
+        </div>
+      );
+    }
+
+    if (!isAuthenticated) {
+      return (
+        <div className="px-4 py-2 space-y-1 border-b border-rain-mist/30">
+          <NavLink
+            to="/login"
+            onClick={handleClose}
+            className={({ isActive }) =>
+              `
+              flex items-center gap-3 px-3 py-2.5 rounded-lg
+              text-sm font-medium transition-colors
+              ${
+                isActive
+                  ? "bg-rain-mist/20 text-rain-mist border-l-2 border-rain-mist"
+                  : "text-cloud-grey hover:text-fog-silver hover:bg-rain-blue/30"
+              }
+            `.trim()
+            }
+          >
+            <LoginIcon className="w-5 h-5 flex-shrink-0" />
+            Log In
+          </NavLink>
+          <NavLink
+            to="/register"
+            onClick={handleClose}
+            className={({ isActive }) =>
+              `
+              flex items-center gap-3 px-3 py-2.5 rounded-lg
+              text-sm font-medium transition-colors
+              ${
+                isActive
+                  ? "bg-rain-mist/20 text-rain-mist border-l-2 border-rain-mist"
+                  : "text-cloud-grey hover:text-fog-silver hover:bg-rain-blue/30"
+              }
+            `.trim()
+            }
+          >
+            <SignUpIcon className="w-5 h-5 flex-shrink-0" />
+            Sign Up
+          </NavLink>
+        </div>
+      );
+    }
+
+    // Authenticated user
+    return (
+      <div className="px-4 py-3 border-b border-rain-mist/30">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-full bg-rain-blue/20 flex items-center justify-center flex-shrink-0">
+            <UserIcon className="w-5 h-5 text-rain-mist" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-fog-silver truncate">{user?.name}</p>
+            <p className="text-xs text-cloud-grey truncate capitalize">
+              {getUserRoleLabel()}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderFooter = () => {
+    if (!isAuthenticated) {
+      return (
+        <footer className="mt-auto p-4 border-t border-rain-mist/30">
+          <div className="text-xs text-cloud-grey text-center">
+            Echo Safety v1.0
+          </div>
+        </footer>
+      );
+    }
+
+    return (
+      <footer className="mt-auto p-4 border-t border-rain-mist/30">
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={isLoading}
+          className={`
+            flex items-center gap-3 w-full px-3 py-2.5 rounded-lg
+            text-sm font-medium transition-colors
+            text-cloud-grey hover:text-red-400 hover:bg-red-400/10
+            disabled:opacity-50 disabled:cursor-not-allowed
+          `.trim()}
+        >
+          <LogoutIcon className="w-5 h-5 flex-shrink-0" />
+          Log Out
+        </button>
+        <div className="mt-3 text-xs text-cloud-grey text-center">
+          Echo Safety v1.0
+        </div>
+      </footer>
+    );
+  };
 
   return (
     <>
@@ -302,13 +503,12 @@ const Sidebar = ({ className = "" }) => {
             )}
           </header>
 
+          {/* Auth section */}
+          {renderAuthSection()}
+
           {renderNavigation()}
 
-          <footer className="p-4 border-t border-rain-mist/30">
-            <div className="text-xs text-cloud-grey text-center">
-              Echo Safety v1.0
-            </div>
-          </footer>
+          {renderFooter()}
         </div>
       </aside>
 
