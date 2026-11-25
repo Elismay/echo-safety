@@ -9,6 +9,7 @@ import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import GuestRoute from "./routes/GuestRoute";
+import ProfileOverview from "./pages/dashboard/ProfileOverview";
 function App() {
   return (
     <IncidentsProvider>
@@ -47,6 +48,12 @@ function App() {
               }
             />
             <Route path="reports/:id" element={<IncidentDetails />} />
+            <Route path="profile" element={
+              <ProtectedRoute>
+                 <ProfileOverview />
+              </ProtectedRoute>
+            }
+           />
             <Route
               path="map"
               element={

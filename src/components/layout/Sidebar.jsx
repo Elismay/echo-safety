@@ -158,8 +158,14 @@
               <UserIcon className="w-5 h-5 text-rain-mist" />
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-medium text-fog-silver truncate">{user?.name}</p>
-              <p className="text-xs text-cloud-grey truncate capitalize">
+        <NavLink
+          to="/profile"
+          onClick={handleClose}
+          className="text-sm font-medium text-fog-silver truncate hover:text-rain-mist transition-colors"
+        >
+          {user?.name}
+        </NavLink>        
+      <p className="text-xs text-cloud-grey truncate capitalize">
                 {getUserRoleLabel()}
               </p>
             </div>
