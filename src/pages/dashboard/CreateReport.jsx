@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useIncidents } from "../../context/incidentsContext";
 import { useAuth } from "../../hooks/useAuth";
@@ -9,6 +9,7 @@ import Select from "../../components/common/Select";
 import Button from "../../components/common/Button";
 import Alert from "../../components/common/Alert";
 import Card from "../../components/common/Card";
+import Spinner from "../../components/common/Spinner";
 
 const INCIDENT_TYPES = [
   { value: "flood", label: "Floods / Heavy Rain" },
@@ -23,7 +24,7 @@ const INCIDENT_TYPES = [
 const CreateReport = () => {
   const navigate = useNavigate();
   const { createWithImages, error: contextError } = useIncidents();
-  const { user } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
 
   const [formData, setFormData] = useState({
     title: "",
@@ -35,6 +36,13 @@ const CreateReport = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [validationErrors, setValidationErrors] = useState({});
+
+  // Auth guard - redirect to login if not authenticated
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      navigate('/login', { replace: true });
+    }
+  }, [isAuthenticated, isLoading, navigate]);
 
   const validateForm = useCallback(() => {
     const errors = {};
@@ -94,6 +102,22 @@ const CreateReport = () => {
   const handleCancel = () => {
     navigate("/reports");
   };
+
+  // Show loading spinner while auth check is in progress
+  if (isLoading) {
+    return (
+      <div className="space-y-6 max-w-3xl mx-auto">
+        <div className="glass-surface rounded-xl border border-rain-mist/30 h-[400px] flex items-center justify-center">
+          <Spinner size="lg" label="Checking authentication..." />
+        </div>
+      </div>
+    );
+  }
+
+  // Don't render anything if not authenticated (redirect happens in useEffect)
+  if (!isAuthenticated) {
+    return null;
+  }
 
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
