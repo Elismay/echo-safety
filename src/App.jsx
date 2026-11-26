@@ -10,6 +10,7 @@ import Register from "./pages/auth/Register";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import GuestRoute from "./routes/GuestRoute";
 import ProfileOverview from "./pages/dashboard/ProfileOverview";
+import EditReport from "./pages/dashboard/EditReport";
 function App() {
   return (
     <IncidentsProvider>
@@ -47,6 +48,14 @@ function App() {
                 </ProtectedRoute>
               }
             />
+            <Route
+                path="reports/:id/edit"
+                element={
+                  <ProtectedRoute>
+                    <EditReport />
+                  </ProtectedRoute>
+                }
+              />
             <Route path="reports/:id" element={<IncidentDetails />} />
             <Route path="profile" element={
               <ProtectedRoute>

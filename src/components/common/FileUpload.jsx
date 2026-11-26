@@ -9,12 +9,17 @@ const FileUpload = ({
   onChange,
   disabled = false,
   className = '',
+  maxFiles = MAX_FILES,
   ...props
 }) => {
   const [errors, setErrors] = useState([]);
   const fileInputRef = useRef(null);
   const inputId = useId();
   const previewsRef = useRef(new Map());
+  const fileLimit =
+  Number.isInteger(maxFiles) && maxFiles >= 0
+    ? maxFiles
+    : MAX_FILES;
 
   useEffect(() => {
     return () => {
@@ -65,14 +70,13 @@ const FileUpload = ({
     }
 
     if (validFiles.length > 0) {
-      const remainingSlots = MAX_FILES - files.length;
+      const remainingSlots = Math.max(0, fileLimit - files.length);
       const filesToAdd = validFiles.slice(0, remainingSlots);
 
       if (validFiles.length > remainingSlots) {
         setErrors((prev) => [
           ...prev,
-          `Maximum ${MAX_FILES} images allowed. ${validFiles.length - remainingSlots} valid file(s) rejected.`,
-        ]);
+        `Maximum ${fileLimit} images allowed. ${validFiles.length - remainingSlots} valid file(s) rejected.`,        ]);
       }
 
       const fileObjects = filesToAdd.map((file) => ({
@@ -100,7 +104,7 @@ const FileUpload = ({
     setErrors([]);
   };
 
-  const isAtMax = files.length >= MAX_FILES;
+  const isAtMax = files.length >= fileLimit;
 
   return (
     <div className={className} {...props}>
@@ -202,7 +206,7 @@ const FileUpload = ({
       )}
 
       <div className="mt-2 text-xs text-cloud-grey">
-        {files.length}/{MAX_FILES} images • Max 5MB each • JPG, PNG, WebP
+        {files.length}/{fileLimit} images • Max 5MB each • JPG, PNG, WebP
       </div>
 
       {errors.length > 0 && (

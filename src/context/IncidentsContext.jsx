@@ -66,21 +66,32 @@ export const IncidentsProvider = ({ children }) => {
     }
   };
 
-  const update = async (id, updates) => {
+ 
+  const update = async (id, updates, currentUser) => {
     try {
       setError(null);
-      const updatedIncident = await updateIncident(id, updates);
+
+      const updatedIncident = await updateIncident(
+        id,
+        updates,
+        currentUser
+      );
+
       if (updatedIncident) {
         setIncidents((prev) =>
-          prev.map((inc) => (inc.id === id ? updatedIncident : inc))
+          prev.map((inc) =>
+            inc.id === id ? updatedIncident : inc
+          )
         );
       }
+
       return updatedIncident;
     } catch (err) {
       setError(err.message ?? 'Failed to update incident');
       throw err;
     }
   };
+
 
   const remove = async (id) => {
     try {

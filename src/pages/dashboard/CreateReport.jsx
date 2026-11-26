@@ -86,7 +86,8 @@ const CreateReport = () => {
         type: formData.type,
         location: formData.location.trim(),
         reporterId: user.id,
-      };
+        reporterName: user.name ?? 'Anonymous',
+};
 
       const newIncident = await createWithImages(incidentData, imageBlobs);
       navigate(`/reports/${newIncident.id}`);

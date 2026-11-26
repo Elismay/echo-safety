@@ -28,9 +28,207 @@ export const createIncident = async (incident) => {
   return adapterCreateIncident(incident);
 };
 
-export const updateIncident = async (id, updates) => {
-  return adapterUpdateIncident(id, updates);
+
+
+export const updateIncident = async (id, updates, currentUser) => {
+  // Only regular users can edit report content.
+  if (
+    !currentUser ||
+    currentUser.role !== 'user' ||
+    currentUser.id == null
+  ) {
+    throw new Error('You are not allowed to edit incident content.');
+  }
+
+  // Validate update payload.
+  if (
+    !updates ||
+    typeof updates !== 'object' ||
+    Array.isArray(updates)
+  ) {
+    throw new Error('Invalid incident update data.');
+  }
+
+  // Retrieve the existing incident.
+  const existingIncident = await adapterGetIncidentById(id);
+
+  if (!existingIncident) {
+    throw new Error('Incident not found.');
+  }
+
+  // Verify report ownership.
+  if (
+    existingIncident.reporterId == null ||
+    String(existingIncident.reporterId) !== String(currentUser.id)
+  ) {
+    throw new Error('You can only edit your own reports.');
+  }
+
+  // Only Pending reports can be edited.
+  const currentStatus = String(
+    existingIncident.status ?? 'Pending'
+  ).trim().toLowerCase();
+
+  if (currentStatus !== 'pending') {
+    throw new Error('Only Pending reports can be edited.');
+  }
+
+  // A previously reviewed report cannot be edited.
+  if (existingIncident.reviewedAt) {
+    throw new Error(
+      'This report has already been reviewed and cannot be edited.'
+    );
+  }
+
+  // Only these fields are accepted.
+  const allowedFields = [
+    'title',
+    'description',
+    'type',
+    'location',
+    'images',
+    'newImages',
+  ];
+
+  const submittedFields = Object.keys(updates);
+
+  if (submittedFields.length === 0) {
+    throw new Error('No changes were provided.');
+  }
+
+  const invalidField = submittedFields.find(
+    (field) => !allowedFields.includes(field)
+  );
+
+  if (invalidField) {
+    throw new Error(
+      `You are not allowed to modify "${invalidField}".`
+    );
+  }
+
+  // Validate new image files.
+  const newImageBlobs = updates.newImages ?? [];
+
+  if (!Array.isArray(newImageBlobs)) {
+    throw new Error('New images must be provided as an array.');
+  }
+
+  for (const image of newImageBlobs) {
+    if (typeof Blob === 'undefined' || !(image instanceof Blob)) {
+      throw new Error('Invalid new image file.');
+    }
+  }
+
+  // Get the original image IDs.
+  const existingImageIds = Array.isArray(existingIncident.images)
+    ? existingIncident.images
+    : [];
+
+  // Images listed here are the old images the user wants to keep.
+  const retainedImageIds =
+    updates.images === undefined
+      ? existingImageIds
+      : updates.images;
+
+  if (!Array.isArray(retainedImageIds)) {
+    throw new Error('Existing image IDs must be provided as an array.');
+  }
+
+  const existingImageSet = new Set(existingImageIds);
+  const retainedImageSet = new Set();
+
+  for (const imageId of retainedImageIds) {
+    if (
+      typeof imageId !== 'string' ||
+      imageId.trim() === '' ||
+      !existingImageSet.has(imageId) ||
+      retainedImageSet.has(imageId)
+    ) {
+      throw new Error('Invalid or duplicate existing image ID.');
+    }
+
+    retainedImageSet.add(imageId);
+  }
+
+  // Every report must contain between 1 and 5 images.
+  const totalImageCount = retainedImageIds.length + newImageBlobs.length;
+
+  if (totalImageCount < 1) {
+    throw new Error('At least one image is required.');
+  }
+
+  if (totalImageCount > 5) {
+    throw new Error('Maximum 5 images are allowed.');
+  }
+
+  // Upload the new images.
+  const savedImageIds = await saveImages(newImageBlobs);
+
+  const finalImageIds = [
+    ...retainedImageIds,
+    ...savedImageIds,
+  ];
+
+  // Remove image-management fields before saving the report.
+  const contentUpdates = {};
+
+  Object.entries(updates).forEach(([key, value]) => {
+    if (key !== 'images' && key !== 'newImages') {
+      contentUpdates[key] = value;
+    }
+  });
+
+  let updatedIncident;
+
+  try {
+    updatedIncident = await adapterUpdateIncident(id, {
+      ...contentUpdates,
+      images: finalImageIds,
+    });
+
+    if (!updatedIncident) {
+      throw new Error('Incident could not be updated.');
+    }
+  } catch (updateError) {
+    // Roll back newly uploaded images if report update fails.
+    if (savedImageIds.length > 0) {
+      try {
+        await deleteImages(savedImageIds);
+      } catch (rollbackError) {
+        const combinedError = new Error(
+          `Incident update failed: ${updateError.message}. Image rollback also failed: ${rollbackError.message}`
+        );
+
+        combinedError.originalError = updateError;
+        combinedError.rollbackError = rollbackError;
+        combinedError.savedImageIds = savedImageIds;
+
+        throw combinedError;
+      }
+    }
+
+    throw updateError;
+  }
+
+  // Delete old images only after the report update succeeds.
+  const removedImageIds = existingImageIds.filter(
+    (imageId) => !finalImageIds.includes(imageId)
+  );
+
+  if (removedImageIds.length > 0) {
+    try {
+      await deleteImages(removedImageIds);
+    } catch (cleanupError) {
+      console.warn(
+        'Report updated, but some removed images could not be deleted:',
+        cleanupError
+      );
+    }
+  }
+
+  return updatedIncident;
 };
+
 
 export const deleteIncident = async (id) => {
   return adapterDeleteIncident(id);
@@ -47,7 +245,7 @@ export const createIncidentWithImages = async (incidentData, imageBlobs) => {
     ...incidentData,
     images: savedImageIds,
     status: 'Pending',
-    reporterName: 'Anonymous',
+    reporterName: incidentData.reporterName ?? 'Anonymous',
   };
 
   try {

@@ -7,6 +7,7 @@ import Alert from '../../components/common/Alert';
 import Card from '../../components/common/Card';
 import Badge from '../../components/common/Badge';
 import Button from '../../components/common/Button';
+import { useAuth } from '../../hooks/useAuth';
 
 const typeColors = {
   flood: 'bg-blue-500',
@@ -119,7 +120,7 @@ const IncidentDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { getById, getImageURLs } = useIncidents();
-
+  const { user } = useAuth();
   const [incident, setIncident] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -335,17 +336,26 @@ const IncidentDetails = () => {
     );
   }
 
-  const images = Array.isArray(incident.images)
-    ? incident.images.filter(Boolean)
-    : [];
+ const images = Array.isArray(incident.images)
+  ? incident.images.filter(Boolean)
+  : [];
 
-  const typeColorClass = typeColors[incident.type] ?? 'bg-gray-500';
-  const statusLabel = incident.status ?? 'Pending';
+const typeColorClass = typeColors[incident.type] ?? 'bg-gray-500';
 
-  const statusVariant =
-    typeof incident.status === 'string' && incident.status.trim()
-      ? incident.status.toLowerCase()
-      : 'pending';
+const statusLabel = incident.status ?? 'Pending';
+
+const canEdit =
+  user?.role === 'user' &&
+  user?.id != null &&
+  incident?.reporterId != null &&
+  String(user.id) === String(incident.reporterId) &&
+  String(statusLabel).trim().toLowerCase() === 'pending' &&
+  !incident.reviewedAt;
+
+const statusVariant =
+  typeof incident.status === 'string' && incident.status.trim()
+    ? incident.status.toLowerCase()
+    : 'pending';
 
   const availableImages = images
     .map((imageId) => ({
@@ -364,9 +374,21 @@ const IncidentDetails = () => {
           Back to Reports
         </Button>
 
-        <span className="text-sm font-mono text-cloud-grey">
-          Incident ID: <strong className="text-fog-silver">#{incident.id ?? id}</strong>
-        </span>
+        <div className="flex items-center gap-3 flex-wrap">
+          <span className="text-sm font-mono text-cloud-grey">
+            Incident ID: <strong className="text-fog-silver">#{incident.id ?? id}</strong>
+          </span>
+
+          {canEdit && (
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => navigate(`/reports/${incident.id ?? id}/edit`)}
+            >
+              Edit Report
+            </Button>
+          )}
+        </div>
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
