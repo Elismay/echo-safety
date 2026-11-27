@@ -17,6 +17,12 @@ import {
 } from "../icons/SidebarIcons";
 const navigation = [
   { path: "/dashboard", label: "Dashboard", icon: DashboardIcon, public: true },
+  {
+    path: "/admin",
+    label: "Admin Dashboard",
+    icon: DashboardIcon,
+    adminOnly: true,
+  },
   { path: "/reports", label: "Reports", icon: ReportsIcon, public: true },
   { path: "/map", label: "Map", icon: MapIcon, public: true },
   {
@@ -97,7 +103,10 @@ const Sidebar = ({ className = "" }) => {
     >
       <ul className="space-y-1" role="list">
         {navigation
-          .filter((item) => item.public || isAuthenticated)
+          .filter((item) => {
+            if (item.adminOnly) return user?.role === "admin";
+            return item.public || (isAuthenticated && user?.role !== "admin");
+          })
           .map((item) => (
             <li key={item.path}>
               <NavLink
@@ -169,23 +178,34 @@ const Sidebar = ({ className = "" }) => {
     // Authenticated user
     return (
       <div className="px-4 py-3 border-b border-rain-mist/30">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-rain-blue/20 flex items-center justify-center flex-shrink-0">
-            <UserIcon className="w-5 h-5 text-rain-mist" />
+        {user?.role === "admin" ? (
+          <div className="flex items-center gap-3 px-3 py-2">
+            <UserIcon className="w-5 h-5 text-rain-mist flex-shrink-0" />
+            <span className="text-sm font-medium text-fog-silver">
+              Administrator
+            </span>
           </div>
-          <div className="min-w-0">
-            <NavLink
-              to={user?.role === "admin" ? "/admin" : "/profile"}
-              onClick={handleClose}
-              className="text-sm font-medium text-fog-silver truncate hover:text-rain-mist transition-colors"
-            >
-              {user?.name}
-            </NavLink>
-            <p className="text-xs text-cloud-grey truncate capitalize">
-              {getUserRoleLabel()}
-            </p>
+        ) : (
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-full bg-rain-blue/20 flex items-center justify-center flex-shrink-0">
+              <UserIcon className="w-5 h-5 text-rain-mist" />
+            </div>
+
+            <div className="min-w-0">
+              <NavLink
+                to="/profile"
+                onClick={handleClose}
+                className="text-sm font-medium text-fog-silver truncate hover:text-rain-mist transition-colors"
+              >
+                {user?.name}
+              </NavLink>
+
+              <p className="text-xs text-cloud-grey truncate capitalize">
+                {getUserRoleLabel()}
+              </p>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     );
   };
