@@ -333,7 +333,18 @@ export const getUserById = async (id) => {
   const user = findUserById(users, numericId);
   return normalizeUser(user);
 };
+/**
+ * Get all normalized users without sensitive password hashes.
+ */
+export const getAllUsers = async () => {
+  const { exists, data: users } = readUsersStorage();
 
+  if (!exists) {
+    throw new Error('Users storage not initialized');
+  }
+
+  return users.map(normalizeUser);
+};
 /**
  * Update allowed user fields.
  * Protected fields cannot be changed.

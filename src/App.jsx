@@ -11,6 +11,8 @@ import ProtectedRoute from "./routes/ProtectedRoute";
 import GuestRoute from "./routes/GuestRoute";
 import ProfileOverview from "./pages/dashboard/ProfileOverview";
 import EditReport from "./pages/dashboard/EditReport";
+import AdminRoute from "./routes/AdminRoute";
+import AdminDashboard from "./pages/admin/AdminDashboard";
 function App() {
   return (
     <IncidentsProvider>
@@ -39,6 +41,14 @@ function App() {
           {/* Protected routes (inside MainLayout) */}
           <Route element={<MainLayout />}>
             <Route path="dashboard" element={<Dashboard />} />
+            <Route
+              path="admin"
+              element={
+                <AdminRoute>
+                  <AdminDashboard />
+                </AdminRoute>
+              }
+            />
             <Route path="reports" element={<Reports />} />
             <Route
               path="reports/create"
@@ -49,20 +59,22 @@ function App() {
               }
             />
             <Route
-                path="reports/:id/edit"
-                element={
-                  <ProtectedRoute>
-                    <EditReport />
-                  </ProtectedRoute>
-                }
-              />
+              path="reports/:id/edit"
+              element={
+                <ProtectedRoute>
+                  <EditReport />
+                </ProtectedRoute>
+              }
+            />
             <Route path="reports/:id" element={<IncidentDetails />} />
-            <Route path="profile" element={
-              <ProtectedRoute>
-                 <ProfileOverview />
-              </ProtectedRoute>
-            }
-           />
+            <Route
+              path="profile"
+              element={
+                <ProtectedRoute>
+                  <ProfileOverview />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="map"
               element={

@@ -6,6 +6,7 @@ import {
   restoreSession as adapterRestoreSession,
   updateUser as adapterUpdateUser,
   getUserById,
+  getAllUsers as adapterGetAllUsers,
 } from '../data/adapters/usersAdapter';
 
 /**
@@ -177,4 +178,21 @@ export const updateUser = async (targetId, updates) => {
   }
 
   return adapterUpdateUser(numericTargetId, allowedUpdates);
+};
+/**
+ * Get all users.
+ * Admin access only.
+ */
+export const getAllUsers = async () => {
+  const currentUser = await restoreSession();
+
+  if (!currentUser) {
+    throw new Error('Not authenticated');
+  }
+
+  if (currentUser.role !== 'admin') {
+    throw new Error('Only administrators can view all users.');
+  }
+
+  return adapterGetAllUsers();
 };
