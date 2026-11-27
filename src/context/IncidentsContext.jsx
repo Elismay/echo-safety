@@ -6,6 +6,7 @@ import {
   createIncident,
   createIncidentWithImages,
   updateIncident,
+  updateIncidentStatus,
   deleteIncident,
   getImageURLs,
 } from '../services/incidentsService';
@@ -91,21 +92,52 @@ export const IncidentsProvider = ({ children }) => {
       throw err;
     }
   };
+const updateStatus = async (
+  id,
+  status,
+  currentUser,
+  rejectionReason = ''
+) => {
+  try {
+    setError(null);
 
+    const updatedIncident = await updateIncidentStatus(
+      id,
+      status,
+      currentUser,
+      rejectionReason
+    );
 
-  const remove = async (id) => {
-    try {
-      setError(null);
-      const deleted = await deleteIncident(id);
-      if (deleted) {
-        setIncidents((prev) => prev.filter((inc) => inc.id !== id));
-      }
-      return deleted;
-    } catch (err) {
-      setError(err.message ?? 'Failed to delete incident');
-      throw err;
+    if (updatedIncident) {
+      setIncidents((prev) =>
+        prev.map((inc) =>
+          inc.id === id ? updatedIncident : inc
+        )
+      );
     }
-  };
+
+    return updatedIncident;
+  } catch (err) {
+    setError(err.message ?? 'Failed to update incident status');
+    throw err;
+  }
+};
+
+  const remove = async (id, currentUser) => {
+  try {
+    setError(null);
+    const deleted = await deleteIncident(id, currentUser);
+
+    if (deleted) {
+      setIncidents((prev) => prev.filter((inc) => inc.id !== id));
+    }
+
+    return deleted;
+  } catch (err) {
+    setError(err.message ?? 'Failed to delete incident');
+    throw err;
+  }
+};
 
   const getById = useCallback(async (id) => {
     try {
@@ -141,6 +173,7 @@ export const IncidentsProvider = ({ children }) => {
     getById,
     refresh,
     getImageURLs,
+    updateStatus,
   };
 
   return (

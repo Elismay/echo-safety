@@ -56,6 +56,7 @@ export const updateIncident = async (id, updates, currentUser) => {
     throw new Error('Incident not found.');
   }
 
+
   // Verify report ownership.
   if (
     existingIncident.reporterId == null ||
@@ -229,10 +230,143 @@ export const updateIncident = async (id, updates, currentUser) => {
   return updatedIncident;
 };
 
+const INCIDENT_STATUSES = [
+  'Pending',
+  'Verified',
+  'Processing',
+  'Resolved',
+  'Rejected',
+];
 
-export const deleteIncident = async (id) => {
-  return adapterDeleteIncident(id);
+
+export const updateIncidentStatus = async (
+  id,
+  status,
+  currentUser,
+  rejectionReason = ''
+) => {
+  if (
+    !currentUser ||
+    currentUser.role !== 'admin' ||
+    currentUser.id == null
+  ) {
+    throw new Error('Only administrators can change incident status.');
+  }
+
+  if (typeof status !== 'string') {
+    throw new Error('Invalid incident status.');
+  }
+
+  const normalizedStatus = INCIDENT_STATUSES.find(
+    (item) => item.toLowerCase() === status.trim().toLowerCase()
+  );
+
+  if (!normalizedStatus) {
+    throw new Error('Invalid incident status.');
+  }
+
+  const existingIncident = await adapterGetIncidentById(id);
+
+  if (!existingIncident) {
+    throw new Error('Incident not found.');
+  }
+
+  const normalizedReason =
+    typeof rejectionReason === 'string'
+      ? rejectionReason.trim()
+      : '';
+
+  if (normalizedStatus === 'Rejected' && !normalizedReason) {
+    throw new Error('A rejection reason is required.');
+  }
+
+  const currentStatus = String(
+    existingIncident.status ?? 'Pending'
+  ).trim().toLowerCase();
+
+  if (
+    currentStatus === normalizedStatus.toLowerCase() &&
+    (
+      normalizedStatus !== 'Rejected' ||
+      existingIncident.rejectionReason === normalizedReason
+    )
+  ) {
+    return existingIncident;
+  }
+
+  const reviewedAt =
+    existingIncident.reviewedAt ?? new Date().toISOString();
+
+  const reviewedBy =
+    existingIncident.reviewedBy ?? currentUser.id;
+
+  const updates = {
+    status: normalizedStatus,
+    reviewedAt,
+    reviewedBy,
+  };
+
+ if (normalizedStatus === 'Rejected') {
+  updates.rejectionReason = normalizedReason;
+} else {
+  updates.rejectionReason = null;
+}
+
+  return adapterUpdateIncident(id, updates);
 };
+
+
+export const deleteIncident = async (id, currentUser) => {
+  if (
+    !currentUser ||
+    currentUser.role !== 'admin' ||
+    currentUser.id == null
+  ) {
+    throw new Error('Only administrators can delete incidents.');
+  }
+
+  const existingIncident = await adapterGetIncidentById(id);
+
+  if (!existingIncident) {
+    return false;
+  }
+
+  const deleted = await adapterDeleteIncident(id);
+
+  if (!deleted) {
+    return false;
+  }
+
+  const imageIds = Array.isArray(existingIncident.images)
+    ? [...new Set(existingIncident.images)]
+    : [];
+
+  if (imageIds.length > 0) {
+    try {
+      const remainingIncidents = await adapterGetAllIncidents();
+
+      const usedImageIds = new Set(
+        remainingIncidents.flatMap((incident) =>
+          Array.isArray(incident.images) ? incident.images : []
+        )
+      );
+
+      const orphanedImageIds = imageIds.filter(
+        (imageId) => !usedImageIds.has(imageId)
+      );
+
+      await deleteImages(orphanedImageIds);
+    } catch (cleanupError) {
+      console.warn(
+        'Incident deleted, but image cleanup failed:',
+        cleanupError
+      );
+    }
+  }
+
+  return true;
+};
+
 
 export const createIncidentWithImages = async (incidentData, imageBlobs) => {
   if (!incidentData || typeof incidentData !== 'object') {
