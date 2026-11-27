@@ -13,6 +13,7 @@ import ProfileOverview from "./pages/dashboard/ProfileOverview";
 import EditReport from "./pages/dashboard/EditReport";
 import AdminRoute from "./routes/AdminRoute";
 import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminReports from "./pages/admin/AdminReports";
 function App() {
   return (
     <IncidentsProvider>
@@ -46,6 +47,14 @@ function App() {
               element={
                 <AdminRoute>
                   <AdminDashboard />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="admin/reports"
+              element={
+                <AdminRoute>
+                  <AdminReports />
                 </AdminRoute>
               }
             />

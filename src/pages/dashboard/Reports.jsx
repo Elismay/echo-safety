@@ -157,7 +157,7 @@ const Reports = () => {
       cancelled = true;
       newlyCreatedUrls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [imageBatchKey, getImageURLs]);
+  }, [imageBatchKey, getImageURLs,uniqueImageIds]);
 
   const imageUrls =
     imageUrlState.batchKey === imageBatchKey
@@ -184,22 +184,24 @@ const Reports = () => {
     return Array.from(statuses).sort();
   }, [incidents]);
 
-  const filteredIncidents = useMemo(() => {
-    return incidents.filter((incident) => {
-      const searchMatch =
-        searchQuery === "" ||
-        incident.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        incident.location?.toLowerCase().includes(searchQuery.toLowerCase());
+const filteredIncidents = useMemo(() => {
+  return incidents.filter((incident) => {
+    if (incident.status === "Rejected") return false;
 
-      const typeMatch =
-        typeFilter === "all" || incident.type === typeFilter;
+    const searchMatch =
+      searchQuery === "" ||
+      incident.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      incident.location?.toLowerCase().includes(searchQuery.toLowerCase());
 
-      const statusMatch =
-        statusFilter === "all" || incident.status === statusFilter;
+    const typeMatch =
+      typeFilter === "all" || incident.type === typeFilter;
 
-      return searchMatch && typeMatch && statusMatch;
-    });
-  }, [incidents, searchQuery, typeFilter, statusFilter]);
+    const statusMatch =
+      statusFilter === "all" || incident.status === statusFilter;
+
+    return searchMatch && typeMatch && statusMatch;
+  });
+}, [incidents, searchQuery, typeFilter, statusFilter]);
 
   const totalPages = Math.ceil(filteredIncidents.length / ITEMS_PER_PAGE);
 
