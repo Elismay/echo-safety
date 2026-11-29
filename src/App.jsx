@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AnimatePresence, useReducedMotion } from "framer-motion";
 import MainLayout from "./components/layout/MainLayout";
 import Dashboard from "./pages/dashboard/Dashboard";
 import { IncidentsProvider } from "./context/IncidentsContext.jsx";
@@ -14,11 +16,41 @@ import EditReport from "./pages/dashboard/EditReport";
 import AdminRoute from "./routes/AdminRoute";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminReports from "./pages/admin/AdminReports";
+import Notifications from "./pages/dashboard/Notifications";
+import { useAuth } from "./hooks/useAuth";
+import Preloader from "./components/common/Preloader";
+
+const ProfileRoute = () => {
+  const { isAuthenticated, isAdmin, isLoading } = useAuth();
+
+  if (isLoading) return null;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (isAdmin) return <Navigate to="/admin" replace />;
+
+  return <ProfileOverview />;
+};
+
 function App() {
+  const shouldReduceMotion = useReducedMotion();
+  const [isPreloading, setIsPreloading] = useState(true);
+
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setIsPreloading(false),
+      shouldReduceMotion ? 150 : 1800,
+    );
+
+    return () => window.clearTimeout(timer);
+  }, [shouldReduceMotion]);
+
   return (
-    <IncidentsProvider>
-      <BrowserRouter>
-        <Routes>
+    <>
+      <AnimatePresence mode="wait">
+        {isPreloading && <Preloader key="preloader" />}
+      </AnimatePresence>
+      <IncidentsProvider>
+        <BrowserRouter>
+          <Routes>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
           {/* Public routes (outside MainLayout) */}
@@ -80,7 +112,7 @@ function App() {
               path="profile"
               element={
                 <ProtectedRoute>
-                  <ProfileOverview />
+                  <ProfileRoute />
                 </ProtectedRoute>
               }
             />
@@ -110,9 +142,7 @@ function App() {
               path="notifications"
               element={
                 <ProtectedRoute>
-                  <h1 className="text-2xl font-semibold text-fog-silver">
-                    Notifications
-                  </h1>
+                  <Notifications />
                 </ProtectedRoute>
               }
             />
@@ -128,9 +158,10 @@ function App() {
             />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </IncidentsProvider>
+          </Routes>
+        </BrowserRouter>
+      </IncidentsProvider>
+    </>
   );
 }
 

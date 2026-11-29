@@ -22,9 +22,10 @@ const FileUpload = ({
     : MAX_FILES;
 
   useEffect(() => {
+    const previews = previewsRef.current;
     return () => {
-      previewsRef.current.forEach((url) => URL.revokeObjectURL(url));
-      previewsRef.current.clear();
+      previews.forEach((url) => URL.revokeObjectURL(url));
+      previews.clear();
     };
   }, []);
 

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 
 const Avatar = ({
   src,
@@ -9,11 +9,8 @@ const Avatar = ({
   ref,
   ...props
 }) => {
-  const [imageError, setImageError] = useState(false);
-
-  useEffect(() => {
-    setImageError(false);
-  }, [src]);
+  const [failedSrc, setFailedSrc] = useState(null);
+  const imageError = failedSrc === src;
 
   const sizeClasses = {
     sm: 'w-8 h-8 text-xs',
@@ -36,7 +33,7 @@ const Avatar = ({
   const fallbackAlt = alt || (name ? `${name}'s avatar` : 'User avatar');
 
   const handleError = () => {
-    setImageError(true);
+    setFailedSrc(src);
   };
 
   if (!src || imageError) {

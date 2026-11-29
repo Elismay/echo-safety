@@ -11,8 +11,10 @@ import {
   getImageURLs,
 } from '../services/incidentsService';
 import { IncidentsContext } from './incidentsContext';
+import { useNotifications } from './notificationsContext';
 
 export const IncidentsProvider = ({ children }) => {
+  const { announceNewIncident, announceStatusChange } = useNotifications();
   const [incidents, setIncidents] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -60,6 +62,7 @@ export const IncidentsProvider = ({ children }) => {
       setError(null);
       const newIncident = await createIncidentWithImages(incidentData, imageBlobs);
       setIncidents((prev) => [...prev, newIncident]);
+      await announceNewIncident(newIncident);
       return newIncident;
     } catch (err) {
       setError(err.message ?? 'Failed to create incident with images');
@@ -101,6 +104,9 @@ const updateStatus = async (
   try {
     setError(null);
 
+    const previousIncident = incidents.find((incident) => incident.id === id);
+    const previousStatus = previousIncident?.status;
+
     const updatedIncident = await updateIncidentStatus(
       id,
       status,
@@ -114,6 +120,14 @@ const updateStatus = async (
           inc.id === id ? updatedIncident : inc
         )
       );
+
+      if (
+        previousStatus &&
+        String(previousStatus).trim().toLowerCase() !==
+          String(updatedIncident.status).trim().toLowerCase()
+      ) {
+        await announceStatusChange(updatedIncident, previousStatus);
+      }
     }
 
     return updatedIncident;

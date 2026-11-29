@@ -10,24 +10,24 @@ import {
   CheckCircle2,
   XCircle,
   AlertCircle,
-  ChevronLeft,
-  ChevronRight,
   X,
 } from "lucide-react";
 
 import { useIncidents } from "../../context/incidentsContext";
 import { useAuth } from "../../hooks/useAuth";
+import ConfirmDialog from "../../components/common/ConfirmDialog";
+import Pagination from "../../components/common/Pagination";
 
 const ITEMS_PER_PAGE = 8;
 
 const STATUSES = ["Pending", "Verified", "Processing", "Resolved", "Rejected"];
 
 const STATUS_STYLES = {
-  Pending: "bg-sky-400/10 text-sky-300 border-sky-400/20",
-  Verified: "bg-blue-400/10 text-blue-300 border-blue-400/20",
-  Processing: "bg-indigo-400/10 text-indigo-300 border-indigo-400/20",
-  Resolved: "bg-emerald-400/10 text-emerald-300 border-emerald-400/20",
-  Rejected: "bg-slate-400/10 text-slate-300 border-slate-400/20",
+  Pending: "bg-amber-400/10 text-amber-200 border-amber-300/35 shadow-[0_0_10px_rgba(245,158,11,0.12)]",
+  Verified: "bg-sky-400/10 text-sky-200 border-sky-300/35 shadow-[0_0_10px_rgba(56,189,248,0.14)]",
+  Processing: "bg-indigo-400/10 text-indigo-200 border-indigo-300/35 shadow-[0_0_10px_rgba(99,102,241,0.14)]",
+  Resolved: "bg-emerald-400/10 text-emerald-200 border-emerald-300/35 shadow-[0_0_10px_rgba(34,197,94,0.12)]",
+  Rejected: "bg-red-400/10 text-red-200 border-red-300/35 shadow-[0_0_10px_rgba(239,68,68,0.12)]",
 };
 
 const formatDate = (date) => {
@@ -56,6 +56,7 @@ function AdminReports() {
 
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const types = useMemo(
     () => [
@@ -99,6 +100,7 @@ function AdminReports() {
     if (nextStatus === incident.status) return;
 
     setError("");
+    setSuccess("");
 
     if (nextStatus === "Rejected") {
       setRejectionTarget(incident);
@@ -110,6 +112,7 @@ function AdminReports() {
       setBusyId(incident.id);
 
       await updateStatus(incident.id, nextStatus, user);
+      setSuccess(`Report #${incident.id} status changed to ${nextStatus}.`);
     } catch (err) {
       setError(err.message || "Unable to update report status.");
     } finally {
@@ -133,6 +136,7 @@ function AdminReports() {
         rejectionReason.trim(),
       );
 
+      setSuccess(`Report #${rejectionTarget.id} was rejected.`);
       setRejectionTarget(null);
       setRejectionReason("");
     } catch (err) {
@@ -157,6 +161,7 @@ function AdminReports() {
       }
 
       setDeleteTarget(null);
+      setSuccess(`Report #${deleteTarget.id} was permanently deleted.`);
     } catch {
       setError("An error occurred while deleting the report.");
     } finally {
@@ -175,14 +180,16 @@ function AdminReports() {
   return (
     <motion.div {...animation} className="space-y-6 p-4 md:p-6">
       {/* Header */}
-      <div>
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-rain-blue/20">
-            <ShieldCheck className="h-6 w-6 text-rain-mist" />
+      <div className="relative overflow-hidden rounded-[24px] border border-rain-mist/20 bg-[#18344C]/78 p-5 backdrop-blur-2xl shadow-[0_18px_50px_rgba(6,20,35,0.18)] sm:p-6">
+        <div className="absolute inset-y-0 left-0 w-1 bg-rain-mist/70" />
+        <div className="flex items-center gap-4">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-rain-mist/20 bg-rain-blue/20">
+            <ShieldCheck className="h-6 w-6 text-rain-mist dashboard-icon-glow" />
           </div>
 
           <div>
-            <h1 className="text-2xl font-bold text-fog-silver">
+            <p className="text-xs font-medium text-rain-mist">Report operations</p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-fog-silver">
               Manage Reports
             </h1>
             <p className="text-sm text-cloud-grey">
@@ -225,11 +232,11 @@ function AdminReports() {
               key={stat.label}
               whileHover={shouldReduceMotion ? undefined : { y: -3 }}
               transition={{ duration: 0.2 }}
-              className="rounded-xl border border-rain-mist/15 bg-storm-navy/60 p-4"
+              className="min-h-[112px] rounded-[20px] border border-rain-mist/15 bg-[#1A3349]/78 p-4 backdrop-blur-2xl shadow-[0_14px_36px_rgba(6,20,35,0.14)]"
             >
               <div className="flex items-center justify-between">
                 <p className="text-sm text-cloud-grey">{stat.label}</p>
-                <Icon className="h-5 w-5 text-rain-mist" />
+                <Icon className="h-5 w-5 text-rain-mist dashboard-icon-glow" />
               </div>
 
               <p className="mt-2 text-2xl font-bold text-fog-silver">
@@ -241,7 +248,7 @@ function AdminReports() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col gap-3 rounded-xl border border-rain-mist/15 bg-storm-navy/60 p-4 lg:flex-row">
+      <div className="flex flex-col gap-3 rounded-[20px] border border-rain-mist/15 bg-[#163047]/78 p-4 backdrop-blur-2xl lg:flex-row">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cloud-grey" />
 
@@ -306,8 +313,25 @@ function AdminReports() {
         )}
       </AnimatePresence>
 
+      <AnimatePresence>
+        {success && (
+          <motion.div
+            initial={shouldReduceMotion ? false : { opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
+            className="flex items-center justify-between rounded-lg border border-rain-mist/25 bg-rain-blue/15 p-3 text-sm text-fog-silver"
+            role="status"
+          >
+            <span>{success}</span>
+            <button onClick={() => setSuccess("")} aria-label="Dismiss success">
+              <X className="h-4 w-4" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Table */}
-      <div className="overflow-hidden rounded-xl border border-rain-mist/15 bg-storm-navy/60">
+      <div className="overflow-hidden rounded-[22px] border border-rain-mist/15 bg-[#163047]/78 backdrop-blur-2xl shadow-[0_18px_50px_rgba(6,20,35,0.14)]">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-left">
             <thead className="border-b border-rain-mist/15 bg-rain-blue/10">
@@ -435,30 +459,11 @@ function AdminReports() {
               {" of "}
               {filteredIncidents.length}
             </p>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={safePage === 1}
-                onClick={() => setCurrentPage(safePage - 1)}
-                className="rounded-lg border border-rain-mist/20 p-2 text-fog-silver transition hover:bg-rain-blue/20 disabled:cursor-not-allowed disabled:opacity-30"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-
-              <span className="text-sm text-fog-silver">
-                {safePage} / {totalPages}
-              </span>
-
-              <button
-                type="button"
-                disabled={safePage === totalPages}
-                onClick={() => setCurrentPage(safePage + 1)}
-                className="rounded-lg border border-rain-mist/20 p-2 text-fog-silver transition hover:bg-rain-blue/20 disabled:cursor-not-allowed disabled:opacity-30"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
+            <Pagination
+              currentPage={safePage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+            />
           </div>
         )}
       </div>
@@ -544,69 +549,21 @@ function AdminReports() {
         )}
       </AnimatePresence>
 
-      {/* Delete confirmation */}
-      <AnimatePresence>
-        {deleteTarget && (
-          <motion.div
-            initial={shouldReduceMotion ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={shouldReduceMotion ? undefined : { opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-          >
-            <motion.div
-              initial={
-                shouldReduceMotion ? false : { opacity: 0, y: 20, scale: 0.97 }
-              }
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={
-                shouldReduceMotion
-                  ? undefined
-                  : { opacity: 0, y: 12, scale: 0.98 }
-              }
-              className="w-full max-w-md rounded-2xl border border-rain-mist/20 bg-storm-navy p-6 shadow-2xl"
-            >
-              <div className="flex items-center gap-3">
-                <div className="rounded-xl bg-red-400/10 p-3">
-                  <Trash2 className="h-5 w-5 text-red-300" />
-                </div>
-
-                <h2 className="text-lg font-semibold text-fog-silver">
-                  Delete report?
-                </h2>
-              </div>
-
-              <p className="mt-4 text-sm leading-6 text-cloud-grey">
-                Are you sure you want to permanently delete{" "}
-                <span className="font-medium text-fog-silver">
-                  "{deleteTarget.title}"
-                </span>
-                ? This action cannot be undone.
-              </p>
-
-              <div className="mt-6 flex justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setDeleteTarget(null)}
-                  className="rounded-lg border border-rain-mist/20 px-4 py-2 text-sm text-cloud-grey transition hover:bg-rain-blue/10"
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleDelete}
-                  disabled={busyId === deleteTarget.id}
-                  className="rounded-lg bg-red-500/90 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {busyId === deleteTarget.id
-                    ? "Deleting..."
-                    : "Delete permanently"}
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDelete}
+        title="Delete report permanently?"
+        message={
+          deleteTarget
+            ? `"${deleteTarget.title}" will be permanently deleted. This action cannot be undone.`
+            : ""
+        }
+        confirmText="Delete permanently"
+        cancelText="Cancel"
+        variant="danger"
+        isLoading={Boolean(deleteTarget && busyId === deleteTarget.id)}
+      />
     </motion.div>
   );
 }

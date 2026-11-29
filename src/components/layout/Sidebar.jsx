@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
+import { useNotifications } from "../../context/notificationsContext";
+import Logo from "../common/Logo";
 import {
   DashboardIcon,
   ReportsIcon,
@@ -50,6 +52,7 @@ const Sidebar = ({ className = "" }) => {
   const [isMobile, setIsMobile] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const { user, isAuthenticated, logout, isLoading } = useAuth();
+  const { unreadCount } = useNotifications();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -99,13 +102,13 @@ const Sidebar = ({ className = "" }) => {
   const renderNavigation = () => (
     <nav
       aria-label="Sidebar navigation"
-      className="flex-1 overflow-y-auto py-2"
+      className="flex-1 overflow-y-auto px-4 py-2"
     >
       <ul className="space-y-1" role="list">
         {navigation
           .filter((item) => {
             if (item.adminOnly) return user?.role === "admin";
-            return item.public || (isAuthenticated && user?.role !== "admin");
+            return item.public || isAuthenticated;
           })
           .map((item) => (
             <li key={item.path}>
@@ -114,18 +117,26 @@ const Sidebar = ({ className = "" }) => {
                 onClick={handleClose}
                 className={({ isActive }) =>
                   `
-                    flex items-center gap-3 px-3 py-2.5 rounded-lg
+                    flex items-center gap-3 px-3 py-2.5 rounded-xl
                     text-sm font-medium transition-colors
                     ${
                       isActive
-                        ? "bg-rain-mist/20 text-rain-mist border-l-2 border-rain-mist"
-                        : "text-cloud-grey hover:text-fog-silver hover:bg-rain-blue/30"
+                        ? "bg-rain-mist/15 text-fog-silver border border-rain-mist/30 shadow-[inset_3px_0_0_#A9C5D8]"
+                        : "text-cloud-grey border border-transparent hover:text-fog-silver hover:bg-rain-blue/20 hover:border-rain-mist/15"
                     }
                   `.trim()
                 }
               >
                 <item.icon className="w-5 h-5 flex-shrink-0" />
-                {item.label}
+                <span className="flex-1">{item.label}</span>
+                {item.path === "/notifications" && unreadCount > 0 && (
+                  <span
+                    className="min-w-5 rounded-full border border-sky-200/50 bg-sky-300 px-1.5 py-0.5 text-center text-xs font-bold text-storm-navy shadow-[0_0_12px_rgba(125,211,252,0.42)]"
+                    aria-label={`${unreadCount} unread notifications`}
+                  >
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
               </NavLink>
             </li>
           ))}
@@ -158,12 +169,12 @@ const Sidebar = ({ className = "" }) => {
             onClick={handleClose}
             className={({ isActive }) =>
               `
-                flex items-center gap-3 px-3 py-2.5 rounded-lg
+                flex items-center gap-3 px-3 py-2.5 rounded-xl
                 text-sm font-medium transition-colors
                 ${
                   isActive
-                    ? "bg-rain-mist/20 text-rain-mist border-l-2 border-rain-mist"
-                    : "text-cloud-grey hover:text-fog-silver hover:bg-rain-blue/30"
+                    ? "bg-rain-mist/15 text-fog-silver border border-rain-mist/30"
+                    : "text-cloud-grey border border-transparent hover:text-fog-silver hover:bg-rain-blue/20"
                 }
               `.trim()
             }
@@ -179,12 +190,14 @@ const Sidebar = ({ className = "" }) => {
     return (
       <div className="px-4 py-3 border-b border-rain-mist/30">
         {user?.role === "admin" ? (
-          <div className="flex items-center gap-3 px-3 py-2">
+          <NavLink
+            to="/admin"
+            onClick={handleClose}
+            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-fog-silver hover:text-rain-mist hover:bg-rain-blue/30 transition-colors"
+          >
             <UserIcon className="w-5 h-5 text-rain-mist flex-shrink-0" />
-            <span className="text-sm font-medium text-fog-silver">
-              Administrator
-            </span>
-          </div>
+            <span>Administrator</span>
+          </NavLink>
         ) : (
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-full bg-rain-blue/20 flex items-center justify-center flex-shrink-0">
@@ -258,7 +271,8 @@ const Sidebar = ({ className = "" }) => {
         id={sidebarId}
         className={`
             fixed left-0 top-0 h-full w-64 z-50
-            glass-surface-strong border-r border-rain-mist/30
+            bg-[#10243A]/95 backdrop-blur-2xl border-r border-rain-mist/20
+            shadow-[18px_0_50px_rgba(4,15,28,0.22)]
             flex flex-col
             ${isMobile ? "transform transition-transform duration-300" : ""}
             ${isMobile ? (isOpen ? "translate-x-0" : "-translate-x-full") : ""}
@@ -270,82 +284,24 @@ const Sidebar = ({ className = "" }) => {
         <div className="flex flex-col h-full">
           <header
             className={`
-              flex items-center justify-between p-4 border-b border-rain-mist/30
+              flex items-center justify-between gap-3 px-4 py-3 border-b border-rain-mist/30
               ${isMobile ? "relative" : ""}
             `}
           >
-            <div className="flex items-center gap-3">
-              <svg
-                width="280"
-                height="61"
-                viewBox="0 0 220 48"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                aria-hidden="true"
-                className="flex-shrink-0"
-              >
-                <defs>
-                  <linearGradient
-                    id="echoGrad"
-                    x1="0"
-                    y1="0"
-                    x2="40"
-                    y2="40"
-                    gradientUnits="userSpaceOnUse"
-                  >
-                    <stop offset="0%" stopColor="#38BDF8" />
-                    <stop offset="100%" stopColor="#1D4ED8" />
-                  </linearGradient>
-                </defs>
-                <rect
-                  x="4"
-                  y="4"
-                  width="40"
-                  height="40"
-                  rx="10"
-                  fill="url(#echoGrad)"
-                />
-                <path
-                  d="M29 14.5C27.2 13.5 25.1 13 23 13C16.9249 13 12 17.9249 12 24C12 30.0751 16.9249 35 23 35C25.1 35 27.2 34.5 29 33.5"
-                  stroke="#0F172A"
-                  strokeWidth="2.6"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M26.5 18.5C25.5 17.9 24.3 17.5 23 17.5C19.4101 17.5 16.5 20.4101 16.5 24C16.5 27.5899 19.4101 30.5 23 30.5C24.3 30.5 25.5 30.1 26.5 29.5"
-                  stroke="#0F172A"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                />
-                <circle cx="23.5" cy="24" r="2.8" fill="#0F172A" />
-                <path
-                  d="M31.5 19.5C32.8 20.7 33.5 22.3 33.5 24C33.5 25.7 32.8 27.3 31.5 28.5"
-                  stroke="#E0F2FE"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                />
-                <text
-                  x="56"
-                  y="31"
-                  fill="#f8fafc"
-                  fontFamily=" DM Sans,system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-                  fontSize="21"
-                  fontWeight="750"
-                  letterSpacing="-0.3"
-                >
-                  Echo Safety
-                </text>
-              </svg>
+            <div className="flex min-w-0 items-center gap-3">
+              <Logo
+                className={`${isMobile ? "w-[168px]" : "w-[205px]"} h-auto`}
+              />
             </div>
             {isMobile && (
               <button
                 type="button"
                 onClick={handleClose}
-                className="p-2 rounded-lg text-cloud-grey hover:text-fog-silver hover:bg-white/5 transition-colors"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-rain-mist/25 bg-rain-mist/10 text-fog-silver shadow-[0_10px_30px_rgba(4,15,28,0.28)] backdrop-blur-xl transition-all duration-200 hover:border-rain-mist/45 hover:bg-rain-mist/15 active:scale-95"
                 aria-label="Close sidebar"
                 aria-controls={sidebarId}
               >
-                <CloseIcon className="w-5 h-5" />
+                <CloseIcon className="h-5 w-5" />
               </button>
             )}
           </header>
@@ -364,16 +320,25 @@ const Sidebar = ({ className = "" }) => {
           type="button"
           onClick={handleToggle}
           id="sidebar-toggle"
-          className="fixed top-20 left-4 z-40 lg:hidden p-3 rounded-full glass-surface-strong shadow-xl text-fog-silver hover:text-rain-mist transition-colors"
+          className={`fixed top-4 left-4 z-[60] lg:hidden flex h-11 w-11 items-center justify-center rounded-2xl border text-fog-silver shadow-[0_14px_38px_rgba(4,15,28,0.38)] backdrop-blur-2xl transition-all duration-300 ${
+            isOpen
+              ? "pointer-events-none scale-75 opacity-0"
+              : "border-rain-mist/20 bg-[#10243A]/90 hover:border-rain-mist/40 hover:bg-[#18344C]/95"
+          }`}
           aria-label={isOpen ? "Close navigation" : "Open navigation"}
           aria-expanded={isOpen}
           aria-controls={sidebarId}
         >
-          {isOpen ? (
-            <CloseIcon className="w-6 h-6" />
-          ) : (
-            <HamburgerIcon className="w-6 h-6" />
-          )}
+          <span className="relative flex h-6 w-6 items-center justify-center">
+            {isOpen ? (
+              <CloseIcon className="w-5 h-5" />
+            ) : (
+              <HamburgerIcon className="w-5 h-5" />
+            )}
+            {!isOpen && (
+              <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full border border-[#10243A] bg-rain-mist shadow-[0_0_10px_rgba(169,197,216,0.7)]" />
+            )}
+          </span>
         </button>
       )}
     </>

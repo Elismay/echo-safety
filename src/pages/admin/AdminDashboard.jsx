@@ -169,11 +169,11 @@ const getStatusStyle = (status) => {
   const normalized = normalizeStatus(status);
 
   const styles = {
-    pending: "bg-amber-500/15 text-amber-300 border-amber-500/25",
-    verified: "bg-sky-500/15 text-sky-300 border-sky-500/25",
-    processing: "bg-blue-500/15 text-blue-300 border-blue-500/25",
-    resolved: "bg-teal-500/15 text-teal-300 border-teal-500/25",
-    rejected: "bg-red-500/15 text-red-300 border-red-500/25",
+    pending: "bg-amber-500/15 text-amber-200 border-amber-400/40 shadow-[0_0_12px_rgba(245,158,11,0.12)]",
+    verified: "bg-sky-500/15 text-sky-200 border-sky-300/40 shadow-[0_0_12px_rgba(56,189,248,0.14)]",
+    processing: "bg-blue-500/15 text-blue-200 border-blue-300/40 shadow-[0_0_12px_rgba(59,130,246,0.14)]",
+    resolved: "bg-teal-500/15 text-teal-200 border-teal-300/40 shadow-[0_0_12px_rgba(20,184,166,0.12)]",
+    rejected: "bg-red-500/15 text-red-200 border-red-300/40 shadow-[0_0_12px_rgba(239,68,68,0.12)]",
   };
 
   return (
@@ -229,21 +229,22 @@ const StatCard = ({ title, value, description, icon: Icon, iconStyle }) => {
               transition: { duration: 0.2 },
             }
       }
-      className="relative overflow-hidden rounded-2xl border border-rain-mist/25 bg-[#182B40]/90 backdrop-blur-xl p-5 shadow-lg"
+      className="relative min-h-[150px] overflow-hidden rounded-[20px] border border-rain-mist/20 bg-[#1B334A]/80 backdrop-blur-2xl p-5 shadow-[0_18px_45px_rgba(6,20,35,0.18)]"
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-rain-mist/70 via-rain-mist/10 to-transparent" />
+      <div className="flex h-full items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm text-cloud-grey font-medium">{title}</p>
+          <p className="text-[13px] font-medium tracking-wide text-cloud-grey">{title}</p>
 
-          <h2 className="mt-3 text-3xl font-bold tracking-tight text-fog-silver tabular-nums">
+          <h2 className="mt-4 text-[38px] font-semibold leading-none tracking-[-0.04em] text-fog-silver tabular-nums drop-shadow-[0_0_14px_rgba(169,197,216,0.22)]">
             <AnimatedCounter value={value} />
           </h2>
 
-          <p className="mt-2 text-xs text-cloud-grey">{description}</p>
+          <p className="mt-3 text-xs leading-5 text-cloud-grey/90">{description}</p>
         </div>
 
-        <div className={`shrink-0 rounded-xl p-3 ${iconStyle}`}>
-          <Icon size={23} strokeWidth={1.8} />
+        <div className={`shrink-0 rounded-2xl border border-rain-mist/20 p-3 shadow-[inset_0_0_18px_rgba(169,197,216,0.06)] ${iconStyle}`}>
+          <Icon className="dashboard-icon-glow" size={22} strokeWidth={1.7} />
         </div>
       </div>
 
@@ -259,12 +260,15 @@ const StatCard = ({ title, value, description, icon: Icon, iconStyle }) => {
 const ChartCard = ({ title, subtitle, children }) => (
   <motion.section
     variants={CARD_VARIANTS}
-    className="rounded-2xl border border-rain-mist/25 bg-[#182B40]/90 backdrop-blur-xl p-5 shadow-lg min-w-0"
+    className="relative overflow-hidden rounded-[22px] border border-rain-mist/20 bg-[#163047]/82 backdrop-blur-2xl p-5 shadow-[0_18px_50px_rgba(6,20,35,0.16)] min-w-0"
   >
-    <div className="mb-5">
-      <h2 className="text-base font-semibold text-fog-silver">{title}</h2>
+    <div className="absolute inset-x-0 top-0 h-px bg-rain-mist/35" />
+    <div className="mb-4 flex items-end justify-between gap-4">
+      <div>
+        <h2 className="text-[15px] font-semibold text-fog-silver">{title}</h2>
 
-      <p className="mt-1 text-xs text-cloud-grey">{subtitle}</p>
+        <p className="mt-1 text-xs text-cloud-grey">{subtitle}</p>
+      </div>
     </div>
 
     {children}
@@ -278,7 +282,7 @@ const ChartCard = ({ title, subtitle, children }) => (
 const EmptyChart = ({ message }) => (
   <div className="h-[280px] flex flex-col items-center justify-center gap-3 text-center">
     <div className="rounded-full bg-rain-blue/15 p-4">
-      <FileText className="w-7 h-7 text-rain-mist" />
+      <FileText className="w-7 h-7 text-rain-mist dashboard-icon-glow" />
     </div>
 
     <p className="text-sm text-cloud-grey">{message}</p>
@@ -308,8 +312,9 @@ const RecentReports = ({ reports, users }) => {
   return (
     <motion.section
       variants={CARD_VARIANTS}
-      className="rounded-2xl border border-rain-mist/25 bg-[#182B40]/90 backdrop-blur-xl p-5 shadow-lg min-w-0"
+      className="relative overflow-hidden rounded-[22px] border border-rain-mist/20 bg-[#163047]/82 backdrop-blur-2xl p-5 shadow-[0_18px_50px_rgba(6,20,35,0.16)] min-w-0"
     >
+      <div className="absolute inset-x-0 top-0 h-px bg-rain-mist/35" />
       <div className="flex items-center justify-between gap-3 mb-5">
         <div>
           <h2 className="text-base font-semibold text-fog-silver">
@@ -321,7 +326,7 @@ const RecentReports = ({ reports, users }) => {
           </p>
         </div>
 
-        <FileText className="w-5 h-5 text-rain-mist" />
+        <FileText className="w-5 h-5 text-rain-mist dashboard-icon-glow" />
       </div>
 
       {reports.length === 0 ? (
@@ -332,7 +337,7 @@ const RecentReports = ({ reports, users }) => {
             <Link
               key={incident.id}
               to={`/reports/${incident.id}`}
-              className="group flex items-center justify-between gap-3 rounded-xl border border-rain-mist/15 bg-storm-navy/35 p-3 hover:bg-rain-blue/20 hover:border-rain-mist/35 transition-colors"
+              className="group flex items-center justify-between gap-3 rounded-2xl border border-rain-mist/15 bg-[#0F2A40]/55 p-3.5 hover:bg-rain-blue/25 hover:border-rain-mist/40 transition-colors"
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -429,8 +434,9 @@ const QuickAccess = () => {
   return (
     <motion.section
       variants={CARD_VARIANTS}
-      className="rounded-2xl border border-rain-mist/25 bg-[#182B40]/90 backdrop-blur-xl p-5 shadow-lg"
+      className="relative overflow-hidden rounded-[22px] border border-rain-mist/20 bg-[#163047]/82 backdrop-blur-2xl p-5 shadow-[0_18px_50px_rgba(6,20,35,0.16)]"
     >
+      <div className="absolute inset-x-0 top-0 h-px bg-rain-mist/35" />
       <div className="mb-5">
         <h2 className="text-base font-semibold text-fog-silver">
           Quick Access
@@ -452,7 +458,7 @@ const QuickAccess = () => {
             >
               <Link
                 to={item.path}
-                className="flex items-center gap-3 rounded-xl border border-rain-mist/20 bg-storm-navy/35 p-4 hover:bg-rain-blue/20 hover:border-rain-mist/40 transition-colors h-full"
+                className="flex min-h-[92px] items-center gap-3 rounded-2xl border border-rain-mist/15 bg-[#0F2A40]/55 p-4 hover:bg-rain-blue/25 hover:border-rain-mist/40 transition-colors h-full"
               >
                 <div className="rounded-xl bg-rain-blue/20 p-3 text-rain-mist">
                   <Icon size={21} />
@@ -718,11 +724,12 @@ const AdminDashboard = () => {
       className="space-y-7"
     >
       {/* Dashboard Header */}
-      <header className="relative overflow-hidden rounded-2xl border border-rain-mist/25 bg-gradient-to-br from-[#223C56] via-[#1B324A] to-[#182B40] p-6 sm:p-8 shadow-xl">
+      <header className="relative overflow-hidden rounded-[24px] border border-rain-mist/25 bg-[#1A354D]/78 backdrop-blur-2xl p-6 sm:p-8 shadow-[0_24px_60px_rgba(6,20,35,0.22)]">
+        <div className="absolute inset-y-0 left-0 w-1 bg-rain-mist/70" />
         <div className="relative z-10">
-          <div className="flex items-center gap-2 text-rain-mist text-xs font-semibold uppercase tracking-[0.18em]">
+          <div className="flex items-center gap-2 text-rain-mist text-xs font-semibold">
             <ShieldCheck size={16} />
-            Administration Center
+            Administration center
           </div>
 
           <h1 className="mt-3 text-2xl sm:text-3xl font-bold text-fog-silver">
@@ -745,8 +752,7 @@ const AdminDashboard = () => {
           </div>
         </div>
 
-        <div className="absolute -right-14 -top-20 h-64 w-64 rounded-full bg-sky-400/10 blur-3xl" />
-        <div className="absolute right-24 -bottom-28 h-64 w-64 rounded-full bg-blue-500/10 blur-3xl" />
+        <div className="absolute right-8 top-7 hidden h-20 w-32 border-r border-t border-rain-mist/15 lg:block" />
       </header>
 
       {/* Statistics */}
@@ -763,8 +769,8 @@ const AdminDashboard = () => {
           </div>
 
           <span className="text-xs text-rain-mist">
-            <span className="inline-block w-2 h-2 rounded-full bg-teal-400 mr-2" />
-            Context data
+            <span className="inline-block w-2 h-2 rounded-full bg-rain-mist mr-2 shadow-[0_0_12px_rgba(169,197,216,0.55)]" />
+            Current context
           </span>
         </div>
 
@@ -796,7 +802,7 @@ const AdminDashboard = () => {
           variants={GRID_VARIANTS}
           initial={shouldReduceMotion ? false : "hidden"}
           animate="visible"
-          className="grid grid-cols-1 xl:grid-cols-2 gap-5"
+          className="grid grid-cols-1 xl:grid-cols-[0.85fr_1.15fr] gap-5"
         >
           {/* Pie Chart */}
           <ChartCard
@@ -819,7 +825,11 @@ const AdminDashboard = () => {
                       stroke="none"
                     >
                       {statusChartData.map((entry) => (
-                        <Cell key={entry.name} fill={entry.color} />
+                        <Cell
+                          key={entry.name}
+                          fill={entry.color}
+                          style={{ filter: `drop-shadow(0 0 6px ${entry.color}55)` }}
+                        />
                       ))}
                     </Pie>
 
@@ -912,6 +922,7 @@ const AdminDashboard = () => {
                       fill="#69B9E8"
                       radius={[7, 7, 0, 0]}
                       maxBarSize={48}
+                      style={{ filter: "drop-shadow(0 0 8px rgba(105,185,232,0.28))" }}
                     />
                   </BarChart>
                 </ResponsiveContainer>
@@ -922,7 +933,7 @@ const AdminDashboard = () => {
       </section>
 
       {/* Recent Reports + Quick Access */}
-      <section className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+      <section className="grid grid-cols-1 xl:grid-cols-[1.15fr_0.85fr] gap-5">
         <RecentReports reports={recentReports} users={safeUsers} />
 
         <QuickAccess />

@@ -9,7 +9,6 @@ const Dropdown = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
-  const triggerRef = useRef(null);
   const dropdownId = useId();
   const triggerId = useId();
 
@@ -37,7 +36,7 @@ const Dropdown = ({
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         closeDropdown();
-        triggerRef.current?.focus();
+        document.getElementById(triggerId)?.focus();
       }
     };
 
@@ -45,8 +44,7 @@ const Dropdown = ({
       if (
         dropdownRef.current &&
         !dropdownRef.current.contains(event.target) &&
-        triggerRef.current &&
-        !triggerRef.current.contains(event.target)
+        !document.getElementById(triggerId)?.contains(event.target)
       ) {
         closeDropdown();
       }
@@ -59,7 +57,7 @@ const Dropdown = ({
       document.removeEventListener('pointerdown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen]);
+  }, [isOpen, triggerId]);
 
   const triggerElement = isValidElement(trigger) ? trigger : null;
 
@@ -68,18 +66,6 @@ const Dropdown = ({
   }
 
   const originalTriggerProps = triggerElement.props || {};
-  const originalTriggerRef = originalTriggerProps.ref;
-
-  const triggerCallbackRef = (el) => {
-    triggerRef.current = el;
-
-    if (typeof originalTriggerRef === 'function') {
-      originalTriggerRef(el);
-    } else if (originalTriggerRef && typeof originalTriggerRef === 'object') {
-      originalTriggerRef.current = el;
-    }
-  };
-
   const handleTriggerClick = (event) => {
     event.stopPropagation();
     if (isOpen) {
@@ -92,7 +78,6 @@ const Dropdown = ({
 
   const mergedTriggerProps = {
     ...originalTriggerProps,
-    ref: triggerCallbackRef,
     onClick: handleTriggerClick,
     'aria-expanded': isOpen,
     'aria-controls': dropdownId,

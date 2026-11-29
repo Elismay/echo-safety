@@ -1,13 +1,23 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import { motion } from "framer-motion";
 import { useAuth } from "../../hooks/useAuth";
 import { useIncidents } from "../../context/incidentsContext";
+import { useNotifications } from "../../context/notificationsContext";
 import Spinner from "../../components/common/Spinner";
 import Alert from "../../components/common/Alert";
 import Card from "../../components/common/Card";
 import Badge from "../../components/common/Badge";
 import Button from "../../components/common/Button";
 import Input from "../../components/common/Input";
+import {
+  BadgeCheck,
+  Bell,
+  CalendarDays,
+  Clock3,
+  FileText,
+  Mail,
+} from "lucide-react";
 import {
   PieChart,
   Pie,
@@ -169,12 +179,19 @@ const ProfileOverview = () => {
     getImageURLs,
     refresh,
   } = useIncidents();
+  const {
+    notifications,
+    unreadCount,
+    isLoading: notificationsLoading,
+    markRead,
+  } = useNotifications();
 
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(user?.name ?? "");
   const [saveError, setSaveError] = useState(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [notificationActionError, setNotificationActionError] = useState("");
   const saveSuccessTimeoutRef = useRef(null);
 
   const [imageUrlState, setImageUrlState] = useState({
@@ -227,50 +244,13 @@ const ProfileOverview = () => {
     };
   }, [clearSaveSuccessTimeout]);
 
-  const statsSectionRef = useRef(null);
-  const [statsVisible, setStatsVisible] = useState(false);
-
   const isProfileReady =
     !authLoading &&
     !incidentsLoading &&
     Boolean(isAuthenticated && user) &&
     !incidentsError;
 
-  const canUseIntersectionObserver =
-    typeof IntersectionObserver !== "undefined";
-
-  const isStatsVisible =
-    statsVisible || prefersReducedMotion || !canUseIntersectionObserver;
-
-  useEffect(() => {
-    if (!isProfileReady || prefersReducedMotion || !canUseIntersectionObserver) {
-      return;
-    }
-
-    const node = statsSectionRef.current;
-
-    if (!node) {
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setStatsVisible(true);
-            observer.disconnect();
-          }
-        });
-      },
-      { threshold: 0.15 }
-    );
-
-    observer.observe(node);
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [isProfileReady, prefersReducedMotion, canUseIntersectionObserver]);
+  const isStatsVisible = isProfileReady;
 
   const userIncidents = useMemo(() => {
     if (!user) {
@@ -425,6 +405,14 @@ const ProfileOverview = () => {
   const initial = trimmedUserName
     ? trimmedUserName.charAt(0).toUpperCase()
     : "U";
+  const joinedDate = user?.createdAt ? new Date(user.createdAt) : null;
+  const formattedJoinedDate =
+    joinedDate && !Number.isNaN(joinedDate.getTime())
+      ? joinedDate.toLocaleDateString(undefined, {
+          month: "long",
+          year: "numeric",
+        })
+      : null;
 
   const handleSaveProfile = useCallback(
     async (event) => {
@@ -486,6 +474,25 @@ const ProfileOverview = () => {
     setSaveError(null);
     setIsEditing(false);
   }, [user?.name]);
+
+  const handleOpenNotification = async (notification) => {
+    setNotificationActionError("");
+    try {
+      if (!notification.isRead) {
+        await markRead(notification.id);
+      }
+
+      navigate(
+        notification.incidentId != null
+          ? `/reports/${notification.incidentId}`
+          : "/notifications",
+      );
+    } catch (err) {
+      setNotificationActionError(
+        err.message ?? "Unable to open this notification.",
+      );
+    }
+  };
 
   const getUserRoleLabel = useCallback(() => {
     if (!user) {
@@ -642,15 +649,24 @@ const ProfileOverview = () => {
   }
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
+    <div className="mx-auto max-w-[1680px] space-y-6">
+      <header className="flex flex-col gap-1">
+        <p className="text-sm font-medium text-rain-mist">Account space</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-fog-silver">
+          Your profile
+        </h1>
+      </header>
+
+      <div className="grid grid-cols-1 items-start gap-5 2xl:grid-cols-[minmax(260px,0.82fr)_minmax(440px,1.35fr)_minmax(270px,0.83fr)]">
       {/* Profile Header - Hero Section */}
-      <header className="relative rounded-2xl overflow-hidden glass-surface-strong border border-rain-mist/30 backdrop-blur-2xl">
-        <div className="absolute inset-0 bg-gradient-to-br from-storm-navy via-rain-blue/30 to-storm-navy opacity-50" />
-        <div className="relative p-6 sm:p-8">
+      <header className="relative min-w-0 overflow-hidden rounded-[24px] border border-rain-mist/25 bg-[#19354D]/80 shadow-[0_22px_55px_rgba(6,20,35,0.22)] backdrop-blur-2xl 2xl:sticky 2xl:top-6">
+        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-rain-mist/70 via-sky-300/35 to-transparent" />
+        <div className="absolute -right-20 -top-20 h-48 w-48 rounded-full bg-sky-300/8 blur-3xl" />
+        <div className="relative p-5 sm:p-7 2xl:p-6">
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-6">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+            <div className="flex w-full flex-col items-center gap-5 sm:flex-row sm:items-center 2xl:flex-col">
               <div className="relative flex-shrink-0">
-                <div className="w-28 h-28 rounded-full glass-surface-strong border-2 border-rain-mist/40 flex items-center justify-center backdrop-blur-2xl">
+                <div className="flex h-32 w-32 items-center justify-center rounded-full border-2 border-rain-mist/55 bg-[#294762]/70 shadow-[0_0_32px_rgba(125,211,252,0.18)] backdrop-blur-2xl">
                   <span className="text-4xl font-bold text-gradient select-none">
                     {initial}
                   </span>
@@ -669,7 +685,7 @@ const ProfileOverview = () => {
                 )}
               </div>
 
-              <div className="flex-1 min-w-0 text-center sm:text-left">
+              <div className="min-w-0 flex-1 text-center sm:text-left 2xl:w-full 2xl:text-center">
                 {isEditing ? (
                   <form onSubmit={handleSaveProfile} className="space-y-4 w-full">
                     <div>
@@ -713,9 +729,9 @@ const ProfileOverview = () => {
                   </form>
                 ) : (
                   <>
-                    <h1 className="text-3xl font-semibold text-gradient truncate">
+                    <h2 className="truncate text-3xl font-semibold text-gradient">
                       {user.name}
-                    </h1>
+                    </h2>
 
                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 mt-2">
                       <Badge
@@ -733,15 +749,19 @@ const ProfileOverview = () => {
                       </Badge>
                     </div>
 
-                    <p className="text-cloud-grey truncate mt-2 flex items-center justify-center sm:justify-start gap-2">
-                      <svg className="w-4 h-4 flex-shrink-0 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                      </svg>
+                    <p className="mt-3 flex items-center justify-center gap-2 truncate text-sm text-cloud-grey sm:justify-start 2xl:justify-center">
+                      <Mail className="h-4 w-4 flex-shrink-0 text-rain-mist" />
                       {user.email}
                     </p>
+                    {formattedJoinedDate && (
+                      <p className="mt-2 flex items-center justify-center gap-2 text-xs text-cloud-grey sm:justify-start 2xl:justify-center">
+                        <CalendarDays className="h-3.5 w-3.5 text-rain-mist" />
+                        Member since {formattedJoinedDate}
+                      </p>
+                    )}
 
-                    <div className="mt-4 pt-4 border-t border-rain-mist/20 glass-surface rounded-xl p-4">
-                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div className="mt-4 rounded-2xl border border-rain-mist/20 bg-[#0F293F]/55 p-4 shadow-[inset_0_1px_0_rgba(220,232,239,0.06)]">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between 2xl:flex-col 2xl:items-start">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-lg glass-surface-strong flex items-center justify-center flex-shrink-0">
                             <svg className="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -810,7 +830,7 @@ const ProfileOverview = () => {
       </header>
 
       {/* Main Content Card */}
-      <Card className="glass-surface border border-rain-mist/30 p-6 space-y-6">
+      <Card className="min-w-0 space-y-6 rounded-[24px] border border-rain-mist/20 bg-[#163047]/78 p-5 shadow-[0_22px_55px_rgba(6,20,35,0.18)] backdrop-blur-2xl sm:p-6">
         {saveSuccess && (
           <Alert type="success" title="Profile Updated">
             Your profile has been successfully updated.
@@ -825,7 +845,6 @@ const ProfileOverview = () => {
 
         {/* Statistics Strip - KPI Row */}
         <div
-          ref={statsSectionRef}
           className="grid grid-cols-3 gap-4"
           role="region"
           aria-label="Profile statistics"
@@ -833,8 +852,10 @@ const ProfileOverview = () => {
           <StatCard
             label="Total Reports"
             value={reportCount}
-            accentColor="text-sky-400"
-            gradient="from-sky-400 to-rain-mist"
+            icon={FileText}
+            accentColor="text-sky-200"
+            iconStyle="border-sky-200/25 bg-sky-300/10 text-sky-200 shadow-[0_0_20px_rgba(56,189,248,0.14)]"
+            glowStyle="bg-sky-300/10"
             isVisible={isStatsVisible}
             prefersReducedMotion={prefersReducedMotion}
             delay={0}
@@ -842,8 +863,10 @@ const ProfileOverview = () => {
           <StatCard
             label="Pending Review"
             value={pendingCount}
-            accentColor="text-sky-400"
-            gradient="from-sky-400 to-blue-400"
+            icon={Clock3}
+            accentColor="text-amber-200"
+            iconStyle="border-amber-200/25 bg-amber-300/10 text-amber-200 shadow-[0_0_20px_rgba(252,211,77,0.12)]"
+            glowStyle="bg-amber-300/10"
             isVisible={isStatsVisible}
             prefersReducedMotion={prefersReducedMotion}
             delay={100}
@@ -851,8 +874,10 @@ const ProfileOverview = () => {
           <StatCard
             label="Resolved"
             value={resolvedCount}
-            accentColor="text-cyan-400"
-            gradient="from-cyan-400 to-sky-400"
+            icon={BadgeCheck}
+            accentColor="text-cyan-200"
+            iconStyle="border-cyan-200/25 bg-cyan-300/10 text-cyan-200 shadow-[0_0_20px_rgba(103,232,249,0.14)]"
+            glowStyle="bg-cyan-300/10"
             isVisible={isStatsVisible}
             prefersReducedMotion={prefersReducedMotion}
             delay={200}
@@ -862,10 +887,10 @@ const ProfileOverview = () => {
         {/* Charts Panel - Merged into single glass surface */}
         {(statusDistribution.length > 0 ||
           reportsPerMonth.some((month) => month.count > 0)) && (
-          <div className="glass-surface-strong border border-rain-mist/30 rounded-2xl p-6 space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="glass-surface-strong space-y-5 rounded-2xl border border-rain-mist/30 p-4 sm:p-5">
+            <div className="grid grid-cols-1 gap-5">
               {/* Status Distribution - Pie/Donut Chart */}
-              <div className="space-y-4">
+              <div className="space-y-4 rounded-2xl border border-rain-mist/15 bg-[#102B42]/45 p-4">
                 <h3 className="text-lg font-medium text-fog-silver flex items-center gap-2">
                   <svg className="w-5 h-5 text-rain-mist" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
@@ -918,7 +943,7 @@ const ProfileOverview = () => {
               </div>
 
               {/* Reports Per Month - Vertical Bar Chart */}
-              <div className="space-y-4">
+              <div className="space-y-4 rounded-2xl border border-rain-mist/15 bg-[#102B42]/45 p-4">
                 <h3 className="text-lg font-medium text-fog-silver flex items-center gap-2">
                   <svg className="w-5 h-5 text-rain-mist" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -928,26 +953,15 @@ const ProfileOverview = () => {
 
                 <div className="h-72" style={{ minHeight: "280px" }}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={reportsPerMonth} layout="vertical">
+                    <BarChart data={reportsPerMonth}>
                       <CartesianGrid
                         strokeDasharray="3 3"
                         stroke="rgba(169, 197, 216, 0.1)"
+                        horizontal={true}
                         vertical={false}
                       />
 
                       <YAxis
-                        type="category"
-                        dataKey="month"
-                        tick={{
-                          fill: "#c1d0da",
-                          fontSize: 11,
-                        }}
-                        axisLine={false}
-                        tickLine={false}
-                        width={60}
-                      />
-
-                      <XAxis
                         type="number"
                         tick={{
                           fill: "#c1d0da",
@@ -955,6 +969,17 @@ const ProfileOverview = () => {
                         }}
                         axisLine={false}
                         tickLine={false}
+                      />
+
+                      <XAxis
+                        dataKey="month"
+                        tick={{
+                          fill: "#c1d0da",
+                          fontSize: 10,
+                        }}
+                        axisLine={false}
+                        tickLine={false}
+                        interval="preserveStartEnd"
                       />
 
                       <Tooltip content={<CustomTooltip />} />
@@ -965,7 +990,7 @@ const ProfileOverview = () => {
                         fill={
                           `url(#barGradient)`
                         }
-                        radius={[0, 4, 4, 0]}
+                        radius={[4, 4, 0, 0]}
                         maxBarSize={36}
                         isAnimationActive={!prefersReducedMotion}
                         animationBegin={200}
@@ -973,9 +998,9 @@ const ProfileOverview = () => {
                         animationEasing="ease-out"
                       >
                         <defs>
-                          <linearGradient id="barGradient" x1="0" y1="0" x2="1" y2="0">
+                          <linearGradient id="barGradient" x1="0" y1="1" x2="0" y2="0">
                             <stop offset="0%" stopColor="#405d78" />
-                            <stop offset="100%" stopColor="#38bdf8" />
+                            <stop offset="100%" stopColor="#7dd3fc" />
                           </linearGradient>
                         </defs>
                       </Bar>
@@ -1012,6 +1037,100 @@ const ProfileOverview = () => {
           </div>
         )}
       </Card>
+
+      <aside className="min-w-0 overflow-hidden rounded-[24px] border border-rain-mist/20 bg-[#163047]/78 shadow-[0_22px_55px_rgba(6,20,35,0.18)] backdrop-blur-2xl 2xl:sticky 2xl:top-6">
+        <div className="flex items-start justify-between gap-3 border-b border-rain-mist/15 p-5">
+          <div className="flex items-start gap-3">
+            <div className="rounded-xl border border-rain-mist/20 bg-rain-blue/20 p-2.5 text-rain-mist">
+              <Bell className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-semibold text-fog-silver">Notifications</h2>
+              <p className="mt-1 text-xs text-cloud-grey">
+                {unreadCount
+                  ? `${unreadCount} unread`
+                  : "You're up to date"}
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/notifications"
+            className="shrink-0 rounded-lg border border-rain-mist/20 px-3 py-1.5 text-xs font-medium text-rain-mist transition-colors hover:bg-rain-blue/20 hover:text-fog-silver focus-visible:outline-2 focus-visible:outline-rain-mist"
+          >
+            View all
+          </Link>
+        </div>
+
+        {notificationActionError && (
+          <Alert type="error" className="m-4" title="Notification unavailable">
+            {notificationActionError}
+          </Alert>
+        )}
+
+        <div className="space-y-2 p-3">
+          {notificationsLoading ? (
+            <div className="space-y-2 p-2" aria-label="Loading notifications">
+              <div className="h-20 animate-pulse rounded-2xl bg-rain-blue/15" />
+              <div className="h-20 animate-pulse rounded-2xl bg-rain-blue/10" />
+            </div>
+          ) : notifications.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-rain-mist/20 px-4 py-10 text-center">
+              <Bell className="mx-auto h-7 w-7 text-rain-mist/70" />
+              <p className="mt-3 text-sm font-medium text-fog-silver">
+                No notifications yet
+              </p>
+              <p className="mt-1 text-xs leading-5 text-cloud-grey">
+                Report updates will show up here.
+              </p>
+            </div>
+          ) : (
+            notifications.slice(0, 5).map((notification) => {
+              const createdAt = new Date(notification.createdAt);
+              const timestamp = Number.isNaN(createdAt.getTime())
+                ? "Unknown date"
+                : createdAt.toLocaleDateString(undefined, {
+                    month: "short",
+                    day: "numeric",
+                  });
+
+              return (
+                <button
+                  key={notification.id}
+                  type="button"
+                  onClick={() => handleOpenNotification(notification)}
+                  className={`flex w-full items-start gap-3 rounded-2xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rain-mist ${
+                    notification.isRead
+                      ? "border-rain-mist/10 bg-[#102A40]/45 hover:border-rain-mist/25 hover:bg-rain-blue/15"
+                      : "border-rain-mist/25 bg-rain-blue/18 shadow-[inset_0_0_20px_rgba(169,197,216,0.04)] hover:bg-rain-blue/25"
+                  }`}
+                >
+                  <span
+                    className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${
+                      notification.isRead
+                        ? "bg-cloud-grey/35"
+                        : "bg-sky-300 shadow-[0_0_10px_rgba(125,211,252,0.65)]"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium leading-5 text-fog-silver">
+                      {notification.title}
+                    </span>
+                    <span className="mt-1 block line-clamp-2 text-xs leading-5 text-cloud-grey">
+                      {notification.message}
+                    </span>
+                    <span className="mt-2 flex items-center gap-1.5 text-[11px] text-rain-mist">
+                      <Clock3 className="h-3 w-3" />
+                      {timestamp}
+                    </span>
+                  </span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      </aside>
+      </div>
 
       {/* My Reports Section */}
       <section aria-labelledby="my-reports-heading">
@@ -1115,31 +1234,53 @@ const ProfileOverview = () => {
 const StatCard = ({
   label,
   value,
+  icon: Icon,
   accentColor,
-  gradient,
+  iconStyle,
+  glowStyle,
   isVisible,
   prefersReducedMotion,
   delay,
 }) => (
-  <div
-    className={`
-      group relative rounded-xl p-5 glass-surface border border-rain-mist/20
-      transition-all duration-300
-      ${prefersReducedMotion ? "transition-none" : ""}
-    `}
-    style={{
-      borderTop: "3px solid",
-      borderTopColor: `var(--tw-gradient-from)`,
+  <motion.div
+    initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+    animate={{ opacity: 1, y: 0 }}
+    whileHover={prefersReducedMotion ? undefined : { y: -3 }}
+    transition={{
+      duration: prefersReducedMotion ? 0 : 0.35,
+      delay: prefersReducedMotion ? 0 : delay / 1000,
+      ease: "easeOut",
     }}
+    className={`group relative isolate min-w-0 overflow-hidden rounded-2xl border border-rain-mist/20 bg-[#1B3A52]/75 p-3 shadow-[inset_0_1px_0_rgba(220,232,239,0.06),0_8px_24px_rgba(6,20,35,0.16)] sm:p-4 ${
+      prefersReducedMotion
+        ? ""
+        : "transition-[border-color,background-color,box-shadow] duration-300 hover:border-rain-mist/40 hover:bg-[#21435D]/85 hover:shadow-[0_12px_30px_rgba(56,189,248,0.12)]"
+    }`}
+    role="group"
+    aria-label={`${label}: ${value}`}
   >
-    <div className="absolute inset-0 bg-gradient-to-r" style={{
-      background: `linear-gradient(to right, ${gradient.replace("from-", "").replace("to-", "")})`,
-      opacity: 0.08,
-      borderRadius: "inherit",
-      pointerEvents: "none",
-    }} />
-    <div className="relative">
-      <p className={`text-4xl font-semibold tabular-nums ${accentColor}`}>
+    <span
+      className={`pointer-events-none absolute -right-7 -top-8 h-20 w-20 rounded-full opacity-50 blur-2xl ${
+        prefersReducedMotion
+          ? ""
+          : "transition-opacity duration-500 group-hover:opacity-100"
+      } ${glowStyle}`}
+      aria-hidden="true"
+    />
+    <span
+      className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-rain-mist/40 to-transparent"
+      aria-hidden="true"
+    />
+    <div className="relative flex items-center justify-between gap-2">
+      <span
+        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-transform duration-300 ${iconStyle} ${
+          prefersReducedMotion ? "" : "group-hover:scale-105"
+        }`}
+        aria-hidden="true"
+      >
+        <Icon className="h-[18px] w-[18px] drop-shadow-[0_0_7px_currentColor]" />
+      </span>
+      <p className={`text-3xl font-semibold tabular-nums leading-none sm:text-4xl ${accentColor}`}>
         <CountUpNumber
           targetValue={value}
           isVisible={isVisible}
@@ -1147,11 +1288,11 @@ const StatCard = ({
           delay={delay}
         />
       </p>
-      <p className="text-xs text-cloud-grey uppercase tracking-wider mt-1.5">
-        {label}
-      </p>
     </div>
-  </div>
+    <p className="relative mt-3 text-[11px] font-medium leading-tight text-cloud-grey sm:text-xs">
+      {label}
+    </p>
+  </motion.div>
 );
 
 /* ===== ReportCard Component ===== */
