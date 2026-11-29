@@ -25,19 +25,25 @@ const navigation = [
     icon: DashboardIcon,
     adminOnly: true,
   },
+  {
+    path: "/admin/volunteers",
+    label: "Volunteer Management",
+    icon: VolunteersIcon,
+    adminOnly: true,
+  },
   { path: "/reports", label: "Reports", icon: ReportsIcon, public: true },
   { path: "/map", label: "Map", icon: MapIcon, public: true },
   {
     path: "/assistance",
     label: "Assistance",
     icon: AssistanceIcon,
-    public: true,
+    public: false,
   },
   {
     path: "/volunteers",
     label: "Volunteers",
     icon: VolunteersIcon,
-    public: true,
+    userOnly: true,
   },
   {
     path: "/notifications",
@@ -108,6 +114,9 @@ const Sidebar = ({ className = "" }) => {
         {navigation
           .filter((item) => {
             if (item.adminOnly) return user?.role === "admin";
+            if (item.userOnly) {
+              return isAuthenticated && user?.role === "user";
+            }
             return item.public || isAuthenticated;
           })
           .map((item) => (

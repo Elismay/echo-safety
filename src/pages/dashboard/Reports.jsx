@@ -7,7 +7,7 @@ import Card from "../../components/common/Card";
 import Badge from "../../components/common/Badge";
 import Pagination from "../../components/common/Pagination";
 import EmptyState from "../../components/common/EmptyState";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 const typeColors = {
   flood: { bg: "bg-blue-500" },
@@ -32,6 +32,10 @@ const statusConfig = {
 };
 
 const ITEMS_PER_PAGE = 8;
+const SEVERITY_LEVELS = ["Low", "Moderate", "High", "Critical"];
+
+const getSeverityLabel = (severity) =>
+  SEVERITY_LEVELS.includes(severity) ? severity : "Not classified";
 
 function LocationIcon({ className }) {
   return (
@@ -78,12 +82,21 @@ function CalendarIcon({ className }) {
 }
 
 const Reports = () => {
+  const location = useLocation();
   const { incidents, isLoading, error, refresh, getImageURLs } = useIncidents();
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [typeFilter, setTypeFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [currentPage, setCurrentPage] = useState(1);
+  const [searchQuery, setSearchQuery] = useState(
+    () => location.state?.reportListState?.searchQuery ?? "",
+  );
+  const [typeFilter, setTypeFilter] = useState(
+    () => location.state?.reportListState?.typeFilter ?? "all",
+  );
+  const [statusFilter, setStatusFilter] = useState(
+    () => location.state?.reportListState?.statusFilter ?? "all",
+  );
+  const [currentPage, setCurrentPage] = useState(
+    () => location.state?.reportListState?.currentPage ?? 1,
+  );
 
   const [imageUrlState, setImageUrlState] = useState({
     batchKey: "",
@@ -427,6 +440,12 @@ const filteredIncidents = useMemo(() => {
                       </span>
                     </div>
 
+                    <div className="mb-2">
+                      <span className="inline-flex items-center rounded-full border border-rain-mist/25 bg-rain-blue/10 px-2.5 py-1 text-xs font-medium text-fog-silver">
+                        Severity: {getSeverityLabel(incident.severity)}
+                      </span>
+                    </div>
+
                     <div className="flex items-center gap-2 text-sm text-cloud-grey mb-2">
                       <LocationIcon className="w-4 h-4 flex-shrink-0" />
                       <span className="truncate">
@@ -452,6 +471,19 @@ const filteredIncidents = useMemo(() => {
 
                     <Link
                       to={`/reports/${incident.id}`}
+                      state={{
+                        from: {
+                          pathname: location.pathname,
+                          search: location.search,
+                          hash: location.hash,
+                        },
+                        reportListState: {
+                          searchQuery,
+                          typeFilter,
+                          statusFilter,
+                          currentPage,
+                        },
+                      }}
                       className="btn btn-secondary w-full mt-3 text-center"
                     >
                       View Details

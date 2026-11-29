@@ -124,12 +124,27 @@ export const createIncident = async (incident) => {
   }
 
   const validatedImages = validateImages(incident.images);
+  const createdAt = incident.createdAt ?? new Date().toISOString();
+  const id = generateId(data);
 
   const newIncident = {
     ...incident,
-    id: generateId(data),
-    createdAt: incident.createdAt ?? new Date().toISOString(),
+    id,
+    createdAt,
+    updatedAt: incident.updatedAt ?? createdAt,
     images: validatedImages,
+    activity: [
+      {
+        id: `report-created-${id}`,
+        incidentId: id,
+        type: 'report_created',
+        title: 'Report created',
+        description: 'Incident report submitted.',
+        actorId: incident.reporterId ?? null,
+        actorName: incident.reporterName ?? null,
+        createdAt,
+      },
+    ],
   };
 
   const updated = [...data, newIncident];

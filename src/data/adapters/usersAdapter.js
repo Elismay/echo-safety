@@ -232,6 +232,7 @@ export const register = async (userData) => {
     passwordHash,
     role: 'user',
     volunteerStatus: null,
+    isActive: true,
     createdAt: new Date().toISOString(),
   };
 

@@ -93,6 +93,18 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
+  const refreshCurrentUser = useCallback(async () => {
+    try {
+      const currentUser = await serviceRestoreSession();
+      setUser(currentUser);
+      return currentUser;
+    } catch (err) {
+      const message = err.message ?? "Failed to refresh account";
+      setError(message);
+      throw err;
+    }
+  }, []);
+
   const login = useCallback(async (email, password) => {
     setError(null);
     try {
@@ -143,14 +155,14 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
-  const applyVolunteer = useCallback(async () => {
+  const applyVolunteer = useCallback(async (applicationData) => {
     setError(null);
     try {
-      const updatedUser = await serviceApplyVolunteer();
-      if (updatedUser) {
-        setUser(updatedUser);
+      const result = await serviceApplyVolunteer(applicationData);
+      if (result?.user) {
+        setUser(result.user);
 
-        return { success: true };
+        return { success: true, application: result.application };
       } else {
         setError("Failed to apply for volunteering");
         return { success: false, error: "Failed to apply for volunteering" };
@@ -208,6 +220,7 @@ export const AuthProvider = ({ children }) => {
     users,
     isUsersLoading,
     refreshUsers,
+    refreshCurrentUser,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

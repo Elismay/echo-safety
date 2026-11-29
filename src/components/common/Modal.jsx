@@ -12,7 +12,12 @@ const Modal = ({
   const modalRef = useRef(null);
   const previousActiveElement = useRef(null);
   const originalOverflow = useRef('');
+  const onCloseRef = useRef(onClose);
   const titleId = useId();
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   const getFocusableElements = () => {
     const modal = modalRef.current;
@@ -41,7 +46,7 @@ const Modal = ({
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
-        onClose?.();
+        onCloseRef.current?.();
         return;
       }
 
@@ -98,7 +103,7 @@ const Modal = ({
         previousActiveElement.current.focus();
       }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   const handleBackdropClick = (event) => {
     if (event.target === event.currentTarget) {

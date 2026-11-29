@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Search,
@@ -21,6 +21,7 @@ import Pagination from "../../components/common/Pagination";
 const ITEMS_PER_PAGE = 8;
 
 const STATUSES = ["Pending", "Verified", "Processing", "Resolved", "Rejected"];
+const SEVERITIES = ["Low", "Moderate", "High", "Critical"];
 
 const STATUS_STYLES = {
   Pending: "bg-amber-400/10 text-amber-200 border-amber-300/35 shadow-[0_0_10px_rgba(245,158,11,0.12)]",
@@ -41,14 +42,26 @@ const formatDate = (date) => {
 };
 
 function AdminReports() {
-  const { incidents = [], updateStatus, remove } = useIncidents();
+  const { incidents = [], isLoading, updateStatus, classifySeverity, remove } =
+    useIncidents();
   const { user } = useAuth();
+  const location = useLocation();
   const shouldReduceMotion = useReducedMotion();
+  const [searchParams] = useSearchParams();
+  const targetIncidentId = searchParams.get("incidentId");
 
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [typeFilter, setTypeFilter] = useState("All");
-  const [currentPage, setCurrentPage] = useState(1);
+  const [search, setSearch] = useState(
+    () => location.state?.reportListState?.search ?? "",
+  );
+  const [statusFilter, setStatusFilter] = useState(
+    () => location.state?.reportListState?.statusFilter ?? "All",
+  );
+  const [typeFilter, setTypeFilter] = useState(
+    () => location.state?.reportListState?.typeFilter ?? "All",
+  );
+  const [currentPage, setCurrentPage] = useState(
+    () => location.state?.reportListState?.currentPage ?? 1,
+  );
 
   const [rejectionTarget, setRejectionTarget] = useState(null);
   const [rejectionReason, setRejectionReason] = useState("");
@@ -57,6 +70,14 @@ function AdminReports() {
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  const targetIncidentMissing =
+    targetIncidentId &&
+    !isLoading &&
+    !incidents.some((incident) => String(incident.id) === targetIncidentId);
+  const displayedError =
+    error ||
+    (targetIncidentMissing ? "The referenced report is no longer available." : "");
 
   const types = useMemo(
     () => [
@@ -69,6 +90,10 @@ function AdminReports() {
     const query = search.trim().toLowerCase();
 
     return incidents.filter((incident) => {
+      if (targetIncidentId) {
+        return String(incident.id) === targetIncidentId;
+      }
+
       const matchesSearch =
         !query ||
         incident.title?.toLowerCase().includes(query) ||
@@ -82,14 +107,14 @@ function AdminReports() {
 
       return matchesSearch && matchesStatus && matchesType;
     });
-  }, [incidents, search, statusFilter, typeFilter]);
+  }, [incidents, search, statusFilter, targetIncidentId, typeFilter]);
 
   const totalPages = Math.max(
     1,
     Math.ceil(filteredIncidents.length / ITEMS_PER_PAGE),
   );
 
-  const safePage = Math.min(currentPage, totalPages);
+  const safePage = targetIncidentId ? 1 : Math.min(currentPage, totalPages);
 
   const paginatedIncidents = filteredIncidents.slice(
     (safePage - 1) * ITEMS_PER_PAGE,
@@ -146,8 +171,30 @@ function AdminReports() {
     }
   };
 
+  const handleSeverityChange = async (incident, severity) => {
+    if (severity === incident.severity) return;
+
+    setBusyId(incident.id);
+    setError("");
+    setSuccess("");
+
+    try {
+      await classifySeverity(incident.id, severity, user);
+      setSuccess(`Report #${incident.id} severity set to ${severity}.`);
+    } catch (err) {
+      setError(err.message || "Unable to classify this report.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleDelete = async () => {
     if (!deleteTarget || busyId !== null) return;
+
+    if (!SEVERITIES.includes(deleteTarget.severity)) {
+      setError("Classify this report's severity before deleting it.");
+      return;
+    }
 
     setBusyId(deleteTarget.id);
     setError("");
@@ -162,8 +209,8 @@ function AdminReports() {
 
       setDeleteTarget(null);
       setSuccess(`Report #${deleteTarget.id} was permanently deleted.`);
-    } catch {
-      setError("An error occurred while deleting the report.");
+    } catch (err) {
+      setError(err.message || "An error occurred while deleting the report.");
     } finally {
       setBusyId(null);
     }
@@ -298,14 +345,14 @@ function AdminReports() {
 
       {/* Error */}
       <AnimatePresence>
-        {error && (
+        {displayedError && (
           <motion.div
             initial={shouldReduceMotion ? false : { opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
             className="flex items-center justify-between rounded-lg border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-300"
           >
-            <span>{error}</span>
+            <span>            {displayedError}</span>
             <button onClick={() => setError("")} aria-label="Dismiss error">
               <X className="h-4 w-4" />
             </button>
@@ -333,12 +380,13 @@ function AdminReports() {
       {/* Table */}
       <div className="overflow-hidden rounded-[22px] border border-rain-mist/15 bg-[#163047]/78 backdrop-blur-2xl shadow-[0_18px_50px_rgba(6,20,35,0.14)]">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] text-left">
+          <table className="w-full min-w-[1040px] text-left">
             <thead className="border-b border-rain-mist/15 bg-rain-blue/10">
               <tr className="text-xs uppercase tracking-wider text-cloud-grey">
                 <th className="px-5 py-4">Report</th>
                 <th className="px-5 py-4">Reporter</th>
                 <th className="px-5 py-4">Type</th>
+                <th className="px-5 py-4">Severity</th>
                 <th className="px-5 py-4">Date</th>
                 <th className="px-5 py-4">Status</th>
                 <th className="px-5 py-4 text-right">Actions</th>
@@ -359,7 +407,11 @@ function AdminReports() {
                       shouldReduceMotion ? undefined : { opacity: 0, x: 30 }
                     }
                     transition={{ duration: 0.22 }}
-                    className="border-b border-rain-mist/10 transition-colors duration-200 hover:bg-rain-blue/10"
+                    className={`border-b border-rain-mist/10 transition-colors duration-200 hover:bg-rain-blue/10 ${
+                      String(incident.id) === targetIncidentId
+                        ? "bg-rain-mist/10 ring-1 ring-inset ring-rain-mist/40"
+                        : ""
+                    }`}
                   >
                     <td className="px-5 py-4">
                       <p className="max-w-[220px] truncate text-sm font-medium text-fog-silver">
@@ -376,6 +428,40 @@ function AdminReports() {
 
                     <td className="px-5 py-4 text-sm capitalize text-cloud-grey">
                       {incident.type || "—"}
+                    </td>
+
+                    <td className="px-5 py-4">
+                      <select
+                        aria-label={`Set severity for ${incident.title || `report ${incident.id}`}`}
+                        value={
+                          SEVERITIES.includes(incident.severity)
+                            ? incident.severity
+                            : ""
+                        }
+                        disabled={busyId === incident.id}
+                        onChange={(event) =>
+                          handleSeverityChange(incident, event.target.value)
+                        }
+                        className="rounded-lg border border-rain-mist/20 bg-storm-navy px-2.5 py-1.5 text-xs text-fog-silver outline-none transition focus:border-rain-mist disabled:cursor-wait disabled:opacity-50"
+                      >
+                        <option value="" disabled>
+                          Not classified
+                        </option>
+                        {SEVERITIES.map((severity) => (
+                          <option
+                            key={severity}
+                            value={severity}
+                            className="bg-storm-navy text-fog-silver"
+                          >
+                            {severity}
+                          </option>
+                        ))}
+                      </select>
+                      {!SEVERITIES.includes(incident.severity) && (
+                        <p className="mt-1 text-[11px] text-amber-200">
+                          Classify before deleting
+                        </p>
+                      )}
                     </td>
 
                     <td className="px-5 py-4 text-sm text-cloud-grey">
@@ -404,12 +490,31 @@ function AdminReports() {
                           </option>
                         ))}
                       </select>
+                      {String(incident.status).toLowerCase() === "rejected" && (
+                        <p className="mt-2 max-w-[240px] whitespace-normal break-words text-xs text-red-200">
+                          Rejection reason:{" "}
+                          {incident.rejectionReason || "No reason recorded."}
+                        </p>
+                      )}
                     </td>
 
                     <td className="px-5 py-4">
                       <div className="flex items-center justify-end gap-2">
                         <Link
                           to={`/reports/${incident.id}`}
+                          state={{
+                            from: {
+                              pathname: location.pathname,
+                              search: location.search,
+                              hash: location.hash,
+                            },
+                            reportListState: {
+                              search,
+                              statusFilter,
+                              typeFilter,
+                              currentPage,
+                            },
+                          }}
                           title="View details"
                           className="rounded-lg border border-rain-mist/20 p-2 text-rain-mist transition-colors hover:bg-rain-blue/20"
                         >
@@ -419,15 +524,27 @@ function AdminReports() {
                         <motion.button
                           type="button"
                           onClick={() => setDeleteTarget(incident)}
-                          disabled={busyId === incident.id}
+                          disabled={
+                            busyId === incident.id ||
+                            !SEVERITIES.includes(incident.severity)
+                          }
                           whileHover={
                             shouldReduceMotion ? undefined : { scale: 1.08 }
                           }
                           whileTap={
                             shouldReduceMotion ? undefined : { scale: 0.94 }
                           }
-                          title="Delete report"
-                          className="rounded-lg border border-red-400/20 p-2 text-red-300 transition-colors hover:bg-red-400/10 disabled:opacity-50"
+                          title={
+                            SEVERITIES.includes(incident.severity)
+                              ? "Delete report"
+                              : "Classify severity before deleting"
+                          }
+                          aria-label={
+                            SEVERITIES.includes(incident.severity)
+                              ? `Delete report ${incident.id}`
+                              : `Classify severity before deleting report ${incident.id}`
+                          }
+                          className="rounded-lg border border-red-400/20 p-2 text-red-300 transition-colors hover:bg-red-400/10 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           <Trash2 className="h-4 w-4" />
                         </motion.button>

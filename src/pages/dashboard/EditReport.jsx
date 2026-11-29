@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useIncidents } from "../../context/incidentsContext";
 import { useAuth } from "../../hooks/useAuth";
 import FileUpload from "../../components/common/FileUpload";
@@ -33,23 +33,13 @@ const resolveLookupId = (rawId) => {
     : rawId;
 };
 
-const canUserEditIncident = (incident, user) => {
-  if (!incident || !user) return false;
-
-  return (
-    user.role === "user" &&
-    user.id != null &&
-    incident.reporterId != null &&
-    String(user.id) === String(incident.reporterId) &&
-    String(incident.status ?? "Pending").trim().toLowerCase() ===
-      "pending" &&
-    !incident.reviewedAt
-  );
-};
+const canAdminEditIncident = (incident, user) =>
+  Boolean(incident && user?.role === 'admin' && user.id != null);
 
 const EditReport = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const { getById, getImageURLs, update, error: contextError } =
     useIncidents();
@@ -103,7 +93,7 @@ const EditReport = () => {
 
         setIncident(result);
 
-        if (!canUserEditIncident(result, user)) {
+        if (!canAdminEditIncident(result, user)) {
           setAccessDenied(true);
           return;
         }
@@ -235,10 +225,6 @@ const EditReport = () => {
 
     const totalImages = retainedImageIds.length + newImages.length;
 
-    if (totalImages < 1) {
-      errors.images = "At least one image is required.";
-    }
-
     if (totalImages > 5) {
       errors.images = "Maximum 5 images allowed.";
     }
@@ -251,7 +237,7 @@ const EditReport = () => {
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (!incident || !canUserEditIncident(incident, user)) {
+    if (!incident || !canAdminEditIncident(incident, user)) {
       setSubmitError(
         "You are no longer allowed to edit this report."
       );
@@ -281,7 +267,9 @@ const EditReport = () => {
         throw new Error("Incident could not be updated.");
       }
 
-      navigate(`/reports/${updatedIncident.id}`);
+      navigate(`/reports/${updatedIncident.id}`, {
+        state: location.state,
+      });
     } catch (err) {
       setSubmitError(
         err.message ?? "Failed to update report. Please try again."
@@ -292,7 +280,9 @@ const EditReport = () => {
   };
 
   const handleCancel = () => {
-  navigate(incident ? `/reports/${incident.id}` : '/reports');
+    navigate(incident ? `/reports/${incident.id}` : '/reports', {
+      state: location.state,
+    });
 };
 
   if (isLoading) {
@@ -318,7 +308,7 @@ const EditReport = () => {
             }
           >
             {loadError ??
-              "You cannot edit this report. Only your own Pending reports that have not been reviewed can be edited."}
+              "Only an administrator can edit incident information."}
           </Alert>
 
           <div className="mt-4">
@@ -339,8 +329,7 @@ const EditReport = () => {
             Edit Incident Report
           </h1>
           <p className="mt-1 text-cloud-grey">
-            Update your report while it is still Pending and has not been
-            reviewed.
+            Update the incident information and public photos.
           </p>
         </div>
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AnimatePresence, useReducedMotion } from "framer-motion";
 import MainLayout from "./components/layout/MainLayout";
@@ -19,6 +19,10 @@ import AdminReports from "./pages/admin/AdminReports";
 import Notifications from "./pages/dashboard/Notifications";
 import { useAuth } from "./hooks/useAuth";
 import Preloader from "./components/common/Preloader";
+
+const Volunteers = lazy(() => import("./pages/dashboard/Volunteers"));
+const Assistance = lazy(() => import("./pages/dashboard/Assistance"));
+const AdminVolunteers = lazy(() => import("./pages/admin/AdminVolunteers"));
 
 const ProfileRoute = () => {
   const { isAuthenticated, isAdmin, isLoading } = useAuth();
@@ -50,6 +54,16 @@ function App() {
       </AnimatePresence>
       <IncidentsProvider>
         <BrowserRouter>
+          <Suspense
+            fallback={
+              <div
+                className="flex min-h-[50vh] items-center justify-center text-sm text-cloud-grey"
+                role="status"
+              >
+                Loading page...
+              </div>
+            }
+          >
           <Routes>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
@@ -90,6 +104,14 @@ function App() {
                 </AdminRoute>
               }
             />
+            <Route
+              path="admin/volunteers"
+              element={
+                <AdminRoute>
+                  <AdminVolunteers />
+                </AdminRoute>
+              }
+            />
             <Route path="reports" element={<Reports />} />
             <Route
               path="reports/create"
@@ -101,11 +123,7 @@ function App() {
             />
             <Route
               path="reports/:id/edit"
-              element={
-                <ProtectedRoute>
-                  <EditReport />
-                </ProtectedRoute>
-              }
+              element={<AdminRoute><EditReport /></AdminRoute>}
             />
             <Route path="reports/:id" element={<IncidentDetails />} />
             <Route
@@ -125,17 +143,17 @@ function App() {
             <Route
               path="assistance"
               element={
-                <h1 className="text-2xl font-semibold text-fog-silver">
-                  Assistance
-                </h1>
+                <ProtectedRoute>
+                  <Assistance />
+                </ProtectedRoute>
               }
             />
             <Route
               path="volunteers"
               element={
-                <h1 className="text-2xl font-semibold text-fog-silver">
-                  Volunteers
-                </h1>
+                <ProtectedRoute>
+                  <Volunteers />
+                </ProtectedRoute>
               }
             />
             <Route
@@ -159,6 +177,7 @@ function App() {
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
+          </Suspense>
         </BrowserRouter>
       </IncidentsProvider>
     </>

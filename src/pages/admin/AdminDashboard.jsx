@@ -337,6 +337,7 @@ const RecentReports = ({ reports, users }) => {
             <Link
               key={incident.id}
               to={`/reports/${incident.id}`}
+              state={{ from: { pathname: "/admin" } }}
               className="group flex items-center justify-between gap-3 rounded-2xl border border-rain-mist/15 bg-[#0F2A40]/55 p-3.5 hover:bg-rain-blue/25 hover:border-rain-mist/40 transition-colors"
             >
               <div className="min-w-0 flex-1">

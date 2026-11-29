@@ -7,10 +7,51 @@ import {
   deleteIncident as adapterDeleteIncident,
 } from '../data/adapters/incidentsAdapter';
 import {
+  addIncidentAdminNote as adapterAddIncidentAdminNote,
+  deleteIncidentAdminNotes as adapterDeleteIncidentAdminNotes,
+  getIncidentAdminNotes as adapterGetIncidentAdminNotes,
+  restoreIncidentAdminNotes as adapterRestoreIncidentAdminNotes,
+} from '../data/adapters/incidentAdminNotesAdapter';
+import { getUserById as adapterGetUserById } from '../data/adapters/usersAdapter';
+import {
   uploadImages as saveImages,
   deleteImages,
   getImageURLs as imagesGetImageURLs,
 } from './imagesService';
+
+const INCIDENT_SEVERITIES = ['Low', 'Moderate', 'High', 'Critical'];
+
+const validateIncidentSeverity = (incident) => {
+  if (!INCIDENT_SEVERITIES.includes(incident?.severity)) {
+    throw new Error('A valid incident severity is required.');
+  }
+};
+
+const createActivityEvent = (
+  incidentId,
+  type,
+  title,
+  description,
+  actor,
+  createdAt = new Date().toISOString(),
+) => ({
+  id:
+    globalThis.crypto?.randomUUID?.() ??
+    `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  incidentId,
+  type,
+  title,
+  description,
+  actorId: actor?.id ?? null,
+  actorName: actor?.name ?? null,
+  createdAt,
+});
+
+const requireAdmin = (currentUser) => {
+  if (!currentUser || currentUser.role !== 'admin' || currentUser.id == null) {
+    throw new Error('Only administrators can perform this action.');
+  }
+};
 
 export const initializeIncidents = async () => {
   return adapterInitializeIncidents();
@@ -24,21 +65,64 @@ export const getIncidentById = async (id) => {
   return adapterGetIncidentById(id);
 };
 
+export const getPublicReporterProfile = async (reporterId) => {
+  if (reporterId == null) return null;
+  const reporter = await adapterGetUserById(reporterId);
+  if (!reporter || reporter.isActive === false || reporter.deletedAt) return null;
+
+  return {
+    name: typeof reporter.name === 'string' ? reporter.name : null,
+    avatarUrl:
+      reporter.avatarUrl ??
+      reporter.profileImageUrl ??
+      reporter.avatar ??
+      null,
+  };
+};
+
+export const getAdminIncidentNotes = async (incidentId, currentUser) => {
+  requireAdmin(currentUser);
+  const incident = await adapterGetIncidentById(incidentId);
+  if (!incident) throw new Error('Incident not found.');
+  return adapterGetIncidentAdminNotes(incidentId);
+};
+
+export const addAdminIncidentNote = async (
+  incidentId,
+  content,
+  currentUser,
+) => {
+  requireAdmin(currentUser);
+  const incident = await adapterGetIncidentById(incidentId);
+  if (!incident) throw new Error('Incident not found.');
+  if (typeof content !== 'string' || !content.trim() || content.length > 2000) {
+    throw new Error('Admin notes must contain 1 to 2000 characters.');
+  }
+  return adapterAddIncidentAdminNote({
+    id:
+      globalThis.crypto?.randomUUID?.() ??
+      `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    incidentId: Number(incidentId),
+    authorId: Number(currentUser.id),
+    authorName: currentUser.name ?? 'Admin',
+    content,
+    createdAt: new Date().toISOString(),
+  });
+};
+
 export const createIncident = async (incident) => {
+  if (!incident || typeof incident !== 'object' || Array.isArray(incident)) {
+    throw new Error('Invalid incident data');
+  }
+
+  validateIncidentSeverity(incident);
   return adapterCreateIncident(incident);
 };
 
 
 
 export const updateIncident = async (id, updates, currentUser) => {
-  // Only regular users can edit report content.
-  if (
-    !currentUser ||
-    currentUser.role !== 'user' ||
-    currentUser.id == null
-  ) {
-    throw new Error('You are not allowed to edit incident content.');
-  }
+  requireAdmin(currentUser);
 
   // Validate update payload.
   if (
@@ -56,30 +140,6 @@ export const updateIncident = async (id, updates, currentUser) => {
     throw new Error('Incident not found.');
   }
 
-
-  // Verify report ownership.
-  if (
-    existingIncident.reporterId == null ||
-    String(existingIncident.reporterId) !== String(currentUser.id)
-  ) {
-    throw new Error('You can only edit your own reports.');
-  }
-
-  // Only Pending reports can be edited.
-  const currentStatus = String(
-    existingIncident.status ?? 'Pending'
-  ).trim().toLowerCase();
-
-  if (currentStatus !== 'pending') {
-    throw new Error('Only Pending reports can be edited.');
-  }
-
-  // A previously reviewed report cannot be edited.
-  if (existingIncident.reviewedAt) {
-    throw new Error(
-      'This report has already been reviewed and cannot be edited.'
-    );
-  }
 
   // Only these fields are accepted.
   const allowedFields = [
@@ -154,10 +214,6 @@ export const updateIncident = async (id, updates, currentUser) => {
   // Every report must contain between 1 and 5 images.
   const totalImageCount = retainedImageIds.length + newImageBlobs.length;
 
-  if (totalImageCount < 1) {
-    throw new Error('At least one image is required.');
-  }
-
   if (totalImageCount > 5) {
     throw new Error('Maximum 5 images are allowed.');
   }
@@ -178,6 +234,22 @@ export const updateIncident = async (id, updates, currentUser) => {
       contentUpdates[key] = value;
     }
   });
+  const updatedAt = new Date().toISOString();
+  contentUpdates.updatedAt = updatedAt;
+  contentUpdates.updatedBy = Number(currentUser.id);
+  contentUpdates.activity = [
+    ...(Array.isArray(existingIncident.activity)
+      ? existingIncident.activity
+      : []),
+    createActivityEvent(
+      existingIncident.id,
+      'admin_report_updated',
+      'Report updated by Admin',
+      'Incident details were updated by an administrator.',
+      currentUser,
+      updatedAt,
+    ),
+  ];
 
   let updatedIncident;
 
@@ -295,15 +367,27 @@ export const updateIncidentStatus = async (
   }
 
   const reviewedAt =
-    existingIncident.reviewedAt ?? new Date().toISOString();
-
-  const reviewedBy =
-    existingIncident.reviewedBy ?? currentUser.id;
+    new Date().toISOString();
 
   const updates = {
     status: normalizedStatus,
     reviewedAt,
-    reviewedBy,
+    reviewedBy: Number(currentUser.id),
+    updatedAt: reviewedAt,
+    updatedBy: Number(currentUser.id),
+    activity: [
+      ...(Array.isArray(existingIncident.activity)
+        ? existingIncident.activity
+        : []),
+      createActivityEvent(
+        existingIncident.id,
+        'report_status_changed',
+        'Status changed',
+        `Report status changed from ${existingIncident.status ?? 'Unknown'} to ${normalizedStatus}.`,
+        currentUser,
+        reviewedAt,
+      ),
+    ],
   };
 
  if (normalizedStatus === 'Rejected') {
@@ -315,6 +399,52 @@ export const updateIncidentStatus = async (
   return adapterUpdateIncident(id, updates);
 };
 
+export const updateIncidentSeverity = async (
+  id,
+  severity,
+  currentUser,
+) => {
+  if (
+    !currentUser ||
+    currentUser.role !== 'admin' ||
+    currentUser.id == null
+  ) {
+    throw new Error('Only administrators can classify incident severity.');
+  }
+
+  if (!INCIDENT_SEVERITIES.includes(severity)) {
+    throw new Error('Invalid incident severity.');
+  }
+
+  const existingIncident = await adapterGetIncidentById(id);
+  if (!existingIncident) {
+    throw new Error('Incident not found.');
+  }
+
+  if (existingIncident.severity === severity) {
+    return existingIncident;
+  }
+
+  const updatedAt = new Date().toISOString();
+  return adapterUpdateIncident(id, {
+    severity,
+    updatedAt,
+    updatedBy: Number(currentUser.id),
+    activity: [
+      ...(Array.isArray(existingIncident.activity)
+        ? existingIncident.activity
+        : []),
+      createActivityEvent(
+        existingIncident.id,
+        'admin_report_updated',
+        'Severity updated',
+        `Incident severity changed from ${existingIncident.severity ?? 'Not classified'} to ${severity}.`,
+        currentUser,
+        updatedAt,
+      ),
+    ],
+  });
+};
 
 export const deleteIncident = async (id, currentUser) => {
   if (
@@ -331,9 +461,30 @@ export const deleteIncident = async (id, currentUser) => {
     return false;
   }
 
-  const deleted = await adapterDeleteIncident(id);
+  if (!INCIDENT_SEVERITIES.includes(existingIncident.severity)) {
+    throw new Error('Classify incident severity before deleting this report.');
+  }
+
+  const adminNotes = await adapterGetIncidentAdminNotes(id);
+  await adapterDeleteIncidentAdminNotes(id);
+  let deleted;
+  try {
+    deleted = await adapterDeleteIncident(id);
+  } catch (deleteError) {
+    try {
+      await adapterRestoreIncidentAdminNotes(id, adminNotes);
+    } catch (restoreError) {
+      throw new AggregateError(
+        [deleteError, restoreError],
+        `Report deletion failed: ${deleteError.message}. Internal notes could not be restored: ${restoreError.message}`,
+        { cause: restoreError },
+      );
+    }
+    throw deleteError;
+  }
 
   if (!deleted) {
+    await adapterRestoreIncidentAdminNotes(id, adminNotes);
     return false;
   }
 
@@ -369,9 +520,15 @@ export const deleteIncident = async (id, currentUser) => {
 
 
 export const createIncidentWithImages = async (incidentData, imageBlobs) => {
-  if (!incidentData || typeof incidentData !== 'object') {
+  if (
+    !incidentData ||
+    typeof incidentData !== 'object' ||
+    Array.isArray(incidentData)
+  ) {
     throw new Error('Invalid incident data');
   }
+
+  validateIncidentSeverity(incidentData);
 
   const savedImageIds = await saveImages(imageBlobs);
 

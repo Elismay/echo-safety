@@ -21,6 +21,13 @@ const INCIDENT_TYPES = [
   { value: "other", label: "Other Emergencies" },
 ];
 
+const INCIDENT_SEVERITIES = [
+  { value: "Low", description: "A localized hazard with no immediate danger." },
+  { value: "Moderate", description: "Notable disruption or a limited safety hazard." },
+  { value: "High", description: "A serious threat or disruption requiring urgent response." },
+  { value: "Critical", description: "An imminent threat to life or a widespread emergency." },
+];
+
 const CreateReport = () => {
   const navigate = useNavigate();
   const { createWithImages, error: contextError } = useIncidents();
@@ -30,6 +37,7 @@ const CreateReport = () => {
     title: "",
     description: "",
     type: "",
+    severity: "",
     location: "",
   });
   const [images, setImages] = useState([]);
@@ -50,6 +58,7 @@ const CreateReport = () => {
     if (!formData.description.trim())
       errors.description = "Description is required";
     if (!formData.type) errors.type = "Incident type is required";
+    if (!formData.severity) errors.severity = "Incident severity is required";
     if (!formData.location.trim()) errors.location = "Location is required";
     if (images.length === 0) errors.images = "At least one image is required";
     if (images.length > 5) errors.images = "Maximum 5 images allowed";
@@ -84,6 +93,7 @@ const CreateReport = () => {
         title: formData.title.trim(),
         description: formData.description.trim(),
         type: formData.type,
+        severity: formData.severity,
         location: formData.location.trim(),
         reporterId: user.id,
         reporterName: user.name ?? 'Anonymous',
@@ -207,6 +217,31 @@ const CreateReport = () => {
 
           
           </div>
+
+          <div>
+            <label htmlFor="severity" className="label">
+              Severity *
+            </label>
+            <Select
+              id="severity"
+              name="severity"
+              value={formData.severity}
+              onChange={(e) => handleInputChange("severity", e.target.value)}
+              options={INCIDENT_SEVERITIES.map(({ value }) => value)}
+              placeholder="Select incident severity"
+              error={validationErrors.severity}
+              disabled={isSubmitting}
+              aria-required="true"
+              required
+            />
+            <p className="mt-1 text-sm text-cloud-grey" aria-live="polite">
+              {INCIDENT_SEVERITIES.find(
+                ({ value }) => value === formData.severity,
+              )?.description ??
+                "Choose the level that best reflects the immediate danger and impact."}
+            </p>
+          </div>
+
           <div>
             <label htmlFor="location" className="label">
               Location *

@@ -57,6 +57,48 @@ const writeNotifications = (notifications) => {
   }
 };
 
+const getRecipientId = (notification) => {
+  const value = notification?.userId ?? notification?.recipientId;
+  return value == null || value === '' ? Number.NaN : Number(value);
+};
+
+const normalizeNotification = (notification) => {
+  if (
+    !notification ||
+    typeof notification !== 'object' ||
+    Array.isArray(notification)
+  ) {
+    return notification;
+  }
+
+  const userId = notification.userId ?? notification.recipientId;
+  return userId == null ? notification : { ...notification, userId };
+};
+
+const isLegacyDuplicate = (existing, incoming) => {
+  if (Number(existing.incidentId) !== Number(incoming.incidentId)) {
+    return false;
+  }
+
+  if (
+    incoming.type === 'new_report' &&
+    ['new_report', 'incident.created'].includes(existing.type)
+  ) {
+    return true;
+  }
+
+  if (
+    incoming.type === 'report_rejected' &&
+    existing.type === 'incident.status_changed'
+  ) {
+    return /reject/i.test(
+      `${existing.title ?? ''} ${existing.message ?? ''}`,
+    );
+  }
+
+  return false;
+};
+
 export const initializeNotifications = async () => {
   const { exists } = readNotifications();
   if (!exists) {
@@ -75,7 +117,8 @@ export const getNotificationsByRecipient = async (recipientId) => {
   }
 
   return readNotifications().data
-    .filter((notification) => Number(notification.recipientId) === numericId)
+    .filter((notification) => getRecipientId(notification) === numericId)
+    .map(normalizeNotification)
     .sort(
       (a, b) =>
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
@@ -87,10 +130,52 @@ export const createNotifications = async (notifications) => {
     throw new Error('Notifications must be an array');
   }
 
+  const normalized = notifications.map((notification) => {
+    if (
+      !notification ||
+      typeof notification !== 'object' ||
+      Array.isArray(notification)
+    ) {
+      throw new Error('Invalid notification');
+    }
+
+    const userId = getRecipientId(notification);
+    if (!Number.isInteger(userId)) {
+      throw new Error('Invalid notification recipient ID');
+    }
+
+    if (typeof notification.id !== 'string' || !notification.id.trim()) {
+      throw new Error('Invalid notification ID');
+    }
+
+    return { ...notification, userId };
+  });
+
   const current = readNotifications().data;
-  const updated = [...notifications, ...current];
+  const created = [];
+
+  normalized.forEach((notification) => {
+    const isDuplicate = [...current, ...created].some((existing) => {
+      if (getRecipientId(existing) !== notification.userId) return false;
+
+      if (
+        existing.eventKey &&
+        existing.eventKey === notification.eventKey
+      ) {
+        return true;
+      }
+
+      return isLegacyDuplicate(existing, notification);
+    });
+
+    if (!isDuplicate) created.push(notification);
+  });
+
+  if (created.length === 0) return [];
+
+  const updated = [...created, ...current];
   writeNotifications(updated);
-  return notifications;
+  return created;
 };
 
 export const markNotificationRead = async (notificationId, recipientId) => {
@@ -112,7 +197,7 @@ export const markNotificationRead = async (notificationId, recipientId) => {
   const updated = current.map((notification) => {
     if (
       notification.id === notificationId &&
-      Number(notification.recipientId) === numericRecipientId
+      getRecipientId(notification) === numericRecipientId
     ) {
       changed = true;
       return { ...notification, isRead: true };
@@ -127,6 +212,37 @@ export const markNotificationRead = async (notificationId, recipientId) => {
   return changed;
 };
 
+export const markTeamMessageNotificationsRead = async (
+  recipientId,
+  teamId,
+) => {
+  const numericRecipientId = Number(recipientId);
+  if (!Number.isInteger(numericRecipientId)) {
+    throw new Error('Invalid notification recipient ID');
+  }
+  if (typeof teamId !== 'string' || !teamId.trim()) {
+    throw new Error('Invalid notification team ID');
+  }
+
+  const current = readNotifications().data;
+  const changedIds = [];
+  const updated = current.map((notification) => {
+    if (
+      notification.type === 'team_message' &&
+      getRecipientId(notification) === numericRecipientId &&
+      String(notification.metadata?.teamId) === teamId &&
+      !notification.isRead
+    ) {
+      changedIds.push(notification.id);
+      return { ...notification, isRead: true };
+    }
+    return notification;
+  });
+
+  if (changedIds.length > 0) writeNotifications(updated);
+  return changedIds;
+};
+
 export const markAllNotificationsRead = async (recipientId) => {
   const numericRecipientId = Number(recipientId);
   if (!Number.isInteger(numericRecipientId)) {
@@ -135,9 +251,33 @@ export const markAllNotificationsRead = async (recipientId) => {
 
   const current = readNotifications().data;
   const updated = current.map((notification) =>
-    Number(notification.recipientId) === numericRecipientId
+    getRecipientId(notification) === numericRecipientId
       ? { ...notification, isRead: true }
       : notification,
   );
   writeNotifications(updated);
+};
+
+export const deleteNotificationsByIds = async (notificationIds) => {
+  if (!Array.isArray(notificationIds)) {
+    throw new Error('Notification IDs must be provided as an array');
+  }
+
+  const ids = new Set(
+    notificationIds.map((id) => {
+      if (typeof id !== 'string' || !id.trim()) {
+        throw new Error('Invalid notification ID');
+      }
+      return id;
+    }),
+  );
+
+  if (ids.size === 0) return 0;
+
+  const current = readNotifications().data;
+  const updated = current.filter((notification) => !ids.has(notification.id));
+  const removedCount = current.length - updated.length;
+
+  if (removedCount > 0) writeNotifications(updated);
+  return removedCount;
 };

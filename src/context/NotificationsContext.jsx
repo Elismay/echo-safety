@@ -6,7 +6,12 @@ import {
   getNotificationsForUser,
   createNewIncidentNotifications,
   createIncidentStatusNotification,
+  createIncidentDeletedNotifications,
+  createTeamMessageNotifications,
+  createVolunteerEventNotifications,
+  removeNotificationsByIds as serviceRemoveNotificationsByIds,
   markNotificationRead as serviceMarkNotificationRead,
+  markTeamChatNotificationsRead as serviceMarkTeamChatNotificationsRead,
   markAllNotificationsRead as serviceMarkAllNotificationsRead,
 } from '../services/notificationsService';
 
@@ -79,12 +84,13 @@ export const NotificationsProvider = ({ children }) => {
 
   const announceNewIncident = useCallback(
     async (incident) => {
-      const creatorId = incident?.reporterId;
       try {
-        await createNewIncidentNotifications(incident, creatorId);
+        const created = await createNewIncidentNotifications(incident);
         await refresh();
+        return created;
       } catch (err) {
         setError(err.message ?? 'Failed to create incident notifications');
+        throw err;
       }
     },
     [refresh],
@@ -93,13 +99,62 @@ export const NotificationsProvider = ({ children }) => {
   const announceStatusChange = useCallback(
     async (incident, previousStatus) => {
       try {
-        await createIncidentStatusNotification(incident, previousStatus);
+        const created = await createIncidentStatusNotification(
+          incident,
+          previousStatus,
+        );
         await refresh();
+        return created;
       } catch (err) {
         setError(err.message ?? 'Failed to create status notification');
+        throw err;
       }
     },
     [refresh],
+  );
+
+  const announceVolunteerEvent = useCallback(
+    async (event) => {
+      try {
+        const created = await createVolunteerEventNotifications(event);
+        await refresh();
+        return created;
+      } catch (err) {
+        setError(err.message ?? 'Failed to create volunteer notifications');
+        throw err;
+      }
+    },
+    [refresh],
+  );
+
+  const announceTeamMessage = useCallback(async (message) => {
+    try {
+      return await createTeamMessageNotifications(message);
+    } catch (err) {
+      setError(err.message ?? 'Failed to create team message notifications');
+      throw err;
+    }
+  }, []);
+
+  const prepareDeletionNotifications = useCallback(async (incident) => {
+    try {
+      return await createIncidentDeletedNotifications(incident);
+    } catch (err) {
+      setError(err.message ?? 'Failed to create deletion notifications');
+      throw err;
+    }
+  }, []);
+
+  const rollbackDeletionNotifications = useCallback(
+    async (notificationIds) => {
+      try {
+        return await serviceRemoveNotificationsByIds(notificationIds);
+      } catch (err) {
+        setError(err.message ?? 'Failed to roll back deletion notifications');
+        throw err;
+      }
+    },
+    [],
   );
 
   const markRead = useCallback(
@@ -128,6 +183,31 @@ export const NotificationsProvider = ({ children }) => {
     );
   }, [user]);
 
+  const markTeamChatRead = useCallback(
+    async (teamId) => {
+      if (!user) return [];
+      try {
+        const changedIds = await serviceMarkTeamChatNotificationsRead(
+          user,
+          teamId,
+        );
+        const changedIdSet = new Set(changedIds);
+        setNotifications((current) =>
+          current.map((notification) =>
+            changedIdSet.has(notification.id)
+              ? { ...notification, isRead: true }
+              : notification,
+          ),
+        );
+        return changedIds;
+      } catch (err) {
+        setError(err.message ?? 'Could not mark team notifications as read');
+        throw err;
+      }
+    },
+    [user],
+  );
+
   const unreadCount = useMemo(
     () => notifications.filter((notification) => !notification.isRead).length,
     [notifications],
@@ -141,8 +221,13 @@ export const NotificationsProvider = ({ children }) => {
     refresh,
     markRead,
     markAllRead,
+    markTeamChatRead,
     announceNewIncident,
     announceStatusChange,
+    announceVolunteerEvent,
+    announceTeamMessage,
+    prepareDeletionNotifications,
+    rollbackDeletionNotifications,
   };
 
   return (

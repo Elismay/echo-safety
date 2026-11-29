@@ -215,6 +215,8 @@ const statusRings = {
   Rejected: 'ring-red-400',
 };
 
+const SEVERITY_LEVELS = ['Low', 'Moderate', 'High', 'Critical'];
+
 function getTypeColor(type) {
   return typeColors[type] ?? 'bg-gray-500';
 }
@@ -416,6 +418,9 @@ const MapOverview = () => {
                   const statusInfo = getStatusInfo(incident.status, statusMap);
                   const typeLabel = typeInfo?.label ?? incident.type ?? 'Incident';
                   const statusLabel = statusInfo?.label ?? incident.status ?? 'Unknown';
+                  const severityLabel = SEVERITY_LEVELS.includes(incident.severity)
+                    ? incident.severity
+                    : 'Not classified';
                   const isSelected = incident.id === selectedIncidentId;
 
                   return (
@@ -430,7 +435,7 @@ const MapOverview = () => {
                         left: `calc(${x}% - 24px)`,
                         top: `calc(${y}% - 24px)`,
                       }}
-                      aria-label={`${typeLabel} - ${statusLabel}`}
+                      aria-label={`${typeLabel} - ${statusLabel} - Severity: ${severityLabel}`}
                       aria-pressed={isSelected}
                     >
                       <div className="relative group">
@@ -442,7 +447,7 @@ const MapOverview = () => {
                           <TypeIcon icon={typeInfo?.icon} className="w-5 h-5 text-white" />
                         </div>
                         <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-max px-2 py-1 text-xs font-medium text-storm-navy bg-white/90 rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
-                          {typeLabel}
+                          {typeLabel} - {severityLabel}
                         </div>
                       </div>
                     </button>
@@ -497,6 +502,15 @@ const MapOverview = () => {
                     <span className="text-sm text-cloud-grey">Status:</span>
                     <span className="text-sm font-medium text-fog-silver capitalize">
                       {getStatusInfo(selectedIncident.status, statusMap)?.label ?? selectedIncident.status ?? 'Unknown'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <InfoIcon className="w-4 h-4 text-rain-mist flex-shrink-0" />
+                    <span className="text-sm text-cloud-grey">Severity:</span>
+                    <span className="text-sm font-medium text-fog-silver">
+                      {SEVERITY_LEVELS.includes(selectedIncident.severity)
+                        ? selectedIncident.severity
+                        : 'Not classified'}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">

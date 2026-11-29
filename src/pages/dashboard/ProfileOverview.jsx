@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useLocation, useNavigate, Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useAuth } from "../../hooks/useAuth";
 import { useIncidents } from "../../context/incidentsContext";
@@ -18,6 +18,13 @@ import {
   FileText,
   Mail,
 } from "lucide-react";
+import {
+  isIncidentReportNotification,
+  getNotificationNavigationPath,
+  getNotificationPresentation,
+  getNotificationSeverity,
+  getSeverityStyles,
+} from "../../utils/notificationPresentation";
 import {
   PieChart,
   Pie,
@@ -163,6 +170,7 @@ const CountUpNumber = ({
 };
 
 const ProfileOverview = () => {
+  const location = useLocation();
   const navigate = useNavigate();
 
   const {
@@ -177,6 +185,7 @@ const ProfileOverview = () => {
     isLoading: incidentsLoading,
     error: incidentsError,
     getImageURLs,
+    getById,
     refresh,
   } = useIncidents();
   const {
@@ -482,10 +491,32 @@ const ProfileOverview = () => {
         await markRead(notification.id);
       }
 
-      navigate(
+      if (notification.type === "report_deleted") {
+        navigate(`/notifications?notificationId=${encodeURIComponent(notification.id)}`);
+        return;
+      }
+
+      if (
+        isIncidentReportNotification(notification) &&
         notification.incidentId != null
-          ? `/reports/${notification.incidentId}`
-          : "/notifications",
+      ) {
+        const numericId = Number(notification.incidentId);
+        const incidentId = Number.isInteger(numericId)
+          ? numericId
+          : notification.incidentId;
+        const incident = await getById(incidentId);
+        if (!incident) {
+          navigate(
+            `/notifications?notificationId=${encodeURIComponent(notification.id)}`,
+          );
+          return;
+        }
+      }
+
+      const notificationPath = getNotificationNavigationPath(notification, user);
+      navigate(
+        notificationPath ??
+          `/notifications?notificationId=${encodeURIComponent(notification.id)}`,
       );
     } catch (err) {
       setNotificationActionError(
@@ -1086,6 +1117,17 @@ const ProfileOverview = () => {
           ) : (
             notifications.slice(0, 5).map((notification) => {
               const createdAt = new Date(notification.createdAt);
+              const presentation = getNotificationPresentation(notification);
+              const NotificationIcon = presentation.icon;
+              const severityStyles = getSeverityStyles(
+                getNotificationSeverity(notification),
+              );
+              const SeverityIcon = severityStyles?.icon;
+              const surface =
+                severityStyles?.card ??
+                (notification.isRead
+                  ? "border-rain-mist/10 bg-[#102A40]/45 hover:border-rain-mist/25 hover:bg-rain-blue/15"
+                  : "border-rain-mist/25 bg-rain-blue/18 shadow-[inset_0_0_20px_rgba(169,197,216,0.04)] hover:bg-rain-blue/25");
               const timestamp = Number.isNaN(createdAt.getTime())
                 ? "Unknown date"
                 : createdAt.toLocaleDateString(undefined, {
@@ -1098,23 +1140,38 @@ const ProfileOverview = () => {
                   key={notification.id}
                   type="button"
                   onClick={() => handleOpenNotification(notification)}
-                  className={`flex w-full items-start gap-3 rounded-2xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rain-mist ${
-                    notification.isRead
-                      ? "border-rain-mist/10 bg-[#102A40]/45 hover:border-rain-mist/25 hover:bg-rain-blue/15"
-                      : "border-rain-mist/25 bg-rain-blue/18 shadow-[inset_0_0_20px_rgba(169,197,216,0.04)] hover:bg-rain-blue/25"
+                  className={`flex w-full items-start gap-3 rounded-2xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rain-mist ${surface} ${
+                    !notification.isRead
+                      ? "shadow-[inset_0_0_20px_rgba(169,197,216,0.04)]"
+                      : ""
                   }`}
                 >
                   <span
-                    className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${
-                      notification.isRead
-                        ? "bg-cloud-grey/35"
-                        : "bg-sky-300 shadow-[0_0_10px_rgba(125,211,252,0.65)]"
+                    className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                      severityStyles?.iconContainer ??
+                      presentation.iconContainer
                     }`}
-                    aria-hidden="true"
-                  />
+                  >
+                    <NotificationIcon
+                      aria-hidden="true"
+                      className={`h-4 w-4 ${
+                        severityStyles?.iconColor ?? presentation.iconColor
+                      }`}
+                    />
+                  </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium leading-5 text-fog-silver">
-                      {notification.title}
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="block text-sm font-medium leading-5 text-fog-silver">
+                        {notification.title}
+                      </span>
+                      {severityStyles && (
+                        <span
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${severityStyles.badge}`}
+                        >
+                          <SeverityIcon className="h-3 w-3" />
+                          {getNotificationSeverity(notification)}
+                        </span>
+                      )}
                     </span>
                     <span className="mt-1 block line-clamp-2 text-xs leading-5 text-cloud-grey">
                       {notification.message}
@@ -1220,6 +1277,13 @@ const ProfileOverview = () => {
                   firstImageUrl={firstImageUrl}
                   navigate={navigate}
                   prefersReducedMotion={prefersReducedMotion}
+                  detailNavigationState={{
+                    from: {
+                      pathname: location.pathname,
+                      search: location.search,
+                      hash: location.hash,
+                    },
+                  }}
                 />
               );
             })}
@@ -1302,12 +1366,14 @@ const ReportCard = ({
   typeColorClass,
   firstImageUrl,
   prefersReducedMotion,
+  detailNavigationState,
 }) => {
   const status = incident.status ?? "Pending";
 
   return (
     <Link
       to={`/reports/${incident.id}`}
+      state={detailNavigationState}
       className={`
         group flex flex-col h-full rounded-xl overflow-hidden
         glass-surface border border-rain-mist/30

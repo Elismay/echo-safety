@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
@@ -8,6 +8,7 @@ import Card from '../../components/common/Card';
 
 const Login = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login, isLoading: authLoading } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -43,7 +44,19 @@ const Login = () => {
       const result = await login(email.trim().toLowerCase(), password);
 
       if (result.success) {
-        navigate('/dashboard');
+        const destination = location.state?.from;
+        const safeDestination =
+          destination &&
+          typeof destination.pathname === 'string' &&
+          destination.pathname.startsWith('/') &&
+          !destination.pathname.startsWith('//')
+            ? {
+                pathname: destination.pathname,
+                search: destination.search ?? '',
+                hash: destination.hash ?? '',
+              }
+            : '/dashboard';
+        navigate(safeDestination, { replace: true });
       } else {
         setError(result.error ?? 'Login failed');
       }

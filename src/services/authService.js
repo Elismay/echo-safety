@@ -8,6 +8,7 @@ import {
   getUserById,
   getAllUsers as adapterGetAllUsers,
 } from '../data/adapters/usersAdapter';
+import { submitVolunteerApplication } from './volunteersService';
 
 /**
 - Initialize authentication system.
@@ -82,27 +83,14 @@ export const restoreSession = async () => {
 - - Must have no existing application (volunteerStatus === null)
 - - Sets volunteerStatus to 'pending'
  */
-export const applyVolunteer = async () => {
+export const applyVolunteer = async (applicationData) => {
   const currentUser = await restoreSession();
 
   if (!currentUser) {
     throw new Error('Not authenticated');
   }
 
-  const numericUserId = Number(currentUser.id);
-  if (!Number.isInteger(numericUserId)) {
-    throw new Error('Invalid user ID');
-  }
-
-  if (currentUser.role !== 'user') {
-    throw new Error('Only normal users can apply for volunteering');
-  }
-
-  if (currentUser.volunteerStatus !== null) {
-    throw new Error('You already have a volunteer application');
-  }
-
-  return adapterUpdateUser(numericUserId, { volunteerStatus: 'pending' });
+  return submitVolunteerApplication(currentUser, applicationData);
 };
 
 /**
@@ -129,7 +117,15 @@ export const updateUser = async (targetId, updates) => {
     throw new Error('Invalid updates object');
   }
 
-  const protectedFields = ['role', 'email', 'passwordHash', 'id', 'createdAt'];
+  const protectedFields = [
+    'role',
+    'email',
+    'passwordHash',
+    'id',
+    'createdAt',
+    'isActive',
+    'deletedAt',
+  ];
   for (const field of protectedFields) {
     if (Object.prototype.hasOwnProperty.call(updates, field)) {
       throw new Error(`Cannot modify protected field: ${field}`);
@@ -160,17 +156,9 @@ export const updateUser = async (targetId, updates) => {
 
   // volunteerStatus updates: ADMIN ONLY, pending → approved/rejected
   if (Object.prototype.hasOwnProperty.call(updates, 'volunteerStatus')) {
-    if (!isAdmin) {
-      throw new Error('Only admins can change volunteer status');
-    }
-    const newStatus = updates.volunteerStatus;
-    if (newStatus !== 'approved' && newStatus !== 'rejected') {
-      throw new Error('Admin can only set volunteerStatus to approved or rejected');
-    }
-    if (targetUser.volunteerStatus !== 'pending') {
-      throw new Error('Can only approve or reject pending applications');
-    }
-    allowedUpdates.volunteerStatus = newStatus;
+    throw new Error(
+      'Volunteer status can only be changed through the application review workflow',
+    );
   }
 
   if (Object.keys(allowedUpdates).length === 0) {
