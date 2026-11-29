@@ -18,25 +18,15 @@ import {
   getNotificationSeverity,
   getSeverityStyles,
 } from '../../utils/notificationPresentation';
-
-const formatTimestamp = (value) => {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Unknown time';
-
-  return date.toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-};
+import { useTranslation } from 'react-i18next';
+import { formatLocalizedDateTime, formatLocalizedNumber } from '../../utils/localeFormat';
 
 const Notifications = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
+  const { t, i18n } = useTranslation(['notifications', 'common', 'reports']);
   const shouldReduceMotion = useReducedMotion();
   const { getById } = useIncidents();
   const [openedNotification, setOpenedNotification] = useState(null);
@@ -59,6 +49,39 @@ const Notifications = () => {
   const OpenedNotificationIcon = openedPresentation?.icon;
   const OpenedSeverityIcon = openedSeverityStyles?.icon;
   const requestedNotificationId = searchParams.get('notificationId');
+  const formatTimestamp = (value) =>
+    formatLocalizedDateTime(value, i18n.language, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }) ?? t('common:actions.unknownTime');
+  const getNotificationTitle = (notification) => {
+    const metadata = notification.metadata ?? {};
+    if (notification.type === 'team_message') {
+      return t('notifications:teamMessageTitle', {
+        teamName: metadata.teamName ?? t('common:state.unknown'),
+      });
+    }
+    const eventType = notification.type.startsWith('volunteer_')
+      ? notification.type.slice('volunteer_'.length)
+      : notification.type;
+    return t(`notifications:eventTitles.${eventType}`, {
+      defaultValue: notification.title,
+      teamName: metadata.teamName ?? '',
+    });
+  };
+  const getNotificationMessage = (notification) => {
+    if (notification.type === 'team_message') {
+      const metadata = notification.metadata ?? {};
+      return t('notifications:teamMessageBody', {
+        sender: metadata.senderName ?? t('common:state.unknown'),
+        teamName: metadata.teamName ?? t('common:state.unknown'),
+        preview: metadata.messagePreview ?? notification.message,
+      });
+    }
+    return notification.message;
+  };
+  const getSeverityLabel = (severity) =>
+    t(`common:severity.${String(severity).toLowerCase()}`, { defaultValue: severity });
 
   useEffect(() => {
     if (!requestedNotificationId) {
@@ -85,7 +108,7 @@ const Notifications = () => {
 
     void Promise.resolve().then(async () => {
       if (!notification) {
-        setInteractionError('This notification is no longer available.');
+        setInteractionError(t('notifications:unavailable'));
         clearNotificationQuery();
         return;
       }
@@ -94,7 +117,7 @@ const Notifications = () => {
         if (!notification.isRead) await markRead(notification.id);
         setOpenedNotification(notification);
       } catch (err) {
-        setInteractionError(err.message ?? 'Could not open this notification.');
+        setInteractionError(err.message ?? t('notifications:openFailed'));
       } finally {
         clearNotificationQuery();
       }
@@ -105,6 +128,7 @@ const Notifications = () => {
     notifications,
     requestedNotificationId,
     setSearchParams,
+    t,
   ]);
 
   const handleNotificationClick = async (notification) => {
@@ -169,14 +193,14 @@ const Notifications = () => {
 
       setOpenedNotification(notification);
     } catch (err) {
-      setInteractionError(err.message ?? 'Could not open this notification.');
+      setInteractionError(err.message ?? t('notifications:openFailed'));
     }
   };
 
   if (isLoading) {
     return (
       <div className="flex min-h-[420px] items-center justify-center">
-        <Spinner size="lg" label="Loading notifications..." />
+        <Spinner size="lg" label={t('common:actions.loading')} />
       </div>
     );
   }
@@ -196,14 +220,17 @@ const Notifications = () => {
               <Bell className="h-5 w-5 dashboard-icon-glow" />
             </div>
             <div>
-              <p className="text-xs font-medium text-rain-mist">Communication center</p>
+              <p className="text-xs font-medium text-rain-mist">{t('notifications:center')}</p>
               <h1 className="mt-1 text-2xl font-semibold tracking-tight text-fog-silver">
-                Notifications
+                {t('notifications:title')}
               </h1>
               <p className="mt-1 text-sm text-cloud-grey">
                 {unreadCount > 0
-                  ? `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}`
-                  : 'You are all caught up'}
+                  ? t('notifications:unreadCount', {
+                      count: unreadCount,
+                      formattedCount: formatLocalizedNumber(unreadCount, i18n.language),
+                    })
+                  : t('notifications:allCaughtUp')}
               </p>
             </div>
           </div>
@@ -215,27 +242,27 @@ const Notifications = () => {
             className="border-rain-mist/20 bg-rain-blue/10"
           >
             <CheckCheck className="h-4 w-4 dashboard-icon-glow" />
-            Mark all as read
+            {t('notifications:markAllRead')}
           </Button>
         </div>
       </header>
 
       {error && (
-        <Alert type="error" title="Notification error">
+        <Alert type="error" title={t('notifications:errorTitle')}>
           {error}
         </Alert>
       )}
 
       {interactionError && (
-        <Alert type="error" title="Could not open notification">
+        <Alert type="error" title={t('notifications:openFailed')}>
           {interactionError}
         </Alert>
       )}
 
       {notifications.length === 0 ? (
         <EmptyState
-          title="No notifications"
-          description="New report and status updates will appear here."
+          title={t('notifications:emptyTitle')}
+          description={t('notifications:emptyDescription')}
           icon={<Bell className="h-7 w-7" />}
         />
       ) : (
@@ -296,7 +323,7 @@ const Notifications = () => {
                             />
                           </span>
                           <h2 className="font-semibold text-fog-silver">
-                            {notification.title}
+                            {getNotificationTitle(notification)}
                           </h2>
                         </div>
                         {severityStyles && (
@@ -304,7 +331,9 @@ const Notifications = () => {
                             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${severityStyles.badge}`}
                           >
                             <SeverityIcon className="h-3.5 w-3.5" />
-                            {getNotificationSeverity(notification)} severity
+                            {t('notifications:severityBadge', {
+                              severity: getSeverityLabel(getNotificationSeverity(notification)),
+                            })}
                           </span>
                         )}
                       </div>
@@ -313,7 +342,7 @@ const Notifications = () => {
                           severityStyles ? 'text-fog-silver' : 'text-cloud-grey'
                         }`}
                       >
-                        {notification.message}
+                        {getNotificationMessage(notification)}
                       </p>
                       <p className="mt-2 flex items-center gap-1.5 text-xs text-cloud-grey">
                         <Clock3 className="h-3.5 w-3.5" />
@@ -331,7 +360,7 @@ const Notifications = () => {
       <Modal
         isOpen={Boolean(openedNotification)}
         onClose={() => setOpenedNotification(null)}
-        title={openedNotification?.title || 'Notification details'}
+        title={openedNotification ? getNotificationTitle(openedNotification) : t('notifications:details')}
         className="max-w-xl"
       >
         {openedNotification && (() => {
@@ -367,13 +396,13 @@ const Notifications = () => {
                 </h3>
               )}
               {!metadata.title && !metadata.route && (
-                <Alert type="warning" title="Saved report details unavailable">
-                  This older notification does not contain a report snapshot.
+                <Alert type="warning" title={t('notifications:savedReportUnavailable')}>
+                  {t('notifications:missingSnapshot')}
                 </Alert>
               )}
 
               <p className="text-sm leading-6 text-cloud-grey">
-                {openedNotification.message}
+                {getNotificationMessage(openedNotification)}
               </p>
 
               {metadata.title && (
@@ -384,47 +413,51 @@ const Notifications = () => {
                   }`}
                 >
                   <div>
-                    <dt className="text-xs text-cloud-grey">Incident type</dt>
+                    <dt className="text-xs text-cloud-grey">{t('notifications:fields.incidentType')}</dt>
                     <dd className="mt-1 text-sm font-medium capitalize text-fog-silver">
-                      {metadata.type || 'Not recorded'}
+                      {metadata.type
+                        ? t(`reports:types.${metadata.type}`, { defaultValue: metadata.type })
+                        : t('common:state.notAvailable')}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-cloud-grey">Severity</dt>
+                    <dt className="text-xs text-cloud-grey">{t('common:actions.severity')}</dt>
                     <dd className="mt-1">
                       {openedSeverityStyles ? (
                         <span
                           className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-medium ${openedSeverityStyles.badge}`}
                         >
                           <OpenedSeverityIcon className="h-4 w-4" />
-                          {metadata.severity}
+                          {getSeverityLabel(metadata.severity)}
                         </span>
                       ) : (
                         <span className="text-sm font-medium text-fog-silver">
-                          {metadata.severity || 'Not classified'}
+                          {metadata.severity
+                            ? getSeverityLabel(metadata.severity)
+                            : t('common:severity.unclassified')}
                         </span>
                       )}
                     </dd>
                   </div>
                   <div className="sm:col-span-2">
-                    <dt className="text-xs text-cloud-grey">Location</dt>
+                    <dt className="text-xs text-cloud-grey">{t('reports:location')}</dt>
                     <dd className="mt-1 flex items-start gap-2 text-sm text-fog-silver">
                       <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-rain-mist" />
-                      {metadata.location || 'Not recorded'}
+                      {metadata.location || t('common:state.notAvailable')}
                     </dd>
                   </div>
                   {metadata.status && (
                     <div>
-                      <dt className="text-xs text-cloud-grey">Status</dt>
+                      <dt className="text-xs text-cloud-grey">{t('common:actions.status')}</dt>
                       <dd className="mt-1 text-sm font-medium text-fog-silver">
-                        {metadata.status}
+                        {t(`common:status.${String(metadata.status).toLowerCase()}`, { defaultValue: metadata.status })}
                       </dd>
                     </div>
                   )}
                   {rejectionReason && (
                     <div className="sm:col-span-2">
                       <dt className="text-xs text-cloud-grey">
-                        Rejection reason
+                        {t('admin:rejectionReason')}
                       </dt>
                       <dd className="mt-1 whitespace-pre-wrap text-sm text-fog-silver">
                         {rejectionReason}
@@ -433,7 +466,7 @@ const Notifications = () => {
                   )}
                   {metadata.coordinates && (
                     <div className="sm:col-span-2">
-                      <dt className="text-xs text-cloud-grey">Coordinates</dt>
+                      <dt className="text-xs text-cloud-grey">{t('notifications:fields.coordinates')}</dt>
                       <dd className="mt-1 font-mono text-xs text-fog-silver">
                         {metadata.coordinates.latitude},{' '}
                         {metadata.coordinates.longitude}
@@ -443,10 +476,10 @@ const Notifications = () => {
                   <div className="sm:col-span-2">
                     <dt className="text-xs text-cloud-grey">
                       {openedNotification.type === 'report_deleted'
-                        ? 'Deleted at'
+                        ? t('notifications:fields.deletedAt')
                         : openedNotification.type === 'report_rejected'
-                          ? 'Rejected at'
-                          : 'Notification time'}
+                          ? t('notifications:fields.rejectedAt')
+                          : t('notifications:fields.notificationTime')}
                     </dt>
                     <dd className="mt-1 text-sm text-fog-silver">
                       {formatTimestamp(eventTime)}
@@ -458,7 +491,7 @@ const Notifications = () => {
                 <dl className="grid gap-3 rounded-xl border border-rain-mist/20 bg-storm-navy/35 p-4 sm:grid-cols-2">
                   {metadata.teamName && (
                     <div>
-                      <dt className="text-xs text-cloud-grey">Team</dt>
+                      <dt className="text-xs text-cloud-grey">{t('volunteers:team')}</dt>
                       <dd className="mt-1 text-sm font-medium text-fog-silver">
                         {metadata.teamName}
                       </dd>
@@ -466,7 +499,7 @@ const Notifications = () => {
                   )}
                   {metadata.senderName && (
                     <div>
-                      <dt className="text-xs text-cloud-grey">Sender</dt>
+                      <dt className="text-xs text-cloud-grey">{t('notifications:fields.sender')}</dt>
                       <dd className="mt-1 text-sm text-fog-silver">
                         {metadata.senderName}
                       </dd>
@@ -475,7 +508,7 @@ const Notifications = () => {
                   {metadata.messagePreview && (
                     <div className="sm:col-span-2">
                       <dt className="text-xs text-cloud-grey">
-                        Message preview
+                        {t('notifications:fields.messagePreview')}
                       </dt>
                       <dd className="mt-1 text-sm text-fog-silver">
                         {metadata.messagePreview}
@@ -484,7 +517,7 @@ const Notifications = () => {
                   )}
                   {metadata.incident?.title && (
                     <div className="sm:col-span-2">
-                      <dt className="text-xs text-cloud-grey">Incident</dt>
+                      <dt className="text-xs text-cloud-grey">{t('notifications:fields.incident')}</dt>
                       <dd className="mt-1 text-sm font-medium text-fog-silver">
                         {metadata.incident.title}
                       </dd>
@@ -492,7 +525,7 @@ const Notifications = () => {
                   )}
                   {metadata.applicationId && (
                     <div>
-                      <dt className="text-xs text-cloud-grey">Application</dt>
+                      <dt className="text-xs text-cloud-grey">{t('notifications:fields.application')}</dt>
                       <dd className="mt-1 text-sm text-fog-silver">
                         {metadata.applicationId}
                       </dd>
@@ -500,7 +533,7 @@ const Notifications = () => {
                   )}
                   {metadata.offerId && (
                     <div>
-                      <dt className="text-xs text-cloud-grey">Offer</dt>
+                      <dt className="text-xs text-cloud-grey">{t('notifications:fields.offer')}</dt>
                       <dd className="mt-1 text-sm text-fog-silver">
                         {metadata.offerId}
                       </dd>
@@ -508,7 +541,7 @@ const Notifications = () => {
                   )}
                   {metadata.assignmentId && (
                     <div>
-                      <dt className="text-xs text-cloud-grey">Assignment</dt>
+                      <dt className="text-xs text-cloud-grey">{t('notifications:fields.assignment')}</dt>
                       <dd className="mt-1 text-sm text-fog-silver">
                         {metadata.assignmentId}
                       </dd>
@@ -516,7 +549,7 @@ const Notifications = () => {
                   )}
                   {metadata.completionId && (
                     <div>
-                      <dt className="text-xs text-cloud-grey">Completion report</dt>
+                      <dt className="text-xs text-cloud-grey">{t('notifications:fields.completionReport')}</dt>
                       <dd className="mt-1 text-sm text-fog-silver">
                         {metadata.completionId}
                       </dd>
@@ -524,7 +557,7 @@ const Notifications = () => {
                   )}
                   {metadata.rejectionReason && (
                     <div className="sm:col-span-2">
-                      <dt className="text-xs text-cloud-grey">Reason</dt>
+                      <dt className="text-xs text-cloud-grey">{t('notifications:fields.reason')}</dt>
                       <dd className="mt-1 whitespace-pre-wrap text-sm text-fog-silver">
                         {metadata.rejectionReason}
                       </dd>

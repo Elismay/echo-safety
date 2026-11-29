@@ -11,6 +11,7 @@ import Button from "../../components/common/Button";
 import Alert from "../../components/common/Alert";
 import Card from "../../components/common/Card";
 import Spinner from "../../components/common/Spinner";
+import { useTranslation } from "react-i18next";
 
 const INCIDENT_TYPES = [
   { value: "flood", label: "Floods / Heavy Rain" },
@@ -37,6 +38,7 @@ const canAdminEditIncident = (incident, user) =>
   Boolean(incident && user?.role === 'admin' && user.id != null);
 
 const EditReport = () => {
+  const { t } = useTranslation(["reports", "common", "admin"]);
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -141,13 +143,13 @@ const EditReport = () => {
 
           if (Object.keys(urlMap).length < imageIds.length) {
             setImageError(
-              "Some existing photos could not be loaded. They will be kept unless you remove them."
+              t("reports:editPhotosUnavailable")
             );
           }
         } catch {
           if (active) {
             setImageError(
-              "Existing photos could not be previewed. They will be kept unless you remove them."
+              t("reports:editPhotosPreviewUnavailable")
             );
           }
         }
@@ -169,7 +171,7 @@ const EditReport = () => {
 
       createdUrls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [id, getById, getImageURLs, user]);
+  }, [id, getById, getImageURLs, user, t]);
 
   const handleInputChange = (field, value) => {
     setFormData((prev) => ({
@@ -208,25 +210,25 @@ const EditReport = () => {
     const errors = {};
 
     if (!formData.title.trim()) {
-      errors.title = "Title is required.";
+      errors.title = t("reports:titleRequired");
     }
 
     if (!formData.description.trim()) {
-      errors.description = "Description is required.";
+      errors.description = t("reports:descriptionRequired");
     }
 
     if (!formData.type) {
-      errors.type = "Incident type is required.";
+      errors.type = t("reports:typeRequired");
     }
 
     if (!formData.location.trim()) {
-      errors.location = "Location is required.";
+      errors.location = t("reports:locationRequired");
     }
 
     const totalImages = retainedImageIds.length + newImages.length;
 
     if (totalImages > 5) {
-      errors.images = "Maximum 5 images allowed.";
+      errors.images = t("reports:maxImages");
     }
 
     setValidationErrors(errors);
@@ -239,7 +241,7 @@ const EditReport = () => {
 
     if (!incident || !canAdminEditIncident(incident, user)) {
       setSubmitError(
-        "You are no longer allowed to edit this report."
+        t("admin:editPermissionLost")
       );
       return;
     }
@@ -264,7 +266,7 @@ const EditReport = () => {
       );
 
       if (!updatedIncident) {
-        throw new Error("Incident could not be updated.");
+        throw new Error(t("reports:updateFailed"));
       }
 
       navigate(`/reports/${updatedIncident.id}`, {
@@ -272,7 +274,7 @@ const EditReport = () => {
       });
     } catch (err) {
       setSubmitError(
-        err.message ?? "Failed to update report. Please try again."
+        err.message ?? t("reports:updateFailed")
       );
     } finally {
       setIsSubmitting(false);
@@ -289,7 +291,7 @@ const EditReport = () => {
     return (
       <div className="max-w-3xl mx-auto">
         <Card className="glass-surface border border-rain-mist/30 h-[400px] flex items-center justify-center">
-          <Spinner size="lg" label="Loading report..." />
+          <Spinner size="lg" label={t("reports:loadingDetails")} />
         </Card>
       </div>
     );
@@ -303,17 +305,17 @@ const EditReport = () => {
             type={accessDenied ? "warning" : "error"}
             title={
               accessDenied
-                ? "Editing Not Available"
-                : "Unable to Edit Report"
+                ? t("admin:editingUnavailable")
+                : t("reports:loadError")
             }
           >
             {loadError ??
-              "Only an administrator can edit incident information."}
+              t("admin:editOnlyAdmin")}
           </Alert>
 
           <div className="mt-4">
             <Button variant="secondary" onClick={handleCancel}>
-              Back to Report
+              {t("reports:backToReport")}
             </Button>
           </div>
         </Card>
@@ -326,10 +328,10 @@ const EditReport = () => {
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-fog-silver">
-            Edit Incident Report
+            {t("reports:editTitle")}
           </h1>
           <p className="mt-1 text-cloud-grey">
-            Update the incident information and public photos.
+            {t("reports:editSubtitle")}
           </p>
         </div>
 
@@ -339,12 +341,12 @@ const EditReport = () => {
           onClick={handleCancel}
           disabled={isSubmitting}
         >
-          Cancel
+          {t("common:actions.cancel")}
         </Button>
       </header>
 
       {(contextError || submitError) && (
-        <Alert type="error" title="Update Error">
+        <Alert type="error" title={t("reports:updateError")}>
           {submitError || contextError}
         </Alert>
       )}
@@ -353,7 +355,7 @@ const EditReport = () => {
         <form onSubmit={handleSubmit} className="space-y-6" noValidate>
           <div>
             <label htmlFor="title" className="label">
-              Title *
+              {t("reports:titleField")} *
             </label>
             <Input
               id="title"
@@ -375,7 +377,7 @@ const EditReport = () => {
 
           <div>
             <label htmlFor="description" className="label">
-              Description *
+              {t("reports:descriptionField")} *
             </label>
             <Textarea
               id="description"
@@ -397,7 +399,7 @@ const EditReport = () => {
 
           <div>
             <label htmlFor="type" className="label">
-              Incident Type *
+              {t("reports:typeField")} *
             </label>
             <Select
               id="type"
@@ -406,8 +408,11 @@ const EditReport = () => {
               onChange={(e) =>
                 handleInputChange("type", e.target.value)
               }
-              options={INCIDENT_TYPES}
-              placeholder="Select incident type"
+              options={INCIDENT_TYPES.map(({ value }) => ({
+                value,
+                label: t(`reports:types.${value}`, { defaultValue: value }),
+              }))}
+              placeholder={t("reports:selectType")}
               error={validationErrors.type}
               disabled={isSubmitting}
             />
@@ -420,7 +425,7 @@ const EditReport = () => {
 
           <div>
             <label htmlFor="location" className="label">
-              Location *
+              {t("reports:locationField")} *
             </label>
             <Input
               id="location"
@@ -441,11 +446,11 @@ const EditReport = () => {
           </div>
 
           <div className="space-y-3">
-            <label className="label">Existing Photos</label>
+            <label className="label">{t("reports:existingPhotos")}</label>
 
             {retainedImageIds.length === 0 ? (
               <p className="text-sm text-cloud-grey">
-                No existing photos retained.
+                {t("reports:noExistingPhotos")}
               </p>
             ) : (
               <div className="flex flex-wrap gap-3">
@@ -458,12 +463,12 @@ const EditReport = () => {
                       {imageUrlsById[imageId] ? (
                         <img
                           src={imageUrlsById[imageId]}
-                          alt={`Existing report photo ${index + 1}`}
+                          alt={t("reports:existingPhotoAlt", { index: index + 1 })}
                           className="w-full h-full object-cover"
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-xs text-cloud-grey text-center p-2">
-                          Preview unavailable
+                          {t("common:state.notAvailable")}
                         </div>
                       )}
 
@@ -474,14 +479,14 @@ const EditReport = () => {
                         }
                         disabled={isSubmitting}
                         className="absolute top-1 right-1 rounded-full bg-storm-navy/85 text-white p-1 hover:bg-red-500 transition-colors"
-                        aria-label={`Remove existing photo ${index + 1}`}
+                        aria-label={t("reports:removeExistingPhoto", { index: index + 1 })}
                       >
                         <span aria-hidden="true">×</span>
                       </button>
                     </div>
 
                     <span className="text-xs text-cloud-grey text-center">
-                      Existing photo {index + 1}
+                      {t("reports:existingPhotoLabel", { index: index + 1 })}
                     </span>
                   </div>
                 ))}
@@ -489,7 +494,7 @@ const EditReport = () => {
             )}
 
             {imageError && (
-              <Alert type="warning" title="Photo Preview Warning">
+              <Alert type="warning" title={t("reports:photoPreviewWarning")}>
                 {imageError}
               </Alert>
             )}
@@ -497,7 +502,7 @@ const EditReport = () => {
 
           <div>
             <label className="label">
-              Add New Photos (maximum 5 photos in total)
+              {t("reports:addNewPhotos")}
             </label>
 
             <FileUpload
@@ -508,7 +513,10 @@ const EditReport = () => {
             />
 
             <p className="mt-2 text-xs text-cloud-grey">
-              Total photos: {retainedImageIds.length + newImages.length}/5
+              {t("reports:totalPhotos", {
+                count: retainedImageIds.length + newImages.length,
+                max: 5,
+              })}
             </p>
 
             {validationErrors.images && (
@@ -526,7 +534,7 @@ const EditReport = () => {
               disabled={isSubmitting}
               className="flex-1"
             >
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
 
             <Button
@@ -535,7 +543,7 @@ const EditReport = () => {
               disabled={isSubmitting}
               className="flex-1"
             >
-              {isSubmitting ? "Saving Changes..." : "Save Changes"}
+              {isSubmitting ? t("common:actions.loading") : t("common:actions.save")}
             </Button>
           </div>
         </form>

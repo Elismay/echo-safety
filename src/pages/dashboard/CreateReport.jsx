@@ -10,6 +10,7 @@ import Button from "../../components/common/Button";
 import Alert from "../../components/common/Alert";
 import Card from "../../components/common/Card";
 import Spinner from "../../components/common/Spinner";
+import { useTranslation } from "react-i18next";
 
 const INCIDENT_TYPES = [
   { value: "flood", label: "Floods / Heavy Rain" },
@@ -29,6 +30,7 @@ const INCIDENT_SEVERITIES = [
 ];
 
 const CreateReport = () => {
+  const { t } = useTranslation(["reports", "common"]);
   const navigate = useNavigate();
   const { createWithImages, error: contextError } = useIncidents();
   const { user, isAuthenticated, isLoading } = useAuth();
@@ -54,17 +56,17 @@ const CreateReport = () => {
 
   const validateForm = useCallback(() => {
     const errors = {};
-    if (!formData.title.trim()) errors.title = "Title is required";
+    if (!formData.title.trim()) errors.title = t("reports:titleRequired");
     if (!formData.description.trim())
-      errors.description = "Description is required";
-    if (!formData.type) errors.type = "Incident type is required";
-    if (!formData.severity) errors.severity = "Incident severity is required";
-    if (!formData.location.trim()) errors.location = "Location is required";
-    if (images.length === 0) errors.images = "At least one image is required";
-    if (images.length > 5) errors.images = "Maximum 5 images allowed";
+      errors.description = t("reports:descriptionRequired");
+    if (!formData.type) errors.type = t("reports:typeRequired");
+    if (!formData.severity) errors.severity = t("reports:severityRequired");
+    if (!formData.location.trim()) errors.location = t("reports:locationRequired");
+    if (images.length === 0) errors.images = t("reports:oneImageRequired");
+    if (images.length > 5) errors.images = t("reports:maxImages");
     setValidationErrors(errors);
     return Object.keys(errors).length === 0;
-  }, [formData, images]);
+  }, [formData, images, t]);
 
   const handleInputChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -119,7 +121,7 @@ const CreateReport = () => {
     return (
       <div className="space-y-6 max-w-3xl mx-auto">
         <div className="glass-surface rounded-xl border border-rain-mist/30 h-[400px] flex items-center justify-center">
-          <Spinner size="lg" label="Checking authentication..." />
+          <Spinner size="lg" label={t("common:actions.loading")} />
         </div>
       </div>
     );
@@ -135,19 +137,19 @@ const CreateReport = () => {
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-fog-silver">
-            Create New Report
+            {t("reports:createTitle")}
           </h1>
           <p className="mt-1 text-cloud-grey">
-            Submit an incident report with photos and details.
+            {t("reports:createSubtitle")}
           </p>
         </div>
         <Button variant="secondary" onClick={handleCancel}>
-          Cancel
+          {t("common:actions.cancel")}
         </Button>
       </header>
 
       {(contextError || submitError) && (
-        <Alert type="error" title="Error">
+        <Alert type="error" title={t("common:actions.error")}>
           {contextError || submitError}
         </Alert>
       )}
@@ -156,12 +158,12 @@ const CreateReport = () => {
         <form onSubmit={handleSubmit} className="space-y-6" noValidate>
           <div>
             <label htmlFor="title" className="label">
-              Title *
+              {t("reports:titleField")} *
             </label>
             <Input
               id="title"
               type="text"
-              placeholder="Brief, descriptive title (e.g., Flash Flood - Downtown)"
+              placeholder={t("reports:titlePlaceholder")}
               value={formData.title}
               onChange={(e) => handleInputChange("title", e.target.value)}
               error={validationErrors.title}
@@ -178,11 +180,11 @@ const CreateReport = () => {
 
           <div>
             <label htmlFor="description" className="label">
-              Description *
+              {t("reports:descriptionField")} *
             </label>
             <Textarea
               id="description"
-              placeholder="Describe what happened, what you observed, and any immediate dangers..."
+              placeholder={t("reports:descriptionPlaceholder")}
               value={formData.description}
               onChange={(e) => handleInputChange("description", e.target.value)}
               error={validationErrors.description}
@@ -200,7 +202,7 @@ const CreateReport = () => {
 
           <div>
             <label htmlFor="type" className="label">
-              Incident Type *
+              {t("reports:typeField")} *
             </label>
 
             <Select
@@ -208,8 +210,11 @@ const CreateReport = () => {
               name="type"
               value={formData.type}
               onChange={(e) => handleInputChange("type", e.target.value)}
-              options={INCIDENT_TYPES}
-              placeholder="Select incident type"
+              options={INCIDENT_TYPES.map(({ value }) => ({
+                value,
+                label: t(`reports:types.${value}`, { defaultValue: value }),
+              }))}
+              placeholder={t("reports:selectType")}
               error={validationErrors.type}
               disabled={isSubmitting}
               aria-required="true"
@@ -220,36 +225,41 @@ const CreateReport = () => {
 
           <div>
             <label htmlFor="severity" className="label">
-              Severity *
+              {t("reports:severityField")} *
             </label>
             <Select
               id="severity"
               name="severity"
               value={formData.severity}
               onChange={(e) => handleInputChange("severity", e.target.value)}
-              options={INCIDENT_SEVERITIES.map(({ value }) => value)}
-              placeholder="Select incident severity"
+              options={INCIDENT_SEVERITIES.map(({ value }) => ({
+                value,
+                label: t(`common:severity.${value.toLowerCase()}`),
+              }))}
+              placeholder={t("reports:selectSeverity")}
               error={validationErrors.severity}
               disabled={isSubmitting}
               aria-required="true"
               required
             />
             <p className="mt-1 text-sm text-cloud-grey" aria-live="polite">
-              {INCIDENT_SEVERITIES.find(
-                ({ value }) => value === formData.severity,
-              )?.description ??
-                "Choose the level that best reflects the immediate danger and impact."}
+              {formData.severity
+                ? t(`reports:impact${formData.severity}`, {
+                    defaultValue: INCIDENT_SEVERITIES.find(({ value }) => value === formData.severity)?.description,
+                  })
+                :
+                t("reports:severityGuide")}
             </p>
           </div>
 
           <div>
             <label htmlFor="location" className="label">
-              Location *
+              {t("reports:locationField")} *
             </label>
             <Input
               id="location"
               type="text"
-              placeholder="Street, neighborhood, city (e.g., Boulevard Abdelmoumen, Sidi Maarouf, Casablanca)"
+              placeholder={t("reports:locationPlaceholder")}
               value={formData.location}
               onChange={(e) => handleInputChange("location", e.target.value)}
               error={validationErrors.location}
@@ -266,7 +276,7 @@ const CreateReport = () => {
 
           <div>
             <label className="label">
-              Photos * (1-5 images, max 5MB each, JPG/PNG/WebP)
+              {t("reports:photosField")} * ({t("reports:photoRequirements")})
             </label>
             <FileUpload
               files={images}
@@ -288,7 +298,7 @@ const CreateReport = () => {
               disabled={isSubmitting}
               className="flex-1"
             >
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
             <Button
               type="submit"
@@ -296,7 +306,7 @@ const CreateReport = () => {
               disabled={isSubmitting}
               className="flex-1"
             >
-              {isSubmitting ? "Submitting..." : "Submit Report"}
+              {isSubmitting ? t("common:actions.loading") : t("common:actions.submit")}
             </Button>
           </div>
         </form>

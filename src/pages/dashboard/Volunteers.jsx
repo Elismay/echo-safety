@@ -18,6 +18,8 @@ import Spinner from '../../components/common/Spinner';
 import { useAuth } from '../../hooks/useAuth';
 import { useVolunteers } from '../../context/volunteersContext';
 import { downloadPrivateEvidence } from '../../utils/privateEvidence';
+import { useTranslation } from 'react-i18next';
+import { formatLocalizedDateTime } from '../../utils/localeFormat';
 
 const SKILLS = [
   'First aid',
@@ -56,19 +58,11 @@ const formFromData = (data = {}) => ({
   equipment: joinList(data.equipment),
 });
 
-const formatDate = (value) => {
-  if (!value) return 'Date not recorded';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? 'Date not recorded'
-    : date.toLocaleDateString(undefined, {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-      });
-};
-
 const VolunteerPage = () => {
+  const { t, i18n } = useTranslation(['volunteers', 'common']);
+  const formatDate = (value) =>
+    formatLocalizedDateTime(value, i18n.language, { dateStyle: 'medium' }) ??
+    t('common:actions.unknownDate');
   const { user, isAdmin } = useAuth();
   const [searchParams] = useSearchParams();
   const requestedApplicationId = searchParams.get('applicationId');
@@ -153,9 +147,9 @@ const VolunteerPage = () => {
     setSuccessMessage('');
     try {
       await submitApplication(getPayload());
-      setSuccessMessage('Application submitted. You can track its status here.');
+      setSuccessMessage(t('volunteers:applicationSubmitted'));
     } catch (submitError) {
-      setFormError(submitError.message ?? 'Could not submit your application.');
+      setFormError(submitError.message ?? t('volunteers:applicationSubmitFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -169,9 +163,9 @@ const VolunteerPage = () => {
     try {
       await updateProfile(getPayload());
       setFormEdits({});
-      setSuccessMessage('Your volunteer profile has been updated.');
+      setSuccessMessage(t('volunteers:profileUpdated'));
     } catch (saveError) {
-      setFormError(saveError.message ?? 'Could not update your profile.');
+      setFormError(saveError.message ?? t('volunteers:profileUpdateFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -182,10 +176,10 @@ const VolunteerPage = () => {
     setSuccessMessage('');
     try {
       await updateAvailability(event.target.value);
-      setSuccessMessage('Your availability has been updated.');
+      setSuccessMessage(t('volunteers:availabilityUpdated'));
     } catch (availabilityError) {
       setFormError(
-        availabilityError.message ?? 'Could not update your availability.',
+        availabilityError.message ?? t('volunteers:availabilityUpdateFailed'),
       );
     }
   };
@@ -198,9 +192,9 @@ const VolunteerPage = () => {
     setSuccessMessage('');
     try {
       await uploadEvidence(file, fileCategory, file.name);
-      setSuccessMessage('Private evidence uploaded for administrator review.');
+      setSuccessMessage(t('volunteers:evidenceUploaded'));
     } catch (uploadError) {
-      setFormError(uploadError.message ?? 'Could not upload this file.');
+      setFormError(uploadError.message ?? t('volunteers:evidenceUploadFailed'));
     }
   };
 
@@ -208,10 +202,10 @@ const VolunteerPage = () => {
     setFormError('');
     try {
       const evidence = await getEvidence(evidenceId);
-      if (!evidence) throw new Error('Evidence file is no longer available');
+      if (!evidence) throw new Error(t('volunteers:evidenceUnavailable'));
       downloadPrivateEvidence(evidence);
     } catch (downloadError) {
-      setFormError(downloadError.message ?? 'Could not open private evidence.');
+      setFormError(downloadError.message ?? t('volunteers:evidenceOpenFailed'));
     }
   };
 
@@ -219,7 +213,7 @@ const VolunteerPage = () => {
   if (isLoading) {
     return (
       <div className="flex min-h-[420px] items-center justify-center">
-        <Spinner size="lg" label="Loading volunteer information..." />
+        <Spinner size="lg" label={t('volunteers:loadingInformation')} />
       </div>
     );
   }
@@ -239,13 +233,12 @@ const VolunteerPage = () => {
         <div className="absolute inset-y-0 left-0 w-1 bg-rain-mist/80" />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-2xl">
-            <p className="text-sm font-medium text-rain-mist">Community response network</p>
+            <p className="text-sm font-medium text-rain-mist">{t('volunteers:communityNetwork')}</p>
             <h1 className="mt-2 text-3xl font-semibold text-fog-silver">
-              Volunteer with Echo Safety
+              {t('volunteers:volunteerWithEchoSafety')}
             </h1>
             <p className="mt-2 leading-6 text-cloud-grey">
-              Share your skills and availability so administrators can coordinate
-              practical help around active incidents.
+              {t('volunteers:applicationIntro')}
             </p>
           </div>
           <div className="flex h-14 w-14 items-center justify-center self-start rounded-2xl border border-rain-mist/25 bg-rain-blue/20 text-rain-mist sm:self-center">
@@ -255,12 +248,12 @@ const VolunteerPage = () => {
       </header>
 
       {(error || formError) && (
-        <Alert type="error" title="Volunteer action could not be completed">
+        <Alert type="error" title={t('volunteers:actionFailed')}>
           {formError || error}
         </Alert>
       )}
       {successMessage && (
-        <Alert type="success" title="Saved">
+        <Alert type="success" title={t('common:actions.success')}>
           {successMessage}
         </Alert>
       )}
@@ -269,14 +262,18 @@ const VolunteerPage = () => {
           type={requestedApplication ? 'info' : 'warning'}
           title={
             requestedApplication
-              ? `Application ${requestedApplication.status}`
-              : 'Application unavailable'
+              ? t('volunteers:applicationStatusTitle', {
+                  status: t(`common:status.${String(requestedApplication.status).toLowerCase()}`, {
+                    defaultValue: requestedApplication.status,
+                  }),
+                })
+              : t('volunteers:applicationUnavailable')
           }
         >
           {requestedApplication
             ? requestedApplication.rejectionReason ||
-              `Submitted ${formatDate(requestedApplication.submittedAt)}.`
-            : 'This application is no longer available to your account.'}
+              t('volunteers:submittedAt', { date: formatDate(requestedApplication.submittedAt) })
+            : t('volunteers:applicationUnavailableDescription')}
         </Alert>
       )}
       {requestedVolunteerId && (
@@ -284,13 +281,13 @@ const VolunteerPage = () => {
           type={Number(requestedVolunteerId) === userId ? 'info' : 'warning'}
           title={
             Number(requestedVolunteerId) === userId
-              ? 'Your volunteer profile'
-              : 'Volunteer unavailable'
+              ? t('volunteers:yourProfile')
+              : t('volunteers:volunteerUnavailable')
           }
         >
           {Number(requestedVolunteerId) === userId
-            ? 'This is the volunteer profile connected to your account.'
-            : 'This volunteer profile is no longer available to your account.'}
+            ? t('volunteers:profileConnected')
+            : t('volunteers:profileUnavailable')}
         </Alert>
       )}
 
@@ -303,14 +300,13 @@ const VolunteerPage = () => {
             <BookOpenCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-200" />
             <div>
               <h2 className="font-semibold text-fog-silver">
-                Application under review
+                {t('volunteers:applicationUnderReview')}
               </h2>
               <p className="mt-1 text-sm leading-6 text-cloud-grey">
-                An administrator will review your experience and selected
-                assistance areas. Volunteer operations unlock after approval.
+                {t('volunteers:applicationReviewDescription')}
               </p>
               <p className="mt-2 text-xs text-cloud-grey">
-                Submitted {formatDate(latestApplication?.submittedAt)}
+                {t('volunteers:submittedAt', { date: formatDate(latestApplication?.submittedAt) })}
               </p>
             </div>
           </div>
@@ -323,14 +319,14 @@ const VolunteerPage = () => {
             <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-red-200" />
             <div>
               <h2 className="font-semibold text-fog-silver">
-                Application not approved
+                {t('volunteers:applicationNotApproved')}
               </h2>
               <p className="mt-1 text-sm leading-6 text-cloud-grey">
                 {latestApplication?.rejectionReason ||
-                  'No reason was recorded for this legacy application.'}
+                  t('volunteers:noRejectionReason')}
               </p>
               <p className="mt-2 text-xs text-cloud-grey">
-                You can update your information and submit a new application below.
+                {t('volunteers:resubmitDescription')}
               </p>
             </div>
           </div>
@@ -342,18 +338,18 @@ const VolunteerPage = () => {
           <div className="mb-6 flex items-start justify-between gap-4">
             <div>
               <h2 className="text-xl font-semibold text-fog-silver">
-                {isApproved ? 'Your volunteer profile' : 'Volunteer application'}
+                {isApproved ? t('volunteers:yourProfile') : t('volunteers:application')}
               </h2>
               <p className="mt-1 text-sm text-cloud-grey">
                 {isApproved
-                  ? 'Keep your skills and response areas current.'
-                  : 'Tell the response team where and how you can help.'}
+                  ? t('volunteers:profileFormDescription')
+                  : t('volunteers:applicationFormDescription')}
               </p>
             </div>
             {isApproved && (
               <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-sky-300/30 bg-sky-300/10 px-3 py-1 text-xs font-medium text-sky-100">
                 <BadgeCheck className="h-4 w-4" />
-                Approved
+                {t('common:status.approved')}
               </span>
             )}
           </div>
@@ -365,7 +361,7 @@ const VolunteerPage = () => {
             <div className="grid gap-5 sm:grid-cols-2">
               <fieldset>
                 <legend className="mb-2 text-sm font-medium text-fog-silver">
-                  Skills and abilities
+                  {t('volunteers:skills')}
                 </legend>
                 <div className="grid grid-cols-2 gap-2">
                   {SKILLS.map((skill) => (
@@ -380,7 +376,7 @@ const VolunteerPage = () => {
                         onChange={() => toggleOption('skills', skill)}
                         className="accent-sky-300"
                       />
-                      {skill}
+                      {t(`volunteers:skillOptions.${skill.toLowerCase().replaceAll(' ', '_')}`, { defaultValue: skill })}
                     </label>
                   ))}
                 </div>
@@ -388,7 +384,7 @@ const VolunteerPage = () => {
 
               <fieldset>
                 <legend className="mb-2 text-sm font-medium text-fog-silver">
-                  Assistance you can offer
+                  {t('volunteers:assistanceTypes')}
                 </legend>
                 <div className="grid grid-cols-2 gap-2">
                   {ASSISTANCE_TYPES.map((type) => (
@@ -403,7 +399,7 @@ const VolunteerPage = () => {
                         onChange={() => toggleOption('assistanceTypes', type)}
                         className="accent-sky-300"
                       />
-                      {type}
+                      {t(`volunteers:assistanceOptions.${type.toLowerCase().replaceAll(' ', '_')}`, { defaultValue: type })}
                     </label>
                   ))}
                 </div>
@@ -411,38 +407,38 @@ const VolunteerPage = () => {
             </div>
 
             <Input
-              label="Operating areas"
+              label={t('volunteers:operatingAreas')}
               value={form.operatingAreas}
               disabled={isPending}
               onChange={handleTextChange('operatingAreas')}
-              placeholder="Separate locations with commas"
+              placeholder={t('volunteers:commaSeparatedLocations')}
               maxLength={500}
               required
-              hint="Use neighborhoods, towns, or districts you can reach."
+              hint={t('volunteers:operatingAreasHint')}
             />
 
             <div className="grid gap-5 sm:grid-cols-2">
               <Input
-                label="Languages"
+                label={t('volunteers:languages')}
                 value={form.languages}
                 disabled={isPending}
                 onChange={handleTextChange('languages')}
-                placeholder="For example: Arabic, English"
+                placeholder={t('volunteers:languagesPlaceholder')}
                 maxLength={300}
               />
               <Input
-                label="Available equipment"
+                label={t('volunteers:equipment')}
                 value={form.equipment}
                 disabled={isPending}
                 onChange={handleTextChange('equipment')}
-                placeholder="Separate items with commas"
+                placeholder={t('volunteers:commaSeparatedItems')}
                 maxLength={500}
               />
             </div>
 
             <label className="block">
               <span className="mb-2 block text-sm font-medium text-fog-silver">
-                Previous experience
+                {t('volunteers:experience')}
               </span>
               <textarea
                 value={form.experience}
@@ -450,14 +446,14 @@ const VolunteerPage = () => {
                 onChange={handleTextChange('experience')}
                 rows={4}
                 maxLength={2000}
-                placeholder="Describe relevant training, experience, or community work."
+                placeholder={t('volunteers:experiencePlaceholder')}
                 className="w-full rounded-xl border border-rain-mist/25 bg-storm-navy/40 px-4 py-3 text-sm text-fog-silver placeholder:text-cloud-grey/60 focus:border-rain-mist/60 focus:outline-none focus:ring-2 focus:ring-rain-mist/20"
               />
             </label>
 
             <label className="block">
               <span className="mb-2 block text-sm font-medium text-fog-silver">
-                Profile description
+                {t('volunteers:profileDescription')}
               </span>
               <textarea
                 value={form.description}
@@ -465,15 +461,14 @@ const VolunteerPage = () => {
                 onChange={handleTextChange('description')}
                 rows={3}
                 maxLength={2000}
-                placeholder="A short introduction for the response coordinators."
+                placeholder={t('volunteers:profileDescriptionPlaceholder')}
                 className="w-full rounded-xl border border-rain-mist/25 bg-storm-navy/40 px-4 py-3 text-sm text-fog-silver placeholder:text-cloud-grey/60 focus:border-rain-mist/60 focus:outline-none focus:ring-2 focus:ring-rain-mist/20"
               />
             </label>
 
             <div className="flex flex-col gap-3 border-t border-rain-mist/15 pt-5 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs leading-5 text-cloud-grey">
-                Applications are reviewed by an administrator. Approval does not
-                certify identity or qualifications.
+                {t('volunteers:applicationReviewDisclaimer')}
               </p>
               <Button
                 type="submit"
@@ -481,14 +476,14 @@ const VolunteerPage = () => {
                 className="shrink-0"
               >
                 {isSubmitting
-                  ? 'Saving...'
+                  ? t('common:actions.loading')
                   : isApproved
-                    ? 'Save profile'
+                    ? t('volunteers:saveProfile')
                     : isPending
-                      ? 'Application pending'
+                      ? t('volunteers:applicationPending')
                       : isRejected
-                        ? 'Resubmit application'
-                        : 'Submit application'}
+                        ? t('volunteers:resubmitApplication')
+                        : t('volunteers:submitApplication')}
               </Button>
             </div>
           </form>
@@ -502,30 +497,30 @@ const VolunteerPage = () => {
                   <FileCheck2 className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="font-semibold text-fog-silver">Availability</h2>
+                  <h2 className="font-semibold text-fog-silver">{t('volunteers:availability')}</h2>
                   <p className="text-xs text-cloud-grey">
-                    Active assignments can still limit new work.
+                    {t('volunteers:availabilityDescription')}
                   </p>
                 </div>
               </div>
               <label className="mt-5 block">
                 <span className="mb-2 block text-sm font-medium text-fog-silver">
-                  Current status
+                  {t('volunteers:currentStatus')}
                 </span>
                 <select
                   value={profile.availability}
                   onChange={handleAvailabilityChange}
                   className="w-full rounded-xl border border-rain-mist/25 bg-storm-navy/50 px-3 py-3 text-sm text-fog-silver focus:border-rain-mist/60 focus:outline-none focus:ring-2 focus:ring-rain-mist/20"
-                  aria-label="Volunteer availability"
+                  aria-label={t('volunteers:availability')}
                 >
-                  <option value="available">Available</option>
-                  <option value="busy">Busy</option>
-                  <option value="unavailable">Unavailable</option>
+                  <option value="available">{t('volunteers:available')}</option>
+                  <option value="busy">{t('volunteers:busy')}</option>
+                  <option value="unavailable">{t('volunteers:unavailable')}</option>
                 </select>
               </label>
               {profile.suspension?.isSuspended && (
                 <p className="mt-3 rounded-lg border border-amber-300/25 bg-amber-300/10 p-3 text-sm text-amber-100">
-                  Assignment access is suspended
+                  {t('volunteers:assignmentAccessSuspended')}
                   {profile.suspension.reason
                     ? `: ${profile.suspension.reason}`
                     : '.'}
@@ -540,31 +535,31 @@ const VolunteerPage = () => {
                 <FileLock2 className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="font-semibold text-fog-silver">Private evidence</h2>
+                <h2 className="font-semibold text-fog-silver">{t('volunteers:privateEvidence')}</h2>
                 <p className="text-xs text-cloud-grey">
-                  Visible only to you and authorized administrators.
+                  {t('volunteers:evidenceVisibility')}
                 </p>
               </div>
             </div>
 
             <label className="mt-5 block">
               <span className="mb-2 block text-sm font-medium text-fog-silver">
-                Evidence category
+                {t('volunteers:evidenceCategory')}
               </span>
               <select
                 value={fileCategory}
                 onChange={(event) => setFileCategory(event.target.value)}
                 className="w-full rounded-xl border border-rain-mist/25 bg-storm-navy/50 px-3 py-3 text-sm text-fog-silver focus:border-rain-mist/60 focus:outline-none"
               >
-                <option value="identity">Identity document</option>
-                <option value="experience">Experience evidence</option>
-                <option value="certificate">Certificate or qualification</option>
+                <option value="identity">{t('volunteers:identityDocument')}</option>
+                <option value="experience">{t('volunteers:experienceEvidence')}</option>
+                <option value="certificate">{t('volunteers:certificateEvidence')}</option>
               </select>
             </label>
 
             <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-rain-mist/35 bg-storm-navy/25 px-4 py-4 text-sm text-fog-silver transition-colors hover:bg-rain-blue/20">
               <Upload className="h-4 w-4 text-rain-mist" />
-              Upload a private file
+              {t('volunteers:uploadPrivateFile')}
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,application/pdf"
@@ -574,8 +569,7 @@ const VolunteerPage = () => {
               />
             </label>
             <p className="mt-2 text-xs leading-5 text-cloud-grey">
-              JPG, PNG, WebP, or PDF. Maximum 10 MB per file. Uploading does not
-              mean a document has been verified.
+              {t('volunteers:evidenceUploadRules')}
             </p>
 
             {evidenceIds.length > 0 && (
@@ -588,7 +582,7 @@ const VolunteerPage = () => {
                       className="inline-flex items-center gap-2 text-left text-sm text-rain-mist underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-rain-mist"
                     >
                       <FileCheck2 className="h-4 w-4 shrink-0" />
-                      Open private evidence
+                      {t('volunteers:openPrivateEvidence')}
                     </button>
                   </li>
                 ))}
@@ -598,13 +592,13 @@ const VolunteerPage = () => {
             {isApproved && profile?.verification && (
               <dl className="mt-4 space-y-2 border-t border-rain-mist/15 pt-4 text-sm">
                 <div className="flex justify-between gap-3">
-                  <dt className="text-cloud-grey">Identity</dt>
+                  <dt className="text-cloud-grey">{t('volunteers:identityDocument')}</dt>
                   <dd className="font-medium capitalize text-fog-silver">
                     {profile.verification.identityStatus}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <dt className="text-cloud-grey">Experience</dt>
+                  <dt className="text-cloud-grey">{t('volunteers:experience')}</dt>
                   <dd className="font-medium capitalize text-fog-silver">
                     {profile.verification.experienceStatus}
                   </dd>
@@ -619,25 +613,25 @@ const VolunteerPage = () => {
           </Card>
 
           <Card className="border-rain-mist/15 bg-[#10263a]/70 p-5">
-            <h2 className="font-semibold text-fog-silver">What happens next</h2>
+            <h2 className="font-semibold text-fog-silver">{t('volunteers:whatNext')}</h2>
             <ol className="mt-4 space-y-3 text-sm text-cloud-grey">
               <li className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-rain-mist/20 bg-rain-blue/20 text-xs text-rain-mist">
                   1
                 </span>
-                Your application is checked by an administrator.
+                {t('volunteers:nextStepReview')}
               </li>
               <li className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-rain-mist/20 bg-rain-blue/20 text-xs text-rain-mist">
                   2
                 </span>
-                If approved, complete your profile and set availability.
+                {t('volunteers:nextStepProfile')}
               </li>
               <li className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-rain-mist/20 bg-rain-blue/20 text-xs text-rain-mist">
                   3
                 </span>
-                Administrators coordinate offers and assignments for incidents.
+                {t('volunteers:nextStepCoordination')}
               </li>
             </ol>
           </Card>

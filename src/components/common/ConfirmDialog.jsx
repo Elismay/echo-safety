@@ -1,5 +1,6 @@
 import Modal from './Modal';
 import Button from './Button';
+import { useTranslation } from 'react-i18next';
 
 const ConfirmDialog = ({
   isOpen,
@@ -7,12 +8,13 @@ const ConfirmDialog = ({
   onConfirm,
   title,
   message,
-  confirmText = 'Confirm',
-  cancelText = 'Cancel',
+  confirmText,
+  cancelText,
   variant = 'danger',
   isLoading = false,
   ...props
 }) => {
+  const { t } = useTranslation('common');
   const handleCancel = () => {
     onClose?.();
   };
@@ -37,14 +39,14 @@ const ConfirmDialog = ({
             onClick={handleCancel}
             disabled={isLoading}
           >
-            {cancelText}
+            {cancelText ?? t('actions.cancel')}
           </Button>
           <Button
             variant={variant}
             onClick={handleConfirm}
             disabled={isLoading}
           >
-            {isLoading ? 'Loading...' : confirmText}
+            {isLoading ? t('actions.loading') : confirmText ?? t('actions.confirm')}
           </Button>
         </div>
       </div>

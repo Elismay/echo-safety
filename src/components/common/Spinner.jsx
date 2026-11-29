@@ -1,9 +1,13 @@
+import { useTranslation } from 'react-i18next';
+
 const Spinner = ({
   size = 'md',
   className = '',
-  label = 'Loading...',
+  label,
   ...props
 }) => {
+  const { t } = useTranslation('common');
+  const accessibleLabel = label ?? t('actions.loading');
   const sizeClasses = {
     sm: 'w-4 h-4',
     md: 'w-8 h-8',
@@ -16,7 +20,7 @@ const Spinner = ({
     <div
       className={`flex flex-col items-center gap-2 ${className}`.trim()}
       role="status"
-      aria-label={label}
+      aria-label={accessibleLabel}
       {...props}
     >
       <svg
@@ -40,7 +44,7 @@ const Spinner = ({
           d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm0 2a8 8 0 018 8 8 8 0 01-8 8 8 8 0 01-8-8 8 8 0 018-8z"
         />
       </svg>
-      <span className="text-sm text-cloud-grey">{label}</span>
+      <span className="text-sm text-cloud-grey">{accessibleLabel}</span>
     </div>
   );
 };

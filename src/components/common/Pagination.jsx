@@ -1,14 +1,16 @@
 import { Fragment } from 'react';
 import Button from './Button';
+import { useTranslation } from 'react-i18next';
 
 const Pagination = ({
   currentPage,
   totalPages,
   onPageChange,
   className = '',
-  'aria-label': ariaLabel = 'Pagination',
+  'aria-label': ariaLabel,
   ...props
 }) => {
+  const { t } = useTranslation('common');
   if (totalPages <= 1) return null;
 
   const getVisiblePages = () => {
@@ -53,9 +55,9 @@ const Pagination = ({
       key={page}
       variant={page === currentPage ? 'primary' : 'ghost'}
       onClick={() => handlePageClick(page)}
-      aria-label={`Page ${page}`}
+      aria-label={t('actions.page', { page })}
       aria-current={page === currentPage ? 'page' : undefined}
-      title={`Page ${page}`}
+      title={t('actions.page', { page })}
     >
       {page}
     </Button>
@@ -69,7 +71,7 @@ const Pagination = ({
 
   return (
     <nav
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ?? t('actions.pagination')}
       className={`flex items-center justify-center gap-1 ${className}`.trim()}
       {...props}
     >
@@ -77,8 +79,8 @@ const Pagination = ({
         variant="ghost"
         onClick={() => handlePageClick(currentPage - 1)}
         disabled={currentPage === 1}
-        aria-label="Previous page"
-        title="Previous page"
+        aria-label={t('actions.previousPage')}
+        title={t('actions.previousPage')}
       >
         <svg
           className="w-4 h-4"
@@ -112,8 +114,8 @@ const Pagination = ({
         variant="ghost"
         onClick={() => handlePageClick(currentPage + 1)}
         disabled={currentPage === totalPages}
-        aria-label="Next page"
-        title="Next page"
+        aria-label={t('actions.nextPage')}
+        title={t('actions.nextPage')}
       >
         <svg
           className="w-4 h-4"

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useId } from 'react';
+import { useTranslation } from 'react-i18next';
 
 const Modal = ({
   isOpen,
@@ -9,6 +10,7 @@ const Modal = ({
   showCloseButton = true,
   ...props
 }) => {
+  const { t } = useTranslation('common');
   const modalRef = useRef(null);
   const previousActiveElement = useRef(null);
   const originalOverflow = useRef('');
@@ -144,8 +146,8 @@ const Modal = ({
                 type="button"
                 onClick={onClose}
                 className="flex-shrink-0 p-1 rounded-lg text-cloud-grey hover:text-fog-silver hover:bg-white/5 transition-colors"
-                aria-label="Close modal"
-                title="Close modal"
+                aria-label={t('actions.close')}
+                title={t('actions.close')}
               >
                 ✕
               </button>

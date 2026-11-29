@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 const Alert = ({
   type = 'info',
   title,
@@ -6,6 +8,7 @@ const Alert = ({
   onClose,
   ...props
 }) => {
+  const { t } = useTranslation('common');
   const typeStyles = {
     success: {
       role: 'status',
@@ -61,8 +64,8 @@ const Alert = ({
           type="button"
           onClick={onClose}
           className="flex-shrink-0 p-1 rounded-lg hover:bg-white/5 transition-colors"
-          aria-label="Close alert"
-          title="Close alert"
+          aria-label={t('alerts.close')}
+          title={t('alerts.close')}
         >
           ✕
         </button>

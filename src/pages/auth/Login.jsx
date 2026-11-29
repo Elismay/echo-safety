@@ -5,11 +5,13 @@ import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
 import Alert from '../../components/common/Alert';
 import Card from '../../components/common/Card';
+import { useTranslation } from 'react-i18next';
 
 const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { login, isLoading: authLoading } = useAuth();
+  const { t } = useTranslation('common');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -18,15 +20,15 @@ const Login = () => {
 
   const validateForm = () => {
     if (!email.trim()) {
-      setError('Email is required');
+      setError(t('auth.emailRequired'));
       return false;
     }
     if (!password) {
-      setError('Password is required');
+      setError(t('auth.passwordRequired'));
       return false;
     }
     if (password.length < 6) {
-      setError('Password must be at least 6 characters');
+      setError(t('auth.passwordLength'));
       return false;
     }
     return true;
@@ -58,10 +60,10 @@ const Login = () => {
             : '/dashboard';
         navigate(safeDestination, { replace: true });
       } else {
-        setError(result.error ?? 'Login failed');
+        setError(result.error ?? t('auth.loginFailed'));
       }
     } catch (err) {
-      setError(err.message ?? 'Login failed');
+      setError(err.message ?? t('auth.loginFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -73,38 +75,38 @@ const Login = () => {
     <div className="min-h-screen flex items-center justify-center p-4 bg-base">
       <Card className="w-full max-w-md glass-surface border border-rain-mist/30 p-8">
         <header className="text-center mb-8">
-          <h1 className="text-2xl font-semibold text-fog-silver">Sign In</h1>
-          <p className="mt-2 text-cloud-grey">Enter your credentials to access Echo Safety</p>
+          <h1 className="text-2xl font-semibold text-fog-silver">{t('auth.signIn')}</h1>
+          <p className="mt-2 text-cloud-grey">{t('auth.loginSubtitle')}</p>
         </header>
 
         {error && (
-          <Alert type="error" className="mb-6" title="Login Failed">
+          <Alert type="error" className="mb-6" title={t('auth.loginFailed')}>
             {error}
           </Alert>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-5" noValidate>
           <Input
-            label="Email"
+            label={t('auth.email')}
             type="email"
             name="email"
             id="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
+            placeholder={t('auth.emailPlaceholder')}
             disabled={disabled}
             autoComplete="email"
             aria-required="true"
           />
 
           <Input
-            label="Password"
+            label={t('auth.password')}
             type="password"
             name="password"
             id="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter your password"
+            placeholder={t('auth.passwordPlaceholder')}
             disabled={disabled}
             autoComplete="current-password"
             aria-required="true"
@@ -117,14 +119,14 @@ const Login = () => {
             disabled={disabled}
             className="w-full py-3"
           >
-            {isSubmitting ? 'Signing in...' : 'Sign In'}
+            {isSubmitting ? t('auth.signingIn') : t('auth.signIn')}
           </Button>
         </form>
 
         <p className="mt-6 text-center text-cloud-grey text-sm">
-          Don&apos;t have an account?{' '}
+          {t('auth.noAccount')}{' '}
           <Link to="/register" className="text-rain-mist hover:underline font-medium">
-            Sign Up
+            {t('auth.signUp')}
           </Link>
         </p>
       </Card>

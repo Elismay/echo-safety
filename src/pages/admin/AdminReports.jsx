@@ -17,6 +17,8 @@ import { useIncidents } from "../../context/incidentsContext";
 import { useAuth } from "../../hooks/useAuth";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
 import Pagination from "../../components/common/Pagination";
+import { useTranslation } from "react-i18next";
+import { formatLocalizedDateTime, formatLocalizedNumber } from "../../utils/localeFormat";
 
 const ITEMS_PER_PAGE = 8;
 
@@ -31,17 +33,11 @@ const STATUS_STYLES = {
   Rejected: "bg-red-400/10 text-red-200 border-red-300/35 shadow-[0_0_10px_rgba(239,68,68,0.12)]",
 };
 
-const formatDate = (date) => {
-  if (!date) return "—";
-
-  const parsedDate = new Date(date);
-
-  if (Number.isNaN(parsedDate.getTime())) return "—";
-
-  return parsedDate.toLocaleDateString();
-};
-
 function AdminReports() {
+  const { t, i18n } = useTranslation(["admin", "reports", "common"]);
+  const formatDate = (date) =>
+    formatLocalizedDateTime(date, i18n.language, { dateStyle: "medium" }) ?? "—";
+  const formatNumber = (value) => formatLocalizedNumber(value, i18n.language);
   const { incidents = [], isLoading, updateStatus, classifySeverity, remove } =
     useIncidents();
   const { user } = useAuth();
@@ -77,7 +73,7 @@ function AdminReports() {
     !incidents.some((incident) => String(incident.id) === targetIncidentId);
   const displayedError =
     error ||
-    (targetIncidentMissing ? "The referenced report is no longer available." : "");
+    (targetIncidentMissing ? t("admin:reportUnavailable") : "");
 
   const types = useMemo(
     () => [
@@ -137,9 +133,12 @@ function AdminReports() {
       setBusyId(incident.id);
 
       await updateStatus(incident.id, nextStatus, user);
-      setSuccess(`Report #${incident.id} status changed to ${nextStatus}.`);
+      setSuccess(t("admin:reportStatusChanged", {
+        id: incident.id,
+        status: t(`common:status.${nextStatus.toLowerCase()}`, { defaultValue: nextStatus }),
+      }));
     } catch (err) {
-      setError(err.message || "Unable to update report status.");
+      setError(err.message || t("admin:statusUpdateFailed"));
     } finally {
       setBusyId(null);
     }
@@ -161,11 +160,11 @@ function AdminReports() {
         rejectionReason.trim(),
       );
 
-      setSuccess(`Report #${rejectionTarget.id} was rejected.`);
+      setSuccess(t("admin:reportRejected", { id: rejectionTarget.id }));
       setRejectionTarget(null);
       setRejectionReason("");
     } catch (err) {
-      setError(err.message || "Unable to reject this report.");
+      setError(err.message || t("admin:rejectFailed"));
     } finally {
       setBusyId(null);
     }
@@ -180,9 +179,12 @@ function AdminReports() {
 
     try {
       await classifySeverity(incident.id, severity, user);
-      setSuccess(`Report #${incident.id} severity set to ${severity}.`);
+      setSuccess(t("admin:reportSeverityChanged", {
+        id: incident.id,
+        severity: t(`common:severity.${severity.toLowerCase()}`),
+      }));
     } catch (err) {
-      setError(err.message || "Unable to classify this report.");
+      setError(err.message || t("admin:severityUpdateFailed"));
     } finally {
       setBusyId(null);
     }
@@ -192,7 +194,7 @@ function AdminReports() {
     if (!deleteTarget || busyId !== null) return;
 
     if (!SEVERITIES.includes(deleteTarget.severity)) {
-      setError("Classify this report's severity before deleting it.");
+      setError(t("admin:classifyBeforeDelete"));
       return;
     }
 
@@ -203,14 +205,14 @@ function AdminReports() {
       const deleted = await remove(deleteTarget.id, user);
 
       if (!deleted) {
-        setError("Report could not be deleted. Please try again.");
+        setError(t("admin:deleteFailed"));
         return;
       }
 
       setDeleteTarget(null);
-      setSuccess(`Report #${deleteTarget.id} was permanently deleted.`);
+      setSuccess(t("admin:reportDeleted", { id: formatNumber(deleteTarget.id) }));
     } catch (err) {
-      setError(err.message || "An error occurred while deleting the report.");
+      setError(err.message || t("admin:deleteFailed"));
     } finally {
       setBusyId(null);
     }
@@ -235,12 +237,12 @@ function AdminReports() {
           </div>
 
           <div>
-            <p className="text-xs font-medium text-rain-mist">Report operations</p>
+            <p className="text-xs font-medium text-rain-mist">{t("admin:reportOperations")}</p>
             <h1 className="mt-1 text-2xl font-semibold tracking-tight text-fog-silver">
-              Manage Reports
+              {t("admin:manageReports")}
             </h1>
             <p className="text-sm text-cloud-grey">
-              Review and manage all submitted incident reports.
+              {t("admin:reportsDescription")}
             </p>
           </div>
         </div>
@@ -250,23 +252,23 @@ function AdminReports() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           {
-            label: "Total Reports",
+            label: t("admin:totalReports"),
             value: incidents.length,
             icon: AlertCircle,
           },
           {
-            label: "Pending",
+            label: t("common:status.pending"),
             value: incidents.filter((item) => item.status === "Pending").length,
             icon: Clock,
           },
           {
-            label: "Resolved",
+            label: t("common:status.resolved"),
             value: incidents.filter((item) => item.status === "Resolved")
               .length,
             icon: CheckCircle2,
           },
           {
-            label: "Rejected",
+            label: t("common:status.rejected"),
             value: incidents.filter((item) => item.status === "Rejected")
               .length,
             icon: XCircle,
@@ -287,7 +289,7 @@ function AdminReports() {
               </div>
 
               <p className="mt-2 text-2xl font-bold text-fog-silver">
-                {stat.value}
+                {formatNumber(stat.value)}
               </p>
             </motion.div>
           );
@@ -305,7 +307,7 @@ function AdminReports() {
               setSearch(event.target.value);
               setCurrentPage(1);
             }}
-            placeholder="Search by title, location or reporter..."
+            placeholder={t("admin:searchReports")}
             className="w-full rounded-lg border border-rain-mist/20 bg-storm-navy py-2.5 pl-10 pr-4 text-sm text-fog-silver outline-none transition focus:border-rain-mist"
           />
         </div>
@@ -318,10 +320,10 @@ function AdminReports() {
           }}
           className="rounded-lg border border-rain-mist/20 bg-storm-navy px-3 py-2.5 text-sm text-fog-silver outline-none transition focus:border-rain-mist"
         >
-          <option value="All">All statuses</option>
+          <option value="All">{t("reports:allStatuses")}</option>
           {STATUSES.map((status) => (
             <option key={status} value={status}>
-              {status}
+              {t(`common:status.${status.toLowerCase()}`, { defaultValue: status })}
             </option>
           ))}
         </select>
@@ -334,10 +336,10 @@ function AdminReports() {
           }}
           className="rounded-lg border border-rain-mist/20 bg-storm-navy px-3 py-2.5 text-sm text-fog-silver outline-none transition focus:border-rain-mist"
         >
-          <option value="All">All types</option>
+          <option value="All">{t("reports:allTypes")}</option>
           {types.map((type) => (
             <option key={type} value={type}>
-              {type}
+              {t(`reports:types.${type}`, { defaultValue: type })}
             </option>
           ))}
         </select>
@@ -353,7 +355,7 @@ function AdminReports() {
             className="flex items-center justify-between rounded-lg border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-300"
           >
             <span>            {displayedError}</span>
-            <button onClick={() => setError("")} aria-label="Dismiss error">
+            <button type="button" onClick={() => setError("")} aria-label={t("common:alerts.close")}>
               <X className="h-4 w-4" />
             </button>
           </motion.div>
@@ -370,7 +372,7 @@ function AdminReports() {
             role="status"
           >
             <span>{success}</span>
-            <button onClick={() => setSuccess("")} aria-label="Dismiss success">
+            <button type="button" onClick={() => setSuccess("")} aria-label={t("common:alerts.close")}>
               <X className="h-4 w-4" />
             </button>
           </motion.div>
@@ -383,13 +385,13 @@ function AdminReports() {
           <table className="w-full min-w-[1040px] text-left">
             <thead className="border-b border-rain-mist/15 bg-rain-blue/10">
               <tr className="text-xs uppercase tracking-wider text-cloud-grey">
-                <th className="px-5 py-4">Report</th>
-                <th className="px-5 py-4">Reporter</th>
-                <th className="px-5 py-4">Type</th>
-                <th className="px-5 py-4">Severity</th>
-                <th className="px-5 py-4">Date</th>
-                <th className="px-5 py-4">Status</th>
-                <th className="px-5 py-4 text-right">Actions</th>
+                <th className="px-5 py-4">{t("reports:publicReport")}</th>
+                <th className="px-5 py-4">{t("reports:reporter")}</th>
+                <th className="px-5 py-4">{t("reports:type")}</th>
+                <th className="px-5 py-4">{t("common:actions.severity")}</th>
+                <th className="px-5 py-4">{t("admin:date")}</th>
+                <th className="px-5 py-4">{t("common:actions.status")}</th>
+                <th className="px-5 py-4 text-right">{t("admin:actions")}</th>
               </tr>
             </thead>
 
@@ -415,24 +417,28 @@ function AdminReports() {
                   >
                     <td className="px-5 py-4">
                       <p className="max-w-[220px] truncate text-sm font-medium text-fog-silver">
-                        {incident.title || "Untitled report"}
+                        {incident.title || t("reports:untitledIncident")}
                       </p>
                       <p className="mt-1 max-w-[220px] truncate text-xs text-cloud-grey">
-                        {incident.location || "Location not provided"}
+                        {incident.location || t("reports:locationMissing")}
                       </p>
                     </td>
 
                     <td className="px-5 py-4 text-sm text-cloud-grey">
-                      {incident.reporterName || "Unknown"}
+                      {incident.reporterName || t("common:state.unknown")}
                     </td>
 
                     <td className="px-5 py-4 text-sm capitalize text-cloud-grey">
-                      {incident.type || "—"}
+                      {incident.type
+                        ? t(`reports:types.${incident.type}`, { defaultValue: incident.type })
+                        : "—"}
                     </td>
 
                     <td className="px-5 py-4">
                       <select
-                        aria-label={`Set severity for ${incident.title || `report ${incident.id}`}`}
+                        aria-label={t("admin:setSeverityFor", {
+                          title: incident.title || t("admin:reportNumber", { id: incident.id }),
+                        })}
                         value={
                           SEVERITIES.includes(incident.severity)
                             ? incident.severity
@@ -445,7 +451,7 @@ function AdminReports() {
                         className="rounded-lg border border-rain-mist/20 bg-storm-navy px-2.5 py-1.5 text-xs text-fog-silver outline-none transition focus:border-rain-mist disabled:cursor-wait disabled:opacity-50"
                       >
                         <option value="" disabled>
-                          Not classified
+                          {t("common:severity.unclassified")}
                         </option>
                         {SEVERITIES.map((severity) => (
                           <option
@@ -453,13 +459,13 @@ function AdminReports() {
                             value={severity}
                             className="bg-storm-navy text-fog-silver"
                           >
-                            {severity}
+                            {t(`common:severity.${severity.toLowerCase()}`)}
                           </option>
                         ))}
                       </select>
                       {!SEVERITIES.includes(incident.severity) && (
                         <p className="mt-1 text-[11px] text-amber-200">
-                          Classify before deleting
+                          {t("admin:classifyBeforeDelete")}
                         </p>
                       )}
                     </td>
@@ -486,14 +492,14 @@ function AdminReports() {
                             value={status}
                             className="bg-storm-navy text-fog-silver"
                           >
-                            {status}
+                            {t(`common:status.${status.toLowerCase()}`, { defaultValue: status })}
                           </option>
                         ))}
                       </select>
                       {String(incident.status).toLowerCase() === "rejected" && (
                         <p className="mt-2 max-w-[240px] whitespace-normal break-words text-xs text-red-200">
-                          Rejection reason:{" "}
-                          {incident.rejectionReason || "No reason recorded."}
+                          {t("admin:rejectionReason")}:{" "}
+                          {incident.rejectionReason || t("admin:noReasonRecorded")}
                         </p>
                       )}
                     </td>
@@ -515,7 +521,7 @@ function AdminReports() {
                               currentPage,
                             },
                           }}
-                          title="View details"
+                          title={t("common:actions.viewDetails")}
                           className="rounded-lg border border-rain-mist/20 p-2 text-rain-mist transition-colors hover:bg-rain-blue/20"
                         >
                           <Eye className="h-4 w-4" />
@@ -536,13 +542,13 @@ function AdminReports() {
                           }
                           title={
                             SEVERITIES.includes(incident.severity)
-                              ? "Delete report"
-                              : "Classify severity before deleting"
+                              ? t("admin:deleteReport")
+                              : t("admin:classifyBeforeDelete")
                           }
                           aria-label={
                             SEVERITIES.includes(incident.severity)
-                              ? `Delete report ${incident.id}`
-                              : `Classify severity before deleting report ${incident.id}`
+                              ? t("admin:deleteReportNumber", { id: incident.id })
+                              : t("admin:classifyReportNumber", { id: incident.id })
                           }
                           className="rounded-lg border border-red-400/20 p-2 text-red-300 transition-colors hover:bg-red-400/10 disabled:cursor-not-allowed disabled:opacity-50"
                         >
@@ -560,9 +566,9 @@ function AdminReports() {
         {paginatedIncidents.length === 0 && (
           <div className="px-5 py-14 text-center">
             <AlertCircle className="mx-auto h-8 w-8 text-cloud-grey" />
-            <p className="mt-3 font-medium text-fog-silver">No reports found</p>
+            <p className="mt-3 font-medium text-fog-silver">{t("admin:noReports")}</p>
             <p className="mt-1 text-sm text-cloud-grey">
-              Try changing your search or filters.
+              {t("admin:changeSearchFilters")}
             </p>
           </div>
         )}
@@ -570,16 +576,17 @@ function AdminReports() {
         {filteredIncidents.length > 0 && (
           <div className="flex items-center justify-between border-t border-rain-mist/15 px-5 py-4">
             <p className="text-xs text-cloud-grey">
-              Showing {(safePage - 1) * ITEMS_PER_PAGE + 1}
-              {" - "}
-              {Math.min(safePage * ITEMS_PER_PAGE, filteredIncidents.length)}
-              {" of "}
-              {filteredIncidents.length}
+              {t("admin:showingResults", {
+                start: formatNumber((safePage - 1) * ITEMS_PER_PAGE + 1),
+                end: formatNumber(Math.min(safePage * ITEMS_PER_PAGE, filteredIncidents.length)),
+                total: formatNumber(filteredIncidents.length),
+              })}
             </p>
             <Pagination
               currentPage={safePage}
               totalPages={totalPages}
               onPageChange={setCurrentPage}
+              aria-label={t("common:actions.pagination")}
             />
           </div>
         )}
@@ -615,7 +622,7 @@ function AdminReports() {
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-semibold text-fog-silver">
-                  Reject report
+                  {t("admin:rejectReport")}
                 </h2>
 
                 <button
@@ -628,7 +635,7 @@ function AdminReports() {
               </div>
 
               <p className="mt-2 text-sm text-cloud-grey">
-                Provide a reason for rejecting "{rejectionTarget.title}".
+                {t("admin:rejectPrompt", { title: rejectionTarget.title })}
               </p>
 
               <textarea
@@ -636,7 +643,7 @@ function AdminReports() {
                 onChange={(event) => setRejectionReason(event.target.value)}
                 required
                 rows={4}
-                placeholder="Write the rejection reason..."
+                placeholder={t("admin:rejectionPlaceholder")}
                 className="mt-4 w-full resize-none rounded-lg border border-rain-mist/20 bg-[#20364D] p-3 text-sm text-fog-silver outline-none transition focus:border-rain-mist"
               />
 
@@ -646,7 +653,7 @@ function AdminReports() {
                   onClick={() => setRejectionTarget(null)}
                   className="rounded-lg border border-rain-mist/20 px-4 py-2 text-sm text-cloud-grey transition hover:bg-rain-blue/10"
                 >
-                  Cancel
+                  {t("common:actions.cancel")}
                 </button>
 
                 <button
@@ -657,8 +664,8 @@ function AdminReports() {
                   className="rounded-lg bg-red-500/90 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {busyId === rejectionTarget.id
-                    ? "Rejecting..."
-                    : "Confirm rejection"}
+                    ? t("admin:rejecting")
+                    : t("admin:confirmRejection")}
                 </button>
               </div>
             </motion.form>
@@ -670,14 +677,14 @@ function AdminReports() {
         isOpen={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
-        title="Delete report permanently?"
+        title={t("admin:deleteTitle")}
         message={
           deleteTarget
-            ? `"${deleteTarget.title}" will be permanently deleted. This action cannot be undone.`
+            ? t("admin:confirmDeleteDescription", { title: deleteTarget.title })
             : ""
         }
-        confirmText="Delete permanently"
-        cancelText="Cancel"
+        confirmText={t("admin:deletePermanently")}
+        cancelText={t("common:actions.cancel")}
         variant="danger"
         isLoading={Boolean(deleteTarget && busyId === deleteTarget.id)}
       />

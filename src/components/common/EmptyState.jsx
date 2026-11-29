@@ -1,11 +1,14 @@
+import { useTranslation } from 'react-i18next';
+
 const EmptyState = ({
-  title = 'No data found',
+  title,
   description,
   icon,
   action,
   className = '',
   ...props
 }) => {
+  const { t } = useTranslation('common');
   return (
     <div
       role="status"
@@ -18,7 +21,7 @@ const EmptyState = ({
           {icon}
         </div>
       )}
-      <h3 className="text-lg font-semibold text-fog-silver mb-2">{title}</h3>
+      <h3 className="text-lg font-semibold text-fog-silver mb-2">{title ?? t('state.noData')}</h3>
       {description && (
         <p className="text-cloud-grey max-w-sm mb-6">{description}</p>
       )}

@@ -53,6 +53,10 @@
     text-rendering: optimizeLegibility;
   }
 
+  html[dir="rtl"] {
+    font-family: "DM Sans", "Noto Sans Arabic", sans-serif;
+  }
+
   h1,
   h2,
   h3 {
@@ -333,4 +337,38 @@ select option {
 select option:checked {
   background-color: #405d78;
   color: #ffffff;
+}
+
+html[dir="rtl"] #sidebar-navigation {
+  right: 0;
+  left: auto;
+  border-right-width: 0;
+  border-left: 1px solid rgba(169, 197, 216, 0.2);
+  box-shadow: -18px 0 50px rgba(4, 15, 28, 0.22);
+}
+
+@media (max-width: 1023px) {
+  html[dir="rtl"] #sidebar-navigation.-translate-x-full {
+    translate: 100% 0;
+  }
+}
+
+@media (min-width: 1024px) {
+  .main-layout-content {
+    margin-inline-start: 16rem;
+  }
+
+  html[dir="rtl"] .main-layout-content {
+    margin-left: 0;
+  }
+}
+
+html[dir="rtl"] #sidebar-toggle {
+  right: 1rem;
+  left: auto;
+}
+
+html[dir="rtl"] nav[aria-label="Reports pagination"] button:first-of-type svg,
+html[dir="rtl"] nav[aria-label="Reports pagination"] button:last-of-type svg {
+  transform: rotate(180deg);
 }

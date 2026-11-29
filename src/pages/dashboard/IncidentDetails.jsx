@@ -32,6 +32,8 @@ import { useIncidents } from '../../context/incidentsContext';
 import { useVolunteers } from '../../context/volunteersContext';
 import { useAuth } from '../../hooks/useAuth';
 import { buildIncidentTimeline } from '../../utils/incidentTimeline';
+import { formatLocalizedDateTime, formatLocalizedNumber } from '../../utils/localeFormat';
+import { useTranslation } from 'react-i18next';
 
 const INCIDENT_STATUSES = [
   'Pending',
@@ -77,22 +79,6 @@ const resolveLookupId = (rawId) => {
     ? numericId
     : rawId;
 };
-
-const formatDateTime = (value) => {
-  if (!value) return 'Not available';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? 'Not available'
-    : date.toLocaleString(undefined, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      });
-};
-
-const formatIncidentType = (value) =>
-  typeof value === 'string' && value.trim()
-    ? value.replaceAll('-', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
-    : 'Unspecified';
 
 const hasCoordinates = (incident) => {
   if (
@@ -148,6 +134,16 @@ const IncidentDetails = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const shouldReduceMotion = useReducedMotion();
+  const { t, i18n } = useTranslation(['reports', 'common', 'admin', 'volunteers']);
+  const formatDateTime = (value) =>
+    formatLocalizedDateTime(value, i18n.language) ?? t('common:state.notAvailable');
+  const formatNumber = (value) => formatLocalizedNumber(value, i18n.language);
+  const formatIncidentType = (value) =>
+    value
+      ? t(`reports:types.${value}`, {
+          defaultValue: value.replaceAll('-', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()),
+        })
+      : t('common:state.unknown');
   const {
     getById,
     getImageURLs,
@@ -394,9 +390,9 @@ const IncidentDetails = () => {
       );
       setIncident(updated);
       setStatusReason('');
-      setAdminActionMessage('Incident status updated.');
+      setAdminActionMessage(t('admin:statusUpdated'));
     } catch (actionError) {
-      setAdminActionError(actionError.message ?? 'Status could not be updated.');
+      setAdminActionError(actionError.message ?? t('admin:statusUpdateFailed'));
     } finally {
       setIsSavingAdminAction(false);
     }
@@ -409,9 +405,9 @@ const IncidentDetails = () => {
     try {
       const updated = await classifySeverity(incident.id, severityDraft, user);
       setIncident(updated);
-      setAdminActionMessage('Incident severity updated.');
+      setAdminActionMessage(t('admin:severityUpdated'));
     } catch (actionError) {
-      setAdminActionError(actionError.message ?? 'Severity could not be updated.');
+      setAdminActionError(actionError.message ?? t('admin:severityUpdateFailed'));
     } finally {
       setIsSavingAdminAction(false);
     }
@@ -433,7 +429,7 @@ const IncidentDetails = () => {
       setNotesError('');
       setNoteDraft('');
     } catch (noteError) {
-      setNotesError(noteError.message ?? 'Internal note could not be saved.');
+      setNotesError(noteError.message ?? t('admin:noteSaveFailed'));
     } finally {
       setIsSavingNote(false);
     }
@@ -492,10 +488,13 @@ const IncidentDetails = () => {
 
   const handleRetry = () => setRetryToken((current) => current + 1);
   const statusLabel = incident?.status ?? 'Pending';
-  const severityLabel = INCIDENT_SEVERITIES.includes(incident?.severity)
+  const severityValue = INCIDENT_SEVERITIES.includes(incident?.severity)
     ? incident.severity
-    : 'Not classified';
-  const SeverityIcon = SEVERITY_ICONS[severityLabel] ?? Info;
+    : null;
+  const severityLabel = severityValue
+    ? t(`common:severity.${severityValue.toLowerCase()}`)
+    : t('common:severity.unclassified');
+  const SeverityIcon = SEVERITY_ICONS[severityValue] ?? Info;
   const reporter =
     reporterState.incidentId === String(incident?.id)
       ? reporterState.profile
@@ -503,7 +502,7 @@ const IncidentDetails = () => {
   const reporterName =
     reporter?.name ??
     (typeof incident?.reporterName === 'string' ? incident.reporterName : null) ??
-    'Anonymous';
+    t('common:state.anonymous');
   const coordinatesAvailable = hasCoordinates(incident);
   const mapUrls = coordinatesAvailable ? getMapUrls(incident) : null;
   const isApprovedVolunteer =
@@ -523,8 +522,8 @@ const IncidentDetails = () => {
       (item) => Number(item.id) === Number(volunteerId),
     );
     if (volunteer) return volunteer.name;
-    if (Number(user?.id) === Number(volunteerId)) return user.name ?? 'You';
-    return 'Volunteer';
+    if (Number(user?.id) === Number(volunteerId)) return user.name ?? t('common:state.you');
+    return t('volunteers:title');
   };
   const transition = shouldReduceMotion
     ? {}
@@ -539,10 +538,10 @@ const IncidentDetails = () => {
       <div className="space-y-5">
         <Button type="button" variant="secondary" onClick={navigateBack}>
           <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
-          Back
+          {t('common:actions.back')}
         </Button>
         <Card className="glass-surface flex h-[420px] items-center justify-center border border-rain-mist/30">
-          <Spinner size="lg" label="Loading incident details..." />
+          <Spinner size="lg" label={t('reports:loadingDetails')} />
         </Card>
       </div>
     );
@@ -553,17 +552,17 @@ const IncidentDetails = () => {
       <div className="space-y-5">
         <Button type="button" variant="secondary" onClick={navigateBack}>
           <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
-          Back
+          {t('common:actions.back')}
         </Button>
         <Card className="glass-surface border border-rain-mist/30 p-6">
           <Alert
             type={error ? 'error' : 'warning'}
-            title={error ? 'Unable to load incident' : 'Incident not found'}
+            title={error ? t('reports:loadError') : t('reports:notFound')}
           >
-            {error || `No incident report matches ID #${id ?? 'unknown'}.`}
+            {error || t('reports:notFoundDescription', { id: id ?? 'unknown' })}
             {error && (
               <Button className="mt-4" variant="secondary" onClick={handleRetry}>
-                Try again
+                {t('common:actions.retry')}
               </Button>
             )}
           </Alert>
@@ -577,10 +576,10 @@ const IncidentDetails = () => {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Button type="button" variant="secondary" onClick={navigateBack}>
           <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
-          Back
+          {t('common:actions.back')}
         </Button>
         <div className="flex flex-wrap items-center gap-2 text-sm text-cloud-grey">
-          <span>Incident #{incident.id}</span>
+          <span>{t('reports:idLabel', { id: incident.id })}</span>
           {isAdmin && (
             <Button
               type="button"
@@ -592,7 +591,7 @@ const IncidentDetails = () => {
               }
             >
               <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
-              Edit incident
+              {t('admin:editIncident')}
             </Button>
           )}
         </div>
@@ -604,13 +603,13 @@ const IncidentDetails = () => {
             <span
               className={`inline-flex items-center rounded-full border px-3 py-1 text-sm font-medium ${STATUS_STYLES[statusLabel] ?? STATUS_STYLES.Pending}`}
             >
-              {statusLabel}
+              {t(`common:status.${statusLabel.toLowerCase()}`, { defaultValue: statusLabel })}
             </span>
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium ${SEVERITY_STYLES[severityLabel] ?? 'border-rain-mist/30 bg-storm-navy/40 text-cloud-grey'}`}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium ${SEVERITY_STYLES[severityValue] ?? 'border-rain-mist/30 bg-storm-navy/40 text-cloud-grey'}`}
             >
               <SeverityIcon className="h-4 w-4" aria-hidden="true" />
-              Severity: {severityLabel}
+              {t('reports:severityLabel', { severity: severityLabel })}
             </span>
             <span className="rounded-full border border-rain-mist/20 bg-storm-navy/35 px-3 py-1 text-sm text-cloud-grey">
               {formatIncidentType(incident.type)}
@@ -618,12 +617,12 @@ const IncidentDetails = () => {
           </div>
 
           <div className="space-y-3">
-            <p className="text-sm font-medium text-rain-mist">Incident overview</p>
+            <p className="text-sm font-medium text-rain-mist">{t('reports:overview')}</p>
             <h1 className="break-words text-2xl font-semibold text-fog-silver sm:text-3xl">
-              {incident.title || 'Untitled incident'}
+              {incident.title || t('reports:untitledIncident')}
             </h1>
             <p className="whitespace-pre-line leading-relaxed text-cloud-grey">
-              {incident.description || 'No description was provided.'}
+              {incident.description || t('reports:descriptionEmpty')}
             </p>
           </div>
 
@@ -631,7 +630,7 @@ const IncidentDetails = () => {
             <div className="grid gap-4 border-t border-rain-mist/20 pt-4 sm:grid-cols-2">
               {incident.impact && (
                 <div>
-                  <h2 className="text-sm font-semibold text-fog-silver">Impact</h2>
+                  <h2 className="text-sm font-semibold text-fog-silver">{t('reports:impact')}</h2>
                   <p className="mt-1 whitespace-pre-line text-sm text-cloud-grey">
                     {incident.impact}
                   </p>
@@ -640,7 +639,7 @@ const IncidentDetails = () => {
               {(incident.additionalInformation || incident.additionalInfo) && (
                 <div>
                   <h2 className="text-sm font-semibold text-fog-silver">
-                    Additional information
+                    {t('reports:additionalInformation')}
                   </h2>
                   <p className="mt-1 whitespace-pre-line text-sm text-cloud-grey">
                     {incident.additionalInformation || incident.additionalInfo}
@@ -651,8 +650,8 @@ const IncidentDetails = () => {
           )}
 
           {String(statusLabel).toLowerCase() === 'rejected' && (
-            <Alert type="warning" title="Report rejected">
-              {incident.rejectionReason || 'No rejection reason was recorded.'}
+            <Alert type="warning" title={t('reports:rejected')}>
+              {incident.rejectionReason || t('reports:rejectionReason')}
             </Alert>
           )}
 
@@ -660,14 +659,14 @@ const IncidentDetails = () => {
             <div className="flex items-start gap-3">
               <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-rain-mist" aria-hidden="true" />
               <div>
-                <p className="text-xs text-cloud-grey">Reported</p>
+                <p className="text-xs text-cloud-grey">{t('reports:reported')}</p>
                 <p className="text-sm text-fog-silver">{formatDateTime(incident.createdAt)}</p>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-rain-mist" aria-hidden="true" />
               <div>
-                <p className="text-xs text-cloud-grey">Last updated</p>
+                <p className="text-xs text-cloud-grey">{t('reports:lastUpdated')}</p>
                 <p className="text-sm text-fog-silver">
                   {formatDateTime(incident.updatedAt ?? incident.createdAt)}
                 </p>
@@ -690,21 +689,21 @@ const IncidentDetails = () => {
               </span>
             )}
             <div className="min-w-0">
-              <p className="text-xs text-cloud-grey">Reported by</p>
+              <p className="text-xs text-cloud-grey">{t('reports:reporter')}</p>
               <h2 className="truncate font-medium text-fog-silver">
                 {reporterName}
               </h2>
               <p className="text-xs text-cloud-grey">
-                Submitted {formatDateTime(incident.createdAt)}
+                {t('reports:submittedAt', { date: formatDateTime(incident.createdAt) })}
               </p>
             </div>
           </div>
 
           <div className="space-y-3">
-            <h2 className="text-sm font-semibold text-fog-silver">Location</h2>
+            <h2 className="text-sm font-semibold text-fog-silver">{t('reports:location')}</h2>
             <div className="flex items-start gap-2 text-sm text-cloud-grey">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-rain-mist" aria-hidden="true" />
-              <p className="break-words">{incident.location || 'Location not provided'}</p>
+              <p className="break-words">              {incident.location || t('reports:locationMissing')}</p>
             </div>
             {coordinatesAvailable ? (
               <div className="space-y-3">
@@ -713,7 +712,7 @@ const IncidentDetails = () => {
                 </p>
                 <div className="overflow-hidden rounded-xl border border-rain-mist/25 bg-storm-navy/40">
                   <iframe
-                    title={`Map showing ${incident.title || 'incident'} location`}
+                    title={t('reports:mapTitle', { title: incident.title || t('reports:untitledIncident') })}
                     src={mapUrls.embed}
                     className="h-56 w-full border-0"
                     loading="lazy"
@@ -726,13 +725,13 @@ const IncidentDetails = () => {
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 text-sm text-rain-mist hover:text-fog-silver focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rain-mist"
                 >
-                  Open map
+                  {t('reports:openMap')}
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
               </div>
             ) : (
               <div className="rounded-xl border border-dashed border-rain-mist/25 bg-storm-navy/25 p-4 text-sm text-cloud-grey">
-                Map coordinates were not provided for this report.
+                {t('reports:mapUnavailable')}
               </div>
             )}
           </div>
@@ -742,33 +741,33 @@ const IncidentDetails = () => {
               {isApprovedVolunteer ? (
                 <Button type="button" className="w-full" onClick={openVolunteerAction}>
                   <HeartHandshake className="mr-2 h-4 w-4" aria-hidden="true" />
-                  Offer assistance
+                  {t('volunteers:offerAssistance')}
                 </Button>
               ) : user?.volunteerStatus === 'pending' ? (
                 <div className="space-y-2">
                   <p className="text-sm font-medium text-amber-100">
-                    Volunteer application pending
+                    {t('volunteers:applicationPending')}
                   </p>
                   <p className="text-xs text-cloud-grey">
-                    You can offer assistance after your application is approved.
+                    {t('volunteers:applicationPendingDescription')}
                   </p>
                   <Link className="text-sm text-rain-mist hover:underline" to="/volunteers">
-                    View application status
+                    {t('volunteers:applicationStatus')}
                   </Link>
                 </div>
               ) : user?.volunteerStatus === 'rejected' ? (
                 <div className="space-y-2">
                   <p className="text-sm text-cloud-grey">
-                    Your volunteer application was not approved.
+                    {t('volunteers:applicationRejected')}
                   </p>
                   <Link className="text-sm text-rain-mist hover:underline" to="/volunteers">
-                    View resubmission options
+                    {t('volunteers:resubmission')}
                   </Link>
                 </div>
               ) : (
                 <div className="space-y-2">
                   <p className="text-sm text-cloud-grey">
-                    Help coordinate a response to this incident.
+                    {t('volunteers:approvalDescription')}
                   </p>
                   <Button
                     type="button"
@@ -776,7 +775,7 @@ const IncidentDetails = () => {
                     onClick={openVolunteerApplication}
                   >
                     <Users className="h-4 w-4" aria-hidden="true" />
-                    Become a volunteer
+                    {t('volunteers:becomeVolunteer')}
                   </Button>
                 </div>
               )}
@@ -789,19 +788,19 @@ const IncidentDetails = () => {
         <div className="flex items-center gap-2">
           <ImageIcon className="h-5 w-5 text-rain-mist" aria-hidden="true" />
           <h2 className="text-lg font-semibold text-fog-silver">
-            Photos &amp; evidence
+            {t('reports:photos')}
             {' '}
-            <span className="ml-2 text-sm font-normal text-cloud-grey">
-              ({Array.isArray(incident.images) ? incident.images.length : 0})
+            <span className="ms-2 text-sm font-normal text-cloud-grey">
+              ({formatNumber(Array.isArray(incident.images) ? incident.images.length : 0)})
             </span>
           </h2>
         </div>
         <p className="text-sm text-cloud-grey">
-          Public photos submitted with this incident. Volunteer verification and completion evidence remain private.
+          {t('reports:publicPhotos')}
         </p>
         {isLoadingImages ? (
           <div className="flex min-h-32 items-center justify-center">
-            <Spinner size="md" label="Loading incident photos..." />
+            <Spinner size="md" label={t('reports:loadingPhotos')} />
           </div>
         ) : images.length ? (
           <>
@@ -813,15 +812,15 @@ const IncidentDetails = () => {
                   onClick={() =>
                     setSelectedImage({
                       url: image.url,
-                      alt: `${incident.title || 'Incident'} photo ${index + 1}`,
+                      alt: t('reports:photoAlt', { title: incident.title || t('reports:untitledIncident'), index: index + 1 }),
                     })
                   }
                   className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-rain-mist/25 bg-storm-navy/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rain-mist"
-                  aria-label={`View incident photo ${index + 1}`}
+                  aria-label={t('reports:viewPhoto', { index: index + 1 })}
                 >
                   <img
                     src={image.url}
-                    alt={`${incident.title || 'Incident'} photo ${index + 1}`}
+                    alt={t('reports:photoAlt', { title: incident.title || t('reports:untitledIncident'), index: index + 1 })}
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                     loading="lazy"
                   />
@@ -829,20 +828,20 @@ const IncidentDetails = () => {
               ))}
             </div>
             {imageError && (
-              <Alert type="warning" title="Some photos are unavailable">
+              <Alert type="warning" title={t('reports:photoUnavailable')}>
                 <p>{imageError}</p>
                 <Button className="mt-3" variant="secondary" onClick={handleRetry}>
-                  Retry loading photos
+                  {t('reports:retryPhotos')}
                 </Button>
               </Alert>
             )}
           </>
         ) : (
           <div className="rounded-xl border border-dashed border-rain-mist/25 bg-storm-navy/25 p-6 text-center text-sm text-cloud-grey">
-            <p>{imageError || 'No public incident photos are available.'}</p>
+            <p>{imageError || t('reports:noPhotos')}</p>
             {imageError && (
               <Button className="mt-3" variant="secondary" onClick={handleRetry}>
-                Retry loading photos
+                {t('reports:retryPhotos')}
               </Button>
             )}
           </div>
@@ -854,10 +853,10 @@ const IncidentDetails = () => {
           <div>
             <h2 className="flex items-center gap-2 text-lg font-semibold text-fog-silver">
               <HeartHandshake className="h-5 w-5 text-rain-mist" aria-hidden="true" />
-              Response &amp; assistance
+              {t('reports:response')}
             </h2>
             <p className="mt-1 text-sm text-cloud-grey">
-              Offers and assignments visible to your account.
+              {t('reports:responseSubtitle')}
             </p>
           </div>
           {canViewVolunteerResponse && (
@@ -865,31 +864,31 @@ const IncidentDetails = () => {
               to={`/assistance?incidentId=${encodeURIComponent(String(incident.id))}`}
               className="inline-flex items-center gap-1 text-sm text-rain-mist hover:underline"
             >
-              Open assistance
+              {t('reports:openAssistance')}
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           )}
         </div>
         {isVolunteerDataLoading ? (
           <div className="flex min-h-24 items-center justify-center">
-            <Spinner size="sm" label="Loading response information..." />
+            <Spinner size="sm" label={t('volunteers:loadingAssistance')} />
           </div>
         ) : !canViewVolunteerResponse ? (
           <p className="rounded-xl border border-rain-mist/20 bg-storm-navy/25 p-4 text-sm text-cloud-grey">
-            Response coordination details are available to Admin and approved volunteers.
+            {t('reports:responseRestricted')}
           </p>
         ) : (
           <>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
               {[
-                ['Total offers', relatedOffers.length],
-                ['Pending offers', responseCounts.pendingOffers],
-                ['Accepted offers', responseCounts.acceptedOffers],
-                ['Active assignments', responseCounts.activeAssignments],
-                ['Completed tasks', responseCounts.completedTasks],
+                [t('reports:totalOffers'), relatedOffers.length],
+                [t('reports:pendingOffers'), responseCounts.pendingOffers],
+                [t('reports:acceptedOffers'), responseCounts.acceptedOffers],
+                [t('reports:activeAssignments'), responseCounts.activeAssignments],
+                [t('reports:completedTasks'), responseCounts.completedTasks],
               ].map(([label, count]) => (
                 <div key={label} className="rounded-xl border border-rain-mist/20 bg-storm-navy/30 p-3">
-                  <p className="text-2xl font-semibold tabular-nums text-fog-silver">{count}</p>
+                  <p className="text-2xl font-semibold tabular-nums text-fog-silver">{formatNumber(count)}</p>
                   <p className="mt-1 text-xs text-cloud-grey">{label}</p>
                 </div>
               ))}
@@ -899,7 +898,7 @@ const IncidentDetails = () => {
             relatedAssignments.length === 0 &&
             relatedCompletions.length === 0 ? (
               <p className="rounded-xl border border-dashed border-rain-mist/25 p-4 text-sm text-cloud-grey">
-                No response activity is available to your account yet.
+                {t('reports:responseEmpty')}
               </p>
             ) : (
               <div className="grid gap-3 lg:grid-cols-2">
@@ -910,14 +909,14 @@ const IncidentDetails = () => {
                     className="rounded-xl border border-rain-mist/20 bg-storm-navy/30 p-4 transition-colors hover:border-rain-mist/40 hover:bg-storm-navy/45"
                   >
                     <div className="flex items-center justify-between gap-3">
-                      <p className="font-medium text-fog-silver">{formatIncidentType(offer.type)} offer</p>
-                      <Badge variant={offer.status}>{String(offer.status).replaceAll('_', ' ')}</Badge>
+                      <p className="font-medium text-fog-silver">{t('reports:offerTitle', { type: formatIncidentType(offer.type) })}</p>
+                      <Badge variant={offer.status}>{t(`common:status.${String(offer.status).toLowerCase()}`, { defaultValue: String(offer.status).replaceAll('_', ' ') })}</Badge>
                     </div>
                     <p className="mt-2 text-sm text-cloud-grey">
                       {volunteerName(offer.volunteerId)} · {formatDateTime(offer.createdAt)}
                     </p>
                     <span className="mt-3 inline-flex items-center gap-1 text-xs text-rain-mist">
-                      View offer <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      {t('reports:viewOffer')} <ExternalLink className="h-3 w-3" aria-hidden="true" />
                     </span>
                   </Link>
                 ))}
@@ -929,13 +928,13 @@ const IncidentDetails = () => {
                   >
                     <div className="flex items-center justify-between gap-3">
                       <p className="font-medium text-fog-silver">{assignment.task}</p>
-                      <Badge variant={assignment.status}>{String(assignment.status).replaceAll('_', ' ')}</Badge>
+                      <Badge variant={assignment.status}>{t(`common:status.${String(assignment.status).toLowerCase()}`, { defaultValue: String(assignment.status).replaceAll('_', ' ') })}</Badge>
                     </div>
                     <p className="mt-2 text-sm text-cloud-grey">
                       {volunteerName(assignment.volunteerId)} · {formatDateTime(assignment.createdAt)}
                     </p>
                     <span className="mt-3 inline-flex items-center gap-1 text-xs text-rain-mist">
-                      View assignment <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      {t('reports:viewAssignment')} <ExternalLink className="h-3 w-3" aria-hidden="true" />
                     </span>
                   </Link>
                 ))}
@@ -946,16 +945,16 @@ const IncidentDetails = () => {
                     className="rounded-xl border border-rain-mist/20 bg-storm-navy/30 p-4 transition-colors hover:border-rain-mist/40 hover:bg-storm-navy/45"
                   >
                     <div className="flex items-center justify-between gap-3">
-                      <p className="font-medium text-fog-silver">Task completion</p>
+                      <p className="font-medium text-fog-silver">{t('reports:taskCompletion')}</p>
                       <Badge variant={completion.reviewStatus}>
-                        {String(completion.reviewStatus).replaceAll('_', ' ')}
+                        {t(`common:status.${String(completion.reviewStatus).toLowerCase()}`, { defaultValue: String(completion.reviewStatus).replaceAll('_', ' ') })}
                       </Badge>
                     </div>
                     <p className="mt-2 text-sm text-cloud-grey">
                       {volunteerName(completion.volunteerId)} · {formatDateTime(completion.completedAt)}
                     </p>
                     <span className="mt-3 inline-flex items-center gap-1 text-xs text-rain-mist">
-                      View completion <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      {t('reports:viewCompletion')} <ExternalLink className="h-3 w-3" aria-hidden="true" />
                     </span>
                   </Link>
                 ))}
@@ -969,15 +968,15 @@ const IncidentDetails = () => {
         <div>
           <h2 className="flex items-center gap-2 text-lg font-semibold text-fog-silver">
             <Activity className="h-5 w-5 text-rain-mist" aria-hidden="true" />
-            Activity timeline
+            {t('reports:timeline')}
           </h2>
           <p className="mt-1 text-sm text-cloud-grey">
-            Recorded incident and response events, in chronological order.
+            {t('reports:timelineDescription')}
           </p>
         </div>
         {timeline.length === 0 ? (
           <p className="rounded-xl border border-dashed border-rain-mist/25 p-4 text-sm text-cloud-grey">
-            No timestamped activity has been recorded.
+            {t('reports:timelineEmpty')}
           </p>
         ) : (
           <ol className="space-y-0">
@@ -997,14 +996,20 @@ const IncidentDetails = () => {
                 </span>
                 <div className="min-w-0 flex-1 border-b border-rain-mist/15 pb-4 last:border-0">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <h3 className="font-medium text-fog-silver">{event.title || 'Incident activity'}</h3>
+                    <h3 className="font-medium text-fog-silver">
+                      {event.type
+                        ? t(`reports:timelineEvents.${event.type}`, {
+                            defaultValue: event.title || t('reports:incidentActivity'),
+                          })
+                        : event.title || t('reports:incidentActivity')}
+                    </h3>
                     <time className="text-xs text-cloud-grey">{formatDateTime(event.createdAt)}</time>
                   </div>
                   {event.description && (
                     <p className="mt-1 whitespace-pre-line text-sm text-cloud-grey">{event.description}</p>
                   )}
                   {event.actorName && (
-                    <p className="mt-2 text-xs text-cloud-grey">By {event.actorName}</p>
+                    <p className="mt-2 text-xs text-cloud-grey">{t('reports:byActor', { name: event.actorName })}</p>
                   )}
                 </div>
               </li>
@@ -1016,18 +1021,16 @@ const IncidentDetails = () => {
       {isAdmin && (
         <Card className="glass-surface space-y-5 border border-amber-200/20 p-5">
           <div>
-            <h2 className="text-lg font-semibold text-fog-silver">Admin actions</h2>
-            <p className="mt-1 text-sm text-cloud-grey">
-              These controls and internal notes are only available to Admin.
-            </p>
+            <h2 className="text-lg font-semibold text-fog-silver">{t('admin:actions')}</h2>
+            <p className="mt-1 text-sm text-cloud-grey">{t('admin:actionsDescription')}</p>
           </div>
-          {adminActionError && <Alert type="error" title="Action failed">{adminActionError}</Alert>}
+          {adminActionError && <Alert type="error" title={t('common:actions.error')}>{adminActionError}</Alert>}
           {adminActionMessage && <Alert type="success">{adminActionMessage}</Alert>}
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="space-y-3 rounded-xl border border-rain-mist/20 bg-storm-navy/25 p-4">
-              <h3 className="font-medium text-fog-silver">Report status</h3>
+              <h3 className="font-medium text-fog-silver">{t('admin:status')}</h3>
               <label className="block text-sm text-cloud-grey" htmlFor="incident-status">
-                Status
+                {t('common:actions.status')}
               </label>
               <select
                 id="incident-status"
@@ -1036,18 +1039,18 @@ const IncidentDetails = () => {
                 onChange={(event) => setStatusDraft(event.target.value)}
               >
                 {INCIDENT_STATUSES.map((status) => (
-                  <option key={status} value={status}>{status}</option>
+                  <option key={status} value={status}>{t(`common:status.${status.toLowerCase()}`, { defaultValue: status })}</option>
                 ))}
               </select>
               {statusDraft === 'Rejected' && (
                 <Textarea
-                  label="Rejection reason"
+                  label={t('admin:rejectionReason')}
                   name="incident-rejection-reason"
                   value={statusReason}
                   onChange={(event) => setStatusReason(event.target.value)}
                   rows={3}
                   maxLength={1000}
-                  placeholder="Explain why this report is rejected"
+                  placeholder={t('admin:rejectionPlaceholder')}
                 />
               )}
               <Button
@@ -1060,14 +1063,14 @@ const IncidentDetails = () => {
                   (statusDraft === 'Rejected' && !statusReason.trim())
                 }
               >
-                Save status
+                {t('admin:saveStatus')}
               </Button>
             </section>
 
             <section className="space-y-3 rounded-xl border border-rain-mist/20 bg-storm-navy/25 p-4">
-              <h3 className="font-medium text-fog-silver">Report severity</h3>
+              <h3 className="font-medium text-fog-silver">{t('admin:severity')}</h3>
               <label className="block text-sm text-cloud-grey" htmlFor="incident-severity">
-                Severity
+                {t('common:actions.severity')}
               </label>
               <select
                 id="incident-severity"
@@ -1075,9 +1078,9 @@ const IncidentDetails = () => {
                 value={severityDraft}
                 onChange={(event) => setSeverityDraft(event.target.value)}
               >
-                <option value="">Not classified</option>
+                <option value="">{t('common:severity.unclassified')}</option>
                 {INCIDENT_SEVERITIES.map((severity) => (
-                  <option key={severity} value={severity}>{severity}</option>
+                  <option key={severity} value={severity}>{t(`common:severity.${severity.toLowerCase()}`)}</option>
                 ))}
               </select>
               <Button
@@ -1086,31 +1089,29 @@ const IncidentDetails = () => {
                 onClick={handleAdminSeveritySave}
                 disabled={isSavingAdminAction || !severityDraft || severityDraft === incident.severity}
               >
-                Save severity
+                {t('admin:saveSeverity')}
               </Button>
             </section>
           </div>
 
           <section className="space-y-3 border-t border-rain-mist/20 pt-5">
-            <h3 className="font-medium text-fog-silver">Internal Admin notes</h3>
-            <p className="text-xs text-cloud-grey">
-              Internal notes are not shown to reporters or volunteers.
-            </p>
+            <h3 className="font-medium text-fog-silver">{t('admin:notes')}</h3>
+            <p className="text-xs text-cloud-grey">{t('admin:notesDescription')}</p>
             {notesIncidentId === String(incident.id) && notesError && (
-              <Alert type="error" title="Notes unavailable">{notesError}</Alert>
+              <Alert type="error" title={t('admin:notesUnavailable')}>{notesError}</Alert>
             )}
             <form onSubmit={handleAddNote} className="space-y-3">
               <Textarea
-                label="Add a private note"
+                label={t('admin:addNote')}
                 name="incident-admin-note"
                 value={noteDraft}
                 onChange={(event) => setNoteDraft(event.target.value)}
                 rows={3}
                 maxLength={2000}
-                placeholder="Record internal context for other administrators"
+                placeholder={t('admin:notePlaceholder')}
               />
               <Button type="submit" disabled={isSavingNote || !noteDraft.trim()}>
-                Add note
+                {t('admin:addNote')}
               </Button>
             </form>
             {notesIncidentId === String(incident.id) && adminNotes.length > 0 ? (
@@ -1125,16 +1126,14 @@ const IncidentDetails = () => {
                 ))}
               </ul>
             ) : notesIncidentId === String(incident.id) ? (
-              <p className="text-sm text-cloud-grey">No internal notes have been added.</p>
+              <p className="text-sm text-cloud-grey">{t('admin:noNotes')}</p>
             ) : (
-              <p className="text-sm text-cloud-grey">Loading internal notes...</p>
+              <p className="text-sm text-cloud-grey">{t('admin:loadingNotes')}</p>
             )}
           </section>
 
           <div className="flex flex-col gap-3 border-t border-red-300/15 pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-cloud-grey">
-              Permanently deleting this report cannot be undone. Required incident details are saved to recipient notifications first.
-            </p>
+            <p className="text-sm text-cloud-grey">{t('admin:deleteWarning')}</p>
             <Button
               type="button"
               variant="danger"
@@ -1142,17 +1141,17 @@ const IncidentDetails = () => {
               disabled={!INCIDENT_SEVERITIES.includes(incident.severity)}
               title={
                 INCIDENT_SEVERITIES.includes(incident.severity)
-                  ? 'Permanently delete report'
-                  : 'Classify severity before deleting'
+                  ? t('admin:deleteReport')
+                  : t('admin:classifyBeforeDelete')
               }
             >
               <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
-              Delete report
+              {t('admin:deleteReport')}
             </Button>
           </div>
           {!INCIDENT_SEVERITIES.includes(incident.severity) && (
             <p className="text-xs text-amber-100">
-              Classify this report before deleting it.
+              {t('admin:classifyBeforeDelete')}
             </p>
           )}
         </Card>
@@ -1167,7 +1166,7 @@ const IncidentDetails = () => {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Incident photo preview"
+            aria-label={t('reports:photoPreview')}
             className="relative flex h-full w-full items-center justify-center"
             onClick={(event) => event.stopPropagation()}
           >
@@ -1175,7 +1174,7 @@ const IncidentDetails = () => {
               type="button"
               onClick={() => setSelectedImage(null)}
               className="absolute right-2 top-2 z-10 rounded-full border border-rain-mist/40 bg-storm-navy/80 p-3 text-fog-silver focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rain-mist"
-              aria-label="Close image preview"
+              aria-label={t('common:actions.close')}
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -1192,9 +1191,9 @@ const IncidentDetails = () => {
         isOpen={isDeleteOpen}
         onClose={() => setIsDeleteOpen(false)}
         onConfirm={handleDelete}
-        title="Permanently delete this report?"
-        message={`"${incident.title || 'Untitled incident'}" will be removed. Active recipients will receive a saved summary before deletion.`}
-        confirmText="Delete report"
+        title={t('admin:deleteTitle')}
+        message={t('admin:deleteDescription', { title: incident.title || t('reports:untitledIncident') })}
+        confirmText={t('admin:deleteReport')}
         isLoading={isDeleting}
       />
     </motion.div>

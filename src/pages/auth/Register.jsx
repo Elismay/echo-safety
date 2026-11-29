@@ -5,10 +5,12 @@
   import Button from '../../components/common/Button';
   import Alert from '../../components/common/Alert';
   import Card from '../../components/common/Card';
+  import { useTranslation } from 'react-i18next';
 
   const Register = () => {
     const navigate = useNavigate();
     const { register, isLoading: authLoading } = useAuth();
+    const { t } = useTranslation('common');
 
     const [formData, setFormData] = useState({
       name: '',
@@ -21,23 +23,23 @@
 
     const validateForm = () => {
       if (!formData.name.trim()) {
-        setError('Name is required');
+        setError(t('auth.nameRequired'));
         return false;
       }
       if (!formData.email.trim()) {
-        setError('Email is required');
+        setError(t('auth.emailRequired'));
         return false;
       }
       if (!formData.password) {
-        setError('Password is required');
+        setError(t('auth.passwordRequired'));
         return false;
       }
       if (formData.password.length < 6) {
-        setError('Password must be at least 6 characters');
+        setError(t('auth.passwordLength'));
         return false;
       }
       if (formData.password !== formData.confirmPassword) {
-        setError('Passwords do not match');
+        setError(t('auth.passwordsMismatch'));
         return false;
       }
       return true;
@@ -62,10 +64,10 @@
           // Registration successful - navigate to login
           navigate('/login', { state: { registered: true } });
         } else {
-          setError(result.error ?? 'Registration failed');
+          setError(result.error ?? t('auth.registrationFailed'));
         }
       } catch (err) {
-        setError(err.message ?? 'Registration failed');
+        setError(err.message ?? t('auth.registrationFailed'));
       } finally {
         setIsSubmitting(false);
       }
@@ -84,25 +86,25 @@
       <div className="min-h-screen flex items-center justify-center p-4 bg-base">
         <Card className="w-full max-w-md glass-surface border border-rain-mist/30 p-8">
           <header className="text-center mb-8">
-            <h1 className="text-2xl font-semibold text-fog-silver">Create Account</h1>
-            <p className="mt-2 text-cloud-grey">Join Echo Safety to report and track incidents</p>
+            <h1 className="text-2xl font-semibold text-fog-silver">{t('auth.createAccount')}</h1>
+            <p className="mt-2 text-cloud-grey">{t('auth.registerSubtitle')}</p>
           </header>
 
           {error && (
-            <Alert type="error" className="mb-6" title="Registration Failed">
+            <Alert type="error" className="mb-6" title={t('auth.registrationFailed')}>
               {error}
             </Alert>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-5" noValidate>
             <Input
-              label="Full Name"
+              label={t('auth.fullName')}
               type="text"
               name="name"
               id="name"
               value={formData.name}
               onChange={(e) => handleChange('name', e.target.value)}
-              placeholder="Your full name"
+              placeholder={t('auth.namePlaceholder')}
               disabled={disabled}
               autoComplete="name"
               aria-required="true"
@@ -110,26 +112,26 @@
             />
 
             <Input
-              label="Email"
+              label={t('auth.email')}
               type="email"
               name="email"
               id="email"
               value={formData.email}
               onChange={(e) => handleChange('email', e.target.value)}
-              placeholder="you@example.com"
+              placeholder={t('auth.emailPlaceholder')}
               disabled={disabled}
               autoComplete="email"
               aria-required="true"
             />
 
             <Input
-              label="Password"
+              label={t('auth.password')}
               type="password"
               name="password"
               id="password"
               value={formData.password}
               onChange={(e) => handleChange('password', e.target.value)}
-              placeholder="At least 6 characters"
+              placeholder={t('auth.passwordMinLength')}
               disabled={disabled}
               autoComplete="new-password"
               aria-required="true"
@@ -137,13 +139,13 @@
             />
 
             <Input
-              label="Confirm Password"
+              label={t('auth.confirmPassword')}
               type="password"
               name="confirmPassword"
               id="confirmPassword"
               value={formData.confirmPassword}
               onChange={(e) => handleChange('confirmPassword', e.target.value)}
-              placeholder="Confirm your password"
+              placeholder={t('auth.confirmPasswordPlaceholder')}
               disabled={disabled}
               autoComplete="new-password"
               aria-required="true"
@@ -155,18 +157,18 @@
               disabled={disabled}
               className="w-full py-3"
             >
-              {isSubmitting ? 'Creating account...' : 'Create Account'}
+              {isSubmitting ? t('auth.creatingAccount') : t('auth.createAccount')}
             </Button>
           </form>
 
           <p className="mt-6 text-center text-cloud-grey text-sm">
-            Already have an account?{' '}
+            {t('auth.haveAccount')}{' '}
             <button
               type="button"
               onClick={() => navigate('/login')}
               className="text-rain-mist hover:underline font-medium"
             >
-             Log In
+              {t('auth.signIn')}
             </button>
           </p>
         </Card>

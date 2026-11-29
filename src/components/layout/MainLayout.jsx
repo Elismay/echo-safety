@@ -11,10 +11,7 @@ const MainLayout = ({ className = "" }) => {
       <Sidebar />
       <main
         id="main-content"
-        className={`
-    lg:ml-64 min-h-screen p-4 lg:p-6
-    ${className}
-  `.trim()}
+        className={`main-layout-content min-h-screen p-4 lg:p-6 ${className}`.trim()}
       >
         <AnimatePresence mode="wait" initial={false}>
           <motion.div

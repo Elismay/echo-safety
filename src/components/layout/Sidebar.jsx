@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import { useNotifications } from "../../context/notificationsContext";
+import { useTranslation } from "react-i18next";
 import Logo from "../common/Logo";
 import {
   DashboardIcon,
@@ -18,40 +19,40 @@ import {
   LogoutIcon,
 } from "../icons/SidebarIcons";
 const navigation = [
-  { path: "/dashboard", label: "Dashboard", icon: DashboardIcon, public: true },
+  { path: "/dashboard", labelKey: "home", icon: DashboardIcon, public: true },
   {
     path: "/admin",
-    label: "Admin Dashboard",
+    labelKey: "adminDashboard",
     icon: DashboardIcon,
     adminOnly: true,
   },
   {
     path: "/admin/volunteers",
-    label: "Volunteer Management",
+    labelKey: "volunteerManagement",
     icon: VolunteersIcon,
     adminOnly: true,
   },
-  { path: "/reports", label: "Reports", icon: ReportsIcon, public: true },
-  { path: "/map", label: "Map", icon: MapIcon, public: true },
+  { path: "/reports", labelKey: "reports", icon: ReportsIcon, public: true },
+  { path: "/map", labelKey: "map", icon: MapIcon, public: true },
   {
     path: "/assistance",
-    label: "Assistance",
+    labelKey: "assistance",
     icon: AssistanceIcon,
     public: false,
   },
   {
     path: "/volunteers",
-    label: "Volunteers",
+    labelKey: "volunteers",
     icon: VolunteersIcon,
     userOnly: true,
   },
   {
     path: "/notifications",
-    label: "Notifications",
+    labelKey: "notifications",
     icon: NotificationsIcon,
     public: false,
   },
-  { path: "/settings", label: "Settings", icon: SettingsIcon, public: false },
+  { path: "/settings", labelKey: "settings", icon: SettingsIcon, public: false },
 ];
 
 const Sidebar = ({ className = "" }) => {
@@ -60,6 +61,7 @@ const Sidebar = ({ className = "" }) => {
   const { user, isAuthenticated, logout, isLoading } = useAuth();
   const { unreadCount } = useNotifications();
   const navigate = useNavigate();
+  const { t } = useTranslation("common");
 
   useEffect(() => {
     const checkMobile = () => {
@@ -107,7 +109,7 @@ const Sidebar = ({ className = "" }) => {
 
   const renderNavigation = () => (
     <nav
-      aria-label="Sidebar navigation"
+      aria-label={t("navigation.sidebarLabel")}
       className="flex-1 overflow-y-auto px-4 py-2"
     >
       <ul className="space-y-1" role="list">
@@ -137,11 +139,11 @@ const Sidebar = ({ className = "" }) => {
                 }
               >
                 <item.icon className="w-5 h-5 flex-shrink-0" />
-                <span className="flex-1">{item.label}</span>
+                <span className="flex-1">{t(`navigation.${item.labelKey}`)}</span>
                 {item.path === "/notifications" && unreadCount > 0 && (
                   <span
                     className="min-w-5 rounded-full border border-sky-200/50 bg-sky-300 px-1.5 py-0.5 text-center text-xs font-bold text-storm-navy shadow-[0_0_12px_rgba(125,211,252,0.42)]"
-                    aria-label={`${unreadCount} unread notifications`}
+                    aria-label={t("notifications:unreadCount", { count: unreadCount })}
                   >
                     {unreadCount > 99 ? "99+" : unreadCount}
                   </span>
@@ -155,9 +157,9 @@ const Sidebar = ({ className = "" }) => {
 
   const getUserRoleLabel = () => {
     if (!user) return "";
-    if (user.role === "admin") return "Administrator";
-    if (user.volunteerStatus === "approved") return "Volunteer";
-    return "User";
+    if (user.role === "admin") return t("role.admin");
+    if (user.volunteerStatus === "approved") return t("role.volunteer");
+    return t("role.user");
   };
 
   const renderAuthSection = () => {
@@ -189,7 +191,7 @@ const Sidebar = ({ className = "" }) => {
             }
           >
             <LoginIcon className="w-5 h-5 flex-shrink-0" />
-            Log In
+            {t("actions.login")}
           </NavLink>
         </div>
       );
@@ -205,7 +207,7 @@ const Sidebar = ({ className = "" }) => {
             className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-fog-silver hover:text-rain-mist hover:bg-rain-blue/30 transition-colors"
           >
             <UserIcon className="w-5 h-5 text-rain-mist flex-shrink-0" />
-            <span>Administrator</span>
+            <span>{t("role.admin")}</span>
           </NavLink>
         ) : (
           <div className="flex items-center gap-3">
@@ -237,7 +239,7 @@ const Sidebar = ({ className = "" }) => {
       return (
         <footer className="mt-auto p-4 border-t border-rain-mist/30">
           <div className="text-xs text-cloud-grey text-center">
-            Echo Safety v1.0
+            {t("footer.version")}
           </div>
         </footer>
       );
@@ -257,10 +259,10 @@ const Sidebar = ({ className = "" }) => {
             `.trim()}
         >
           <LogoutIcon className="w-5 h-5 flex-shrink-0" />
-          Log Out
+          {t("actions.logout")}
         </button>
         <div className="mt-3 text-xs text-cloud-grey text-center">
-          Echo Safety v1.0
+          {t("footer.version")}
         </div>
       </footer>
     );
@@ -279,8 +281,8 @@ const Sidebar = ({ className = "" }) => {
       <aside
         id={sidebarId}
         className={`
-            fixed left-0 top-0 h-full w-64 z-50
-            bg-[#10243A]/95 backdrop-blur-2xl border-r border-rain-mist/20
+            fixed start-0 top-0 h-full w-64 z-50
+            bg-[#10243A]/95 backdrop-blur-2xl border-e border-rain-mist/20
             shadow-[18px_0_50px_rgba(4,15,28,0.22)]
             flex flex-col
             ${isMobile ? "transform transition-transform duration-300" : ""}
@@ -307,7 +309,7 @@ const Sidebar = ({ className = "" }) => {
                 type="button"
                 onClick={handleClose}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-rain-mist/25 bg-rain-mist/10 text-fog-silver shadow-[0_10px_30px_rgba(4,15,28,0.28)] backdrop-blur-xl transition-all duration-200 hover:border-rain-mist/45 hover:bg-rain-mist/15 active:scale-95"
-                aria-label="Close sidebar"
+                aria-label={t("navigation.close")}
                 aria-controls={sidebarId}
               >
                 <CloseIcon className="h-5 w-5" />
@@ -329,12 +331,12 @@ const Sidebar = ({ className = "" }) => {
           type="button"
           onClick={handleToggle}
           id="sidebar-toggle"
-          className={`fixed top-4 left-4 z-[60] lg:hidden flex h-11 w-11 items-center justify-center rounded-2xl border text-fog-silver shadow-[0_14px_38px_rgba(4,15,28,0.38)] backdrop-blur-2xl transition-all duration-300 ${
+          className={`fixed top-4 start-4 z-[60] lg:hidden flex h-11 w-11 items-center justify-center rounded-2xl border text-fog-silver shadow-[0_14px_38px_rgba(4,15,28,0.38)] backdrop-blur-2xl transition-all duration-300 ${
             isOpen
               ? "pointer-events-none scale-75 opacity-0"
               : "border-rain-mist/20 bg-[#10243A]/90 hover:border-rain-mist/40 hover:bg-[#18344C]/95"
           }`}
-          aria-label={isOpen ? "Close navigation" : "Open navigation"}
+          aria-label={isOpen ? t("navigation.close") : t("navigation.open")}
           aria-expanded={isOpen}
           aria-controls={sidebarId}
         >

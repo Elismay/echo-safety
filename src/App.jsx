@@ -19,6 +19,7 @@ import AdminReports from "./pages/admin/AdminReports";
 import Notifications from "./pages/dashboard/Notifications";
 import { useAuth } from "./hooks/useAuth";
 import Preloader from "./components/common/Preloader";
+import Settings from "./pages/dashboard/Settings";
 
 const Volunteers = lazy(() => import("./pages/dashboard/Volunteers"));
 const Assistance = lazy(() => import("./pages/dashboard/Assistance"));
@@ -168,9 +169,7 @@ function App() {
               path="settings"
               element={
                 <ProtectedRoute>
-                  <h1 className="text-2xl font-semibold text-fog-silver">
-                    Settings
-                  </h1>
+                  <Settings />
                 </ProtectedRoute>
               }
             />

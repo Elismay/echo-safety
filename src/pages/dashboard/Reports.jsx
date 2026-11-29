@@ -8,6 +8,8 @@ import Badge from "../../components/common/Badge";
 import Pagination from "../../components/common/Pagination";
 import EmptyState from "../../components/common/EmptyState";
 import { Link, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { formatLocalizedDateTime } from "../../utils/localeFormat";
 
 const typeColors = {
   flood: { bg: "bg-blue-500" },
@@ -34,8 +36,10 @@ const statusConfig = {
 const ITEMS_PER_PAGE = 8;
 const SEVERITY_LEVELS = ["Low", "Moderate", "High", "Critical"];
 
-const getSeverityLabel = (severity) =>
-  SEVERITY_LEVELS.includes(severity) ? severity : "Not classified";
+const getSeverityLabel = (severity, t) =>
+  SEVERITY_LEVELS.includes(severity)
+    ? t(`common:severity.${severity.toLowerCase()}`)
+    : t("common:severity.unclassified");
 
 function LocationIcon({ className }) {
   return (
@@ -83,6 +87,7 @@ function CalendarIcon({ className }) {
 
 const Reports = () => {
   const location = useLocation();
+  const { t, i18n } = useTranslation(["reports", "common"]);
   const { incidents, isLoading, error, refresh, getImageURLs } = useIncidents();
 
   const [searchQuery, setSearchQuery] = useState(
@@ -233,16 +238,16 @@ const filteredIncidents = useMemo(() => {
         <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold text-fog-silver">
-              Incident Reports
+              {t("reports:title")}
             </h1>
             <p className="mt-1 text-cloud-grey">
-              Browse and manage all incident reports across the region.
+              {t("reports:subtitle")}
             </p>
           </div>
         </header>
 
         <div className="glass-surface rounded-xl border border-rain-mist/30 h-[600px] flex items-center justify-center">
-          <Spinner size="lg" label="Loading reports..." />
+          <Spinner size="lg" label={t("common:actions.loading")} />
         </div>
       </div>
     );
@@ -254,23 +259,23 @@ const filteredIncidents = useMemo(() => {
         <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold text-fog-silver">
-              Incident Reports
+              {t("reports:title")}
             </h1>
             <p className="mt-1 text-cloud-grey">
-              Browse and manage all incident reports across the region.
+              {t("reports:subtitle")}
             </p>
           </div>
         </header>
 
         <div className="glass-surface rounded-xl border border-rain-mist/30 h-[600px] flex items-center justify-center p-4">
-          <Alert type="error" title="Error">
+          <Alert type="error" title={t("common:actions.error")}>
             {error}
             <button
               type="button"
               onClick={refresh}
               className="mt-4 text-sm text-rain-mist hover:underline"
             >
-              Retry
+              {t("common:actions.retry")}
             </button>
           </Alert>
         </div>
@@ -283,10 +288,10 @@ const filteredIncidents = useMemo(() => {
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-fog-silver">
-            Incident Reports
+            {t("reports:title")}
           </h1>
           <p className="mt-1 text-cloud-grey">
-            Browse and manage all incident reports across the region.
+            {t("reports:subtitle")}
           </p>
         </div>
       </header>
@@ -295,13 +300,13 @@ const filteredIncidents = useMemo(() => {
         <div className="flex flex-col sm:flex-row gap-4 mb-6">
           <div className="flex-1">
             <label htmlFor="search" className="label">
-              Search
+              {t("common:actions.search")}
             </label>
 
             <input
               id="search"
               type="text"
-              placeholder="Search by title or location..."
+              placeholder={t("reports:searchPlaceholder")}
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -314,7 +319,7 @@ const filteredIncidents = useMemo(() => {
           <div className="flex gap-2 sm:flex-row flex-col">
             <div className="flex-1">
               <label htmlFor="typeFilter" className="label">
-                Type
+                {t("reports:type")}
               </label>
 
               <select
@@ -326,12 +331,11 @@ const filteredIncidents = useMemo(() => {
                 }}
                 className="input mt-1"
               >
-                <option value="all">All Types</option>
+                <option value="all">{t("reports:allTypes")}</option>
 
                 {uniqueTypes.map((type) => (
                   <option key={type} value={type}>
-                    {type.charAt(0).toUpperCase() +
-                      type.slice(1).replace("-", " ")}
+                    {t(`reports:types.${type}`, { defaultValue: type })}
                   </option>
                 ))}
               </select>
@@ -339,7 +343,7 @@ const filteredIncidents = useMemo(() => {
 
             <div className="flex-1">
               <label htmlFor="statusFilter" className="label">
-                Status
+                {t("reports:status")}
               </label>
 
               <select
@@ -351,11 +355,11 @@ const filteredIncidents = useMemo(() => {
                 }}
                 className="input mt-1"
               >
-                <option value="all">All Statuses</option>
+                <option value="all">{t("reports:allStatuses")}</option>
 
                 {uniqueStatuses.map((status) => (
                   <option key={status} value={status}>
-                    {status}
+                    {t(`common:status.${status.toLowerCase()}`, { defaultValue: status })}
                   </option>
                 ))}
               </select>
@@ -395,8 +399,9 @@ const filteredIncidents = useMemo(() => {
                         variant={incident.status?.toLowerCase() ?? "pending"}
                         className="shrink-0"
                       >
-                        {statusConfig[incident.status]?.label ??
-                          incident.status}
+                        {t(`common:status.${String(incident.status ?? "pending").toLowerCase()}`, {
+                          defaultValue: incident.status,
+                        })}
                       </Badge>
 
                       <span className="text-xs text-cloud-grey font-mono">
@@ -405,7 +410,7 @@ const filteredIncidents = useMemo(() => {
                     </div>
 
                     <h3 className="text-lg font-semibold text-fog-silver mb-2 line-clamp-2">
-                      {incident.title ?? "Untitled Incident"}
+                      {incident.title ?? t("reports:untitledIncident")}
                     </h3>
 
                     <div className="flex items-center gap-2 mb-2">
@@ -413,14 +418,17 @@ const filteredIncidents = useMemo(() => {
                         className={`w-3 h-3 rounded-full ${
                           typeColors[incident.type]?.bg ?? "bg-gray-500"
                         }`}
-                        aria-label={`Type: ${incident.type}`}
+                        aria-label={`${t("reports:type")}: ${t(`reports:types.${incident.type}`, {
+                          defaultValue: incident.type,
+                        })}`}
                       />
 
                       <span className="text-sm text-cloud-grey capitalize">
                         {incident.type
-                          ? incident.type.charAt(0).toUpperCase() +
-                            incident.type.slice(1).replace("-", " ")
-                          : "Unknown"}
+                          ? t(`reports:types.${incident.type}`, {
+                              defaultValue: incident.type,
+                            })
+                          : t("common:state.unknown")}
                       </span>
                     </div>
 
@@ -435,37 +443,35 @@ const filteredIncidents = useMemo(() => {
                       />
 
                       <span className="text-sm text-cloud-grey">
-                        {statusConfig[incident.status]?.label ??
-                          incident.status}
+                        {t(`common:status.${String(incident.status ?? "pending").toLowerCase()}`, {
+                          defaultValue: incident.status,
+                        })}
                       </span>
                     </div>
 
                     <div className="mb-2">
                       <span className="inline-flex items-center rounded-full border border-rain-mist/25 bg-rain-blue/10 px-2.5 py-1 text-xs font-medium text-fog-silver">
-                        Severity: {getSeverityLabel(incident.severity)}
+                        {t("reports:severityLabel", {
+                          severity: getSeverityLabel(incident.severity, t),
+                        })}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2 text-sm text-cloud-grey mb-2">
                       <LocationIcon className="w-4 h-4 flex-shrink-0" />
                       <span className="truncate">
-                        {incident.location ?? "Unknown location"}
+                        {incident.location ?? t("reports:locationMissing")}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2 text-sm text-cloud-grey mt-auto pt-2 border-t border-rain-mist/30">
                       <CalendarIcon className="w-4 h-4 flex-shrink-0" />
                       <span className="font-mono text-fog-silver">
-                        {incident.createdAt
-                          ? new Date(incident.createdAt).toLocaleDateString(
-                              "en-US",
-                              {
-                                year: "numeric",
-                                month: "short",
-                                day: "numeric",
-                              }
-                            )
-                          : "Unknown date"}
+                        {formatLocalizedDateTime(
+                          incident.createdAt,
+                          i18n.language,
+                          { dateStyle: "medium" },
+                        ) ?? t("common:actions.unknownDate")}
                       </span>
                     </div>
 
@@ -486,7 +492,7 @@ const filteredIncidents = useMemo(() => {
                       }}
                       className="btn btn-secondary w-full mt-3 text-center"
                     >
-                      View Details
+                      {t("common:actions.viewDetails")}
                     </Link>
                   </div>
                 </Card>
@@ -499,7 +505,7 @@ const filteredIncidents = useMemo(() => {
                   currentPage={currentPage}
                   totalPages={totalPages}
                   onPageChange={handlePageChange}
-                  aria-label="Reports pagination"
+                  aria-label={t("common:actions.pagination")}
                 />
               </div>
             )}
@@ -508,8 +514,8 @@ const filteredIncidents = useMemo(() => {
           <EmptyState
             message={
               searchQuery || typeFilter !== "all" || statusFilter !== "all"
-                ? "No incidents match your search or filters. Try adjusting your criteria."
-                : "No incidents to display."
+                ? t("reports:noFilteredIncidents")
+                : t("reports:noIncidents")
             }
           />
         )}
