@@ -83,20 +83,20 @@
     const disabled = isSubmitting || authLoading;
 
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-base">
-        <Card className="w-full max-w-md glass-surface border border-rain-mist/30 p-8">
-          <header className="text-center mb-8">
-            <h1 className="text-2xl font-semibold text-fog-silver">{t('auth.createAccount')}</h1>
-            <p className="mt-2 text-cloud-grey">{t('auth.registerSubtitle')}</p>
+      <div className="auth-page scroll-area">
+        <Card className="auth-card register-card w-full max-w-sm glass-surface border border-rain-mist/30 p-5 sm:p-6">
+          <header className="text-center mb-5">
+            <h1 className="text-xl font-semibold text-fog-silver">{t('auth.createAccount')}</h1>
+            <p className="mt-1 text-sm text-cloud-grey">{t('auth.registerSubtitle')}</p>
           </header>
 
           {error && (
-            <Alert type="error" className="mb-6" title={t('auth.registrationFailed')}>
+            <Alert type="error" className="mb-4" title={t('auth.registrationFailed')}>
               {error}
             </Alert>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <Input
               label={t('auth.fullName')}
               type="text"
@@ -155,13 +155,13 @@
               type="submit"
               variant="primary"
               disabled={disabled}
-              className="w-full py-3"
+              className="auth-submit w-full py-2"
             >
               {isSubmitting ? t('auth.creatingAccount') : t('auth.createAccount')}
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-cloud-grey text-sm">
+          <p className="mt-4 text-center text-cloud-grey text-sm">
             {t('auth.haveAccount')}{' '}
             <button
               type="button"

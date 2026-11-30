@@ -22,21 +22,22 @@ import Spinner from '../../components/common/Spinner';
 import { useAuth } from '../../hooks/useAuth';
 import { useVolunteers } from '../../context/volunteersContext';
 import { downloadPrivateEvidence } from '../../utils/privateEvidence';
+import { useTranslation } from 'react-i18next';
 
 const TABS = [
-  { id: 'applications', label: 'Applications' },
-  { id: 'roster', label: 'Volunteer roster' },
-  { id: 'teams', label: 'Teams' },
-  { id: 'completions', label: 'Completion review' },
-  { id: 'performance', label: 'Performance' },
+  { id: 'applications', labelKey: 'applications' },
+  { id: 'roster', labelKey: 'volunteerRoster' },
+  { id: 'teams', labelKey: 'teams' },
+  { id: 'completions', labelKey: 'completionReview' },
+  { id: 'performance', labelKey: 'performance' },
 ];
 
-const dateLabel = (value) => {
-  if (!value) return 'Not recorded';
+const dateLabel = (value, locale, missingLabel) => {
+  if (!value) return missingLabel;
   const date = new Date(value);
   return Number.isNaN(date.getTime())
-    ? 'Not recorded'
-    : date.toLocaleString(undefined, {
+    ? missingLabel
+    : date.toLocaleString(locale, {
         month: 'short',
         day: 'numeric',
         year: 'numeric',
@@ -56,15 +57,26 @@ const statusClass = (status) => {
   return 'border-rain-mist/20 bg-rain-blue/20 text-cloud-grey';
 };
 
-const StatusPill = ({ value }) => (
-  <span
-    className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium capitalize ${statusClass(value)}`}
-  >
-    {String(value || 'unknown').replaceAll('_', ' ')}
-  </span>
-);
+const StatusPill = ({ value }) => {
+  const { t } = useTranslation(['admin', 'common']);
+  const status = String(value || 'unknown');
+  return (
+    <span
+      className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium capitalize ${statusClass(status)}`}
+    >
+      {t(`admin:volunteerOps.status.${status}`, {
+        defaultValue: t(`common:status.${status}`, {
+          defaultValue: status.replaceAll('_', ' '),
+        }),
+      })}
+    </span>
+  );
+};
 
 const AdminVolunteers = () => {
+  const { t, i18n } = useTranslation(['volunteers', 'common', 'admin']);
+  const formatDate = (value) =>
+    dateLabel(value, i18n.resolvedLanguage, t('admin:volunteerOps.notRecorded'));
   const { user } = useAuth();
   const shouldReduceMotion = useReducedMotion();
   const [searchParams] = useSearchParams();
@@ -218,7 +230,7 @@ const AdminVolunteers = () => {
           setSelectedApplication(application);
           setReviewReason('');
         } else {
-          setPageError('The referenced application is no longer available.');
+          setPageError(t('admin:volunteerOps.applicationUnavailable'));
         }
         return;
       }
@@ -232,7 +244,7 @@ const AdminVolunteers = () => {
           setCompletionTarget(completion);
           setCompletionReason('');
         } else {
-          setPageError('The referenced completion report is no longer available.');
+          setPageError(t('admin:volunteerOps.completionUnavailable'));
         }
         return;
       }
@@ -240,7 +252,7 @@ const AdminVolunteers = () => {
       if (teamId) {
         const team = teams.find((item) => String(item.id) === teamId);
         setActiveTab('teams');
-        if (!team) setPageError('The referenced team is no longer available.');
+        if (!team) setPageError(t('admin:volunteerOps.teamUnavailable'));
         return;
       }
 
@@ -250,7 +262,7 @@ const AdminVolunteers = () => {
         if (volunteer?.volunteerStatus === 'approved') {
           setSearch(volunteer.name ?? '');
         } else {
-          setPageError('The referenced volunteer is no longer available.');
+          setPageError(t('admin:volunteerOps.volunteerUnavailable'));
         }
       }
     });
@@ -264,6 +276,7 @@ const AdminVolunteers = () => {
     teamId,
     users,
     volunteerId,
+    t,
   ]);
 
   const handleAction = async (action, successText) => {
@@ -275,7 +288,7 @@ const AdminVolunteers = () => {
       setSuccess(successText);
       return true;
     } catch (actionError) {
-      setPageError(actionError.message ?? 'The requested action failed.');
+      setPageError(actionError.message ?? t('admin:volunteerOps.actionFailed'));
       return false;
     } finally {
       setIsSaving(false);
@@ -292,8 +305,8 @@ const AdminVolunteers = () => {
           reviewReason,
         ),
       decision === 'approved'
-        ? 'Volunteer application approved.'
-        : 'Volunteer application rejected with the recorded reason.',
+        ? t('admin:volunteerOps.successApplicationApproved')
+        : t('admin:volunteerOps.successApplicationRejected'),
     );
     if (completed) {
       setSelectedApplication(null);
@@ -325,7 +338,7 @@ const AdminVolunteers = () => {
             .filter(Boolean),
           notes: verificationForm.notes,
         }),
-      'Verification record updated.',
+      t('admin:volunteerOps.successVerificationSaved'),
     );
     if (saved) setVerificationTarget(null);
   };
@@ -350,8 +363,8 @@ const AdminVolunteers = () => {
             : null,
         ),
       isSuspended
-        ? 'Volunteer assignment access suspended.'
-        : 'Volunteer assignment access restored.',
+        ? t('admin:volunteerOps.successSuspended')
+        : t('admin:volunteerOps.successRestored'),
     );
     if (saved) setSuspensionTarget(null);
   };
@@ -360,10 +373,10 @@ const AdminVolunteers = () => {
     setPageError('');
     try {
       const evidence = await getEvidence(id);
-      if (!evidence) throw new Error('Evidence file is no longer available');
+      if (!evidence) throw new Error(t('admin:volunteerOps.evidenceUnavailable'));
       downloadPrivateEvidence(evidence);
     } catch (downloadError) {
-      setPageError(downloadError.message ?? 'Could not open private evidence.');
+      setPageError(downloadError.message ?? t('admin:volunteerOps.evidenceOpenFailed'));
     }
   };
 
@@ -372,7 +385,7 @@ const AdminVolunteers = () => {
     try {
       setActivity(await getActivity(volunteer.id));
     } catch (activityError) {
-      setPageError(activityError.message ?? 'Could not load volunteer history.');
+      setPageError(activityError.message ?? t('admin:volunteerOps.activityLoadFailed'));
     }
   };
 
@@ -391,7 +404,9 @@ const AdminVolunteers = () => {
           ? updateTeam(editingTeam.id, fields)
           : createTeam(fields);
       },
-      editingTeam ? 'Team information updated.' : 'Response team created.',
+      editingTeam
+        ? t('admin:volunteerOps.successTeamUpdated')
+        : t('admin:volunteerOps.successTeamCreated'),
     );
     if (saved) {
       setEditingTeam(null);
@@ -417,12 +432,14 @@ const AdminVolunteers = () => {
   const handleTeamMember = async (teamId, action) => {
     const volunteerId = memberSelections[teamId];
     if (!volunteerId) {
-      setPageError('Select a volunteer first.');
+      setPageError(t('admin:volunteerOps.selectVolunteerFirst'));
       return;
     }
     const saved = await handleAction(
       () => updateTeamMember(teamId, Number(volunteerId), action),
-      action === 'add' ? 'Volunteer added to team.' : 'Volunteer removed from team.',
+      action === 'add'
+        ? t('admin:volunteerOps.successTeamMemberAdded')
+        : t('admin:volunteerOps.successTeamMemberRemoved'),
     );
     if (saved) {
       setMemberSelections((current) => ({ ...current, [teamId]: '' }));
@@ -439,8 +456,8 @@ const AdminVolunteers = () => {
           completionReason,
         ),
       decision === 'confirmed'
-        ? 'Completion confirmed.'
-        : 'Additional information requested from the volunteer.',
+        ? t('admin:volunteerOps.successCompletionConfirmed')
+        : t('admin:volunteerOps.successMoreInformation'),
     );
     if (saved) {
       setCompletionTarget(null);
@@ -451,7 +468,7 @@ const AdminVolunteers = () => {
   if (isLoading) {
     return (
       <div className="flex min-h-[420px] items-center justify-center">
-        <Spinner size="lg" label="Loading volunteer operations..." />
+        <Spinner size="lg" label={t('admin:volunteerOps.loading')} />
       </div>
     );
   }
@@ -469,36 +486,35 @@ const AdminVolunteers = () => {
         <div className="absolute inset-y-0 left-0 w-1 bg-rain-mist/80" />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-medium text-rain-mist">Operations desk</p>
+            <p className="text-sm font-medium text-rain-mist">{t('admin:operationsDesk')}</p>
             <h1 className="mt-2 text-3xl font-semibold text-fog-silver">
-              Volunteer management
+              {t('admin:volunteers')}
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-cloud-grey">
-              Review applications, keep the roster safe and current, and follow
-              assistance work through completion.
+              {t('admin:volunteerManagementDescription')}
             </p>
           </div>
           <div className="flex items-center gap-2 text-xs text-cloud-grey">
             <Shield className="h-4 w-4 text-rain-mist" />
-            Signed in as {user?.name}
+            {t('admin:signedInAs', { name: user?.name })}
           </div>
         </div>
       </header>
 
       {allRelevantErrors.map((message, index) => (
-        <Alert key={`${index}-${message}`} type="error" title="Action needs attention">
+        <Alert key={`${index}-${message}`} type="error" title={t('admin:actionNeedsAttention')}>
           {message}
         </Alert>
       ))}
       {success && (
-        <Alert type="success" title="Saved">
+        <Alert type="success" title={t('common:actions.success')}>
           {success}
         </Alert>
       )}
 
       <nav
-        className="flex gap-2 overflow-x-auto rounded-2xl border border-rain-mist/15 bg-[#10263a]/70 p-2"
-        aria-label="Volunteer administration sections"
+        className="scroll-area flex gap-2 overflow-x-auto rounded-2xl border border-rain-mist/15 bg-[#10263a]/70 p-2"
+        aria-label={t('admin:volunteerSections')}
       >
         {TABS.map((tab) => (
           <button
@@ -512,7 +528,7 @@ const AdminVolunteers = () => {
                 : 'border border-transparent text-cloud-grey hover:bg-rain-blue/20 hover:text-fog-silver'
             }`}
           >
-            {tab.label}
+            {t(`admin:tabs.${tab.labelKey}`)}
           </button>
         ))}
       </nav>
@@ -521,25 +537,25 @@ const AdminVolunteers = () => {
         <section className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row">
             <Input
-              label="Search applications"
+              label={t('admin:volunteerOps.searchApplications')}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Name, email, or status"
+              placeholder={t('admin:volunteerOps.searchApplicationsPlaceholder')}
               className="flex-1"
             />
             <label className="block min-w-48">
               <span className="mb-2 block text-sm font-medium text-fog-silver">
-                Status
+                {t('admin:volunteerOps.statusFilter')}
               </span>
               <select
                 value={applicationStatus}
                 onChange={(event) => setApplicationStatus(event.target.value)}
                 className="w-full rounded-xl border border-rain-mist/25 bg-storm-navy/50 px-3 py-3 text-sm text-fog-silver focus:border-rain-mist/60 focus:outline-none"
               >
-                <option value="pending">Pending</option>
-                <option value="approved">Approved</option>
-                <option value="rejected">Rejected</option>
-                <option value="all">All applications</option>
+                <option value="pending">{t('common:status.pending')}</option>
+                <option value="approved">{t('common:status.approved')}</option>
+                <option value="rejected">{t('common:status.rejected')}</option>
+                <option value="all">{t('admin:volunteerOps.allApplications')}</option>
               </select>
             </label>
           </div>
@@ -547,8 +563,8 @@ const AdminVolunteers = () => {
           {visibleApplications.length === 0 ? (
             <EmptyState
               icon={<ClipboardCheck className="h-7 w-7" />}
-              title="No applications found"
-              description="Applications that match this filter will appear here."
+              title={t('admin:volunteerOps.noApplications')}
+              description={t('admin:volunteerOps.applicationsEmptyDescription')}
             />
           ) : (
             <div className="space-y-3">
@@ -567,7 +583,7 @@ const AdminVolunteers = () => {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <h2 className="font-semibold text-fog-silver">
-                            {applicant?.name ?? 'Account unavailable'}
+                            {applicant?.name ?? t('admin:volunteerOps.accountUnavailable')}
                           </h2>
                           <StatusPill value={application.status} />
                           {application.migrated && (
@@ -577,12 +593,16 @@ const AdminVolunteers = () => {
                           )}
                         </div>
                         <p className="mt-1 truncate text-sm text-cloud-grey">
-                          {applicant?.email ?? 'User account is inactive or removed'}
+                          {applicant?.email ?? t('admin:volunteerOps.inactiveAccount')}
                         </p>
                         <p className="mt-2 text-xs text-cloud-grey">
-                          Submitted {dateLabel(application.submittedAt)}
+                          {t('admin:volunteerOps.submitted', {
+                            date: formatDate(application.submittedAt),
+                          })}
                           {application.reviewedAt
-                            ? ` · reviewed ${dateLabel(application.reviewedAt)}`
+                            ? t('admin:volunteerOps.reviewed', {
+                                date: formatDate(application.reviewedAt),
+                              })
                             : ''}
                         </p>
                       </div>
@@ -594,7 +614,7 @@ const AdminVolunteers = () => {
                         }}
                         className="shrink-0"
                       >
-                        Review application
+                        {t('admin:volunteerOps.reviewApplication')}
                       </Button>
                     </div>
                   </Card>
@@ -608,16 +628,16 @@ const AdminVolunteers = () => {
       {activeTab === 'roster' && (
         <section className="space-y-4">
           <Input
-            label="Search volunteer roster"
+            label={t('admin:volunteerOps.searchRoster')}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Name or email"
+            placeholder={t('admin:volunteerOps.searchNameEmail')}
           />
           {visibleVolunteers.length === 0 ? (
             <EmptyState
               icon={<Users className="h-7 w-7" />}
-              title="No approved volunteers"
-              description="Approved volunteers will appear after their applications are reviewed."
+              title={t('admin:volunteerOps.noApprovedVolunteers')}
+              description={t('admin:volunteerOps.approvedVolunteersEmpty')}
             />
           ) : (
             <div className="grid gap-3 lg:grid-cols-2">
@@ -657,15 +677,17 @@ const AdminVolunteers = () => {
                     </div>
                     <div className="mt-4 flex flex-wrap gap-2 text-xs text-cloud-grey">
                       <span>
-                        Identity: {profile?.verification?.identityStatus ?? 'unverified'}
+                        {t('admin:volunteerOps.identity')}: {t(`admin:volunteerOps.status.${profile?.verification?.identityStatus ?? 'unverified'}`, { defaultValue: profile?.verification?.identityStatus ?? 'unverified' })}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>
-                        Experience: {profile?.verification?.experienceStatus ?? 'unverified'}
+                        {t('admin:volunteerOps.experience')}: {t(`admin:volunteerOps.status.${profile?.verification?.experienceStatus ?? 'unverified'}`, { defaultValue: profile?.verification?.experienceStatus ?? 'unverified' })}
                       </span>
                     </div>
                     <p className="mt-2 text-xs text-cloud-grey">
-                      Last activity: {dateLabel(lastActivityByUser.get(Number(volunteer.id)))}
+                      {t('admin:volunteerOps.lastActivity', {
+                        date: formatDate(lastActivityByUser.get(Number(volunteer.id))),
+                      })}
                     </p>
                     {profile?.skills?.length > 0 && (
                       <p className="mt-3 text-sm leading-6 text-cloud-grey">
@@ -678,20 +700,22 @@ const AdminVolunteers = () => {
                         onClick={() => openVerification(volunteer)}
                       >
                         <BadgeCheck className="h-4 w-4" />
-                        Verification
+                        {t('admin:volunteerOps.verification')}
                       </Button>
                       <Button
                         variant="ghost"
                         onClick={() => showActivity(volunteer)}
                       >
                         <Activity className="h-4 w-4" />
-                        Activity
+                        {t('admin:volunteerOps.activity')}
                       </Button>
                       <Button
                         variant={isSuspended ? 'primary' : 'danger'}
                         onClick={() => openSuspension(volunteer)}
                       >
-                        {isSuspended ? 'Restore access' : 'Suspend'}
+                        {isSuspended
+                          ? t('admin:volunteerOps.restoreAccess')
+                          : t('admin:volunteerOps.suspend')}
                       </Button>
                     </div>
                   </Card>
@@ -706,15 +730,16 @@ const AdminVolunteers = () => {
         <section className="grid gap-5 xl:grid-cols-[minmax(280px,0.75fr)_minmax(0,1.25fr)]">
           <Card className="h-fit border-rain-mist/20 bg-[#142c42]/82 p-5">
             <h2 className="text-lg font-semibold text-fog-silver">
-              {editingTeam ? `Edit ${editingTeam.name}` : 'Create a response team'}
+              {editingTeam
+                ? t('admin:volunteerOps.teamEditTitle', { name: editingTeam.name })
+                : t('admin:volunteerOps.teamCreateTitle')}
             </h2>
             <p className="mt-1 text-sm leading-6 text-cloud-grey">
-              Teams reference approved volunteer accounts. Historical assignments
-              remain intact if a team is deactivated.
+              {t('admin:volunteerOps.teamFormDescription')}
             </p>
             <form onSubmit={handleTeamCreate} className="mt-5 space-y-4">
               <Input
-                label="Team name"
+                label={t('admin:volunteerOps.teamName')}
                 value={teamForm.name}
                 onChange={(event) =>
                   setTeamForm((current) => ({ ...current, name: event.target.value }))
@@ -723,7 +748,7 @@ const AdminVolunteers = () => {
                 maxLength={100}
               />
               <Input
-                label="Specialization"
+                label={t('admin:volunteerOps.specialization')}
                 value={teamForm.specialization}
                 onChange={(event) =>
                   setTeamForm((current) => ({
@@ -734,7 +759,7 @@ const AdminVolunteers = () => {
                 maxLength={120}
               />
               <Input
-                label="Operating areas"
+                label={t('admin:volunteerOps.operatingAreas')}
                 value={teamForm.operatingAreas}
                 onChange={(event) =>
                   setTeamForm((current) => ({
@@ -742,11 +767,11 @@ const AdminVolunteers = () => {
                     operatingAreas: event.target.value,
                   }))
                 }
-                placeholder="Separate areas with commas"
+                placeholder={t('admin:volunteerOps.areasPlaceholder')}
               />
               <label className="block">
                 <span className="mb-2 block text-sm font-medium text-fog-silver">
-                  Description
+                  {t('admin:volunteerOps.teamDescription')}
                 </span>
                 <textarea
                   value={teamForm.description}
@@ -762,7 +787,9 @@ const AdminVolunteers = () => {
                 />
               </label>
               <Button type="submit" disabled={isSaving}>
-                {editingTeam ? 'Save team' : 'Create team'}
+                {editingTeam
+                  ? t('admin:volunteerOps.saveTeam')
+                  : t('admin:volunteerOps.createTeam')}
               </Button>
               {editingTeam && (
                 <Button
@@ -778,7 +805,7 @@ const AdminVolunteers = () => {
                     });
                   }}
                 >
-                  Cancel edit
+                  {t('admin:volunteerOps.cancelEdit')}
                 </Button>
               )}
             </form>
@@ -788,8 +815,8 @@ const AdminVolunteers = () => {
             {teams.length === 0 ? (
               <EmptyState
                 icon={<HeartHandshake className="h-7 w-7" />}
-                title="No teams created"
-                description="Create a team when coordinated response groups are needed."
+                title={t('admin:volunteerOps.noTeams')}
+                description={t('admin:volunteerOps.teamsEmptyDescription')}
               />
             ) : (
               teams.map((team) => (
@@ -803,10 +830,10 @@ const AdminVolunteers = () => {
                     <div>
                       <h2 className="font-semibold text-fog-silver">{team.name}</h2>
                       <p className="mt-1 text-sm text-cloud-grey">
-                        {team.specialization || 'No specialization recorded'}
+                        {team.specialization || t('admin:volunteerOps.noSpecialization')}
                       </p>
                       <p className="mt-1 text-xs text-cloud-grey">
-                        {(team.operatingAreas ?? []).join(' · ') || 'No operating areas'}
+                        {(team.operatingAreas ?? []).join(' · ') || t('admin:volunteerOps.noOperatingAreas')}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -817,7 +844,7 @@ const AdminVolunteers = () => {
                             variant="secondary"
                             onClick={() => editTeam(team)}
                           >
-                            Edit
+                            {t('admin:volunteerOps.edit')}
                           </Button>
                           <Button
                             variant="danger"
@@ -825,11 +852,11 @@ const AdminVolunteers = () => {
                             onClick={() =>
                               handleAction(
                                 () => deactivateTeam(team.id),
-                                'Team deactivated; its assignment history is retained.',
+                                t('admin:volunteerOps.deactivatedHistory'),
                               )
                             }
                           >
-                            Deactivate
+                            {t('admin:volunteerOps.deactivate')}
                           </Button>
                         </>
                       )}
@@ -858,11 +885,11 @@ const AdminVolunteers = () => {
                                     Number(volunteerId),
                                     'remove',
                                   ),
-                                'Volunteer removed from team.',
+                                t('admin:volunteerOps.successTeamMemberRemoved'),
                               )
                             }
                             className="rounded px-1 text-cloud-grey hover:text-fog-silver focus-visible:outline focus-visible:outline-2 focus-visible:outline-rain-mist"
-                            aria-label={`Remove volunteer ${volunteerId} from ${team.name}`}
+                            aria-label={t('admin:volunteerOps.removeVolunteer')}
                           >
                             ×
                           </button>
@@ -870,7 +897,7 @@ const AdminVolunteers = () => {
                       </span>
                     ))}
                     {(team.volunteerIds ?? []).length === 0 && (
-                      <span className="text-sm text-cloud-grey">No members yet.</span>
+                      <span className="text-sm text-cloud-grey">{t('admin:volunteerOps.noMembers')}</span>
                     )}
                   </div>
                   {team.isActive && (
@@ -884,9 +911,9 @@ const AdminVolunteers = () => {
                           }))
                         }
                         className="min-w-0 flex-1 rounded-xl border border-rain-mist/25 bg-storm-navy/50 px-3 py-2.5 text-sm text-fog-silver focus:border-rain-mist/60 focus:outline-none"
-                        aria-label={`Select volunteer to add to ${team.name}`}
+                        aria-label={t('admin:volunteerOps.selectVolunteer')}
                       >
-                        <option value="">Add an approved volunteer</option>
+                        <option value="">{t('admin:volunteerOps.selectVolunteer')}</option>
                         {visibleVolunteers
                           .filter(
                             (volunteer) =>
@@ -904,7 +931,7 @@ const AdminVolunteers = () => {
                         disabled={isSaving || !memberSelections[team.id]}
                         onClick={() => handleTeamMember(team.id, 'add')}
                       >
-                        Add member
+                        {t('admin:volunteerOps.addMember')}
                       </Button>
                     </div>
                   )}
@@ -920,8 +947,8 @@ const AdminVolunteers = () => {
           {visibleCompletions.length === 0 ? (
             <EmptyState
               icon={<ClipboardCheck className="h-7 w-7" />}
-              title="No completion reports awaiting review"
-              description="Submitted assistance reports will appear here."
+              title={t('admin:volunteerOps.noCompletions')}
+              description={t('admin:volunteerOps.completionsEmptyDescription')}
             />
           ) : (
             visibleCompletions.map((completion) => (
@@ -946,7 +973,9 @@ const AdminVolunteers = () => {
                       {completion.description}
                     </p>
                     <p className="mt-2 text-xs text-cloud-grey">
-                      Submitted {dateLabel(completion.completedAt)}
+                      {t('admin:volunteerOps.submitted', {
+                        date: formatDate(completion.completedAt),
+                      })}
                     </p>
                   </div>
                   <Button
@@ -1000,9 +1029,9 @@ const AdminVolunteers = () => {
           <Card className="border-rain-mist/20 bg-[#142c42]/82 p-5">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="font-semibold text-fog-silver">Completion rate</h2>
+                <h2 className="font-semibold text-fog-silver">{t('admin:volunteerOps.completionRate')}</h2>
                 <p className="mt-1 text-sm text-cloud-grey">
-                  Completed assignments divided by completed plus currently pending assignments.
+                  {t('admin:volunteerOps.completionRateDescription')}
                 </p>
               </div>
               <p className="text-3xl font-semibold text-rain-mist">
@@ -1010,7 +1039,7 @@ const AdminVolunteers = () => {
               </p>
             </div>
             <p className="mt-3 text-xs text-cloud-grey">
-              Cancelled tasks are excluded. Values are calculated from stored volunteer records.
+              {t('admin:volunteerOps.completionRateFootnote')}
             </p>
           </Card>
         </section>
@@ -1019,7 +1048,7 @@ const AdminVolunteers = () => {
       <Modal
         isOpen={Boolean(selectedApplication)}
         onClose={() => setSelectedApplication(null)}
-        title="Application review"
+        title={t('admin:volunteerOps.applicationReview')}
         className="max-w-2xl"
       >
         {selectedApplication && (() => {
@@ -1030,24 +1059,26 @@ const AdminVolunteers = () => {
             <div className="space-y-5">
               <div className="rounded-xl border border-rain-mist/15 bg-storm-navy/30 p-4">
                 <h3 className="font-semibold text-fog-silver">
-                  {applicant?.name ?? 'Account unavailable'}
+                  {applicant?.name ?? t('admin:volunteerOps.accountUnavailable')}
                 </h3>
                 <p className="mt-1 text-sm text-cloud-grey">
-                  {applicant?.email ?? 'This account may be inactive.'}
+                  {applicant?.email ?? t('admin:volunteerOps.inactiveAccount')}
                 </p>
                 <p className="mt-2 text-xs text-cloud-grey">
-                  Submitted {dateLabel(selectedApplication.submittedAt)}
+                  {t('admin:volunteerOps.submitted', {
+                    date: formatDate(selectedApplication.submittedAt),
+                  })}
                 </p>
               </div>
               {snapshot.skills?.length > 0 && (
                 <div>
-                  <h3 className="text-sm font-medium text-fog-silver">Skills</h3>
+                  <h3 className="text-sm font-medium text-fog-silver">{t('admin:volunteerOps.skills')}</h3>
                   <p className="mt-1 text-sm text-cloud-grey">{snapshot.skills.join(', ')}</p>
                 </div>
               )}
               {snapshot.assistanceTypes?.length > 0 && (
                 <div>
-                  <h3 className="text-sm font-medium text-fog-silver">Assistance types</h3>
+                  <h3 className="text-sm font-medium text-fog-silver">{t('admin:volunteerOps.assistanceTypes')}</h3>
                   <p className="mt-1 text-sm text-cloud-grey">
                     {snapshot.assistanceTypes.join(', ')}
                   </p>
@@ -1055,7 +1086,7 @@ const AdminVolunteers = () => {
               )}
               {snapshot.operatingAreas?.length > 0 && (
                 <div>
-                  <h3 className="text-sm font-medium text-fog-silver">Operating areas</h3>
+                  <h3 className="text-sm font-medium text-fog-silver">{t('admin:volunteerOps.operatingAreas')}</h3>
                   <p className="mt-1 text-sm text-cloud-grey">
                     {snapshot.operatingAreas.join(', ')}
                   </p>
@@ -1063,7 +1094,7 @@ const AdminVolunteers = () => {
               )}
               {snapshot.languages?.length > 0 && (
                 <div>
-                  <h3 className="text-sm font-medium text-fog-silver">Languages</h3>
+                  <h3 className="text-sm font-medium text-fog-silver">{t('admin:volunteerOps.languages')}</h3>
                   <p className="mt-1 text-sm text-cloud-grey">
                     {snapshot.languages.join(', ')}
                   </p>
@@ -1071,7 +1102,7 @@ const AdminVolunteers = () => {
               )}
               {snapshot.equipment?.length > 0 && (
                 <div>
-                  <h3 className="text-sm font-medium text-fog-silver">Available equipment</h3>
+                  <h3 className="text-sm font-medium text-fog-silver">{t('admin:volunteerOps.availableEquipment')}</h3>
                   <p className="mt-1 text-sm text-cloud-grey">
                     {snapshot.equipment.join(', ')}
                   </p>
@@ -1080,7 +1111,7 @@ const AdminVolunteers = () => {
               {snapshot.description && (
                 <div>
                   <h3 className="text-sm font-medium text-fog-silver">
-                    Volunteer description
+                    {t('admin:volunteerOps.volunteerDescription')}
                   </h3>
                   <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-cloud-grey">
                     {snapshot.description}
@@ -1089,14 +1120,14 @@ const AdminVolunteers = () => {
               )}
               {snapshot.experience && (
                 <div>
-                  <h3 className="text-sm font-medium text-fog-silver">Experience</h3>
+                  <h3 className="text-sm font-medium text-fog-silver">{t('admin:volunteerOps.experience')}</h3>
                   <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-cloud-grey">
                     {snapshot.experience}
                   </p>
                 </div>
               )}
               {selectedApplication.rejectionReason && (
-                <Alert type="warning" title="Previous rejection reason">
+                <Alert type="warning" title={t('admin:volunteerOps.previousRejectionReason')}>
                   {selectedApplication.rejectionReason}
                 </Alert>
               )}
@@ -1104,7 +1135,7 @@ const AdminVolunteers = () => {
                 <div className="rounded-xl border border-rain-mist/15 p-4">
                   <h3 className="flex items-center gap-2 text-sm font-medium text-fog-silver">
                     <FileLock2 className="h-4 w-4 text-rain-mist" />
-                    Private application evidence
+                    {t('admin:volunteerOps.privateEvidence')}
                   </h3>
                   <ul className="mt-3 space-y-2">
                     {selectedApplication.evidenceIds.map((id) => (
@@ -1114,7 +1145,7 @@ const AdminVolunteers = () => {
                           onClick={() => downloadEvidence(id)}
                           className="text-sm text-rain-mist underline-offset-4 hover:underline"
                         >
-                          Open evidence file
+                          {t('admin:volunteerOps.openEvidence')}
                         </button>
                       </li>
                     ))}
@@ -1125,7 +1156,7 @@ const AdminVolunteers = () => {
                 <>
                   <label className="block">
                     <span className="mb-2 block text-sm font-medium text-fog-silver">
-                      Rejection reason (required when rejecting)
+                      {t('admin:volunteerOps.rejectionReasonRequired')}
                     </span>
                     <textarea
                       value={reviewReason}
@@ -1147,7 +1178,7 @@ const AdminVolunteers = () => {
                       }
                       onClick={() => handleApplicationReview('rejected')}
                     >
-                      Reject application
+                      {t('admin:volunteerOps.rejectApplication')}
                     </Button>
                     <Button
                       disabled={
@@ -1158,7 +1189,7 @@ const AdminVolunteers = () => {
                       }
                       onClick={() => handleApplicationReview('approved')}
                     >
-                      Approve application
+                      {t('admin:volunteerOps.approveApplication')}
                     </Button>
                   </div>
                 </>
@@ -1171,19 +1202,19 @@ const AdminVolunteers = () => {
       <Modal
         isOpen={Boolean(suspensionTarget)}
         onClose={() => setSuspensionTarget(null)}
-        title="Assignment access"
+        title={t('admin:volunteerOps.assignmentAccess')}
         className="max-w-lg"
       >
         {suspensionTarget && (
           <div className="space-y-4">
             <p className="text-sm leading-6 text-cloud-grey">
               {profileByUser.get(Number(suspensionTarget.id))?.isCurrentlySuspended
-                ? 'Restore this volunteer’s assignment access.'
-                : 'Suspend this volunteer from receiving new assignments. Existing history is retained.'}
+                ? t('admin:volunteerOps.restoreAssignmentAccess')
+                : t('admin:volunteerOps.suspendAssignmentAccess')}
             </p>
             <label className="block">
               <span className="mb-2 block text-sm font-medium text-fog-silver">
-                Reason (required)
+                {t('admin:volunteerOps.reasonRequired')}
               </span>
               <textarea
                 value={suspensionReason}
@@ -1195,7 +1226,7 @@ const AdminVolunteers = () => {
             </label>
             {!profileByUser.get(Number(suspensionTarget.id))?.isCurrentlySuspended && (
               <Input
-                label="Optional end date"
+                label={t('admin:volunteerOps.optionalEndDate')}
                 type="date"
                 value={suspensionUntil}
                 onChange={(event) => setSuspensionUntil(event.target.value)}
@@ -1203,7 +1234,7 @@ const AdminVolunteers = () => {
             )}
             <div className="flex justify-end gap-2 border-t border-rain-mist/15 pt-4">
               <Button variant="ghost" onClick={() => setSuspensionTarget(null)}>
-                Close
+                {t('common:actions.close')}
               </Button>
               <Button
                 variant={
@@ -1219,8 +1250,8 @@ const AdminVolunteers = () => {
                 }
               >
                 {profileByUser.get(Number(suspensionTarget.id))?.isCurrentlySuspended
-                  ? 'Restore access'
-                  : 'Suspend volunteer'}
+                  ? t('admin:volunteerOps.restoreAccess')
+                  : t('admin:volunteerOps.suspendVolunteer')}
               </Button>
             </div>
           </div>
@@ -1230,21 +1261,22 @@ const AdminVolunteers = () => {
       <Modal
         isOpen={Boolean(verificationTarget)}
         onClose={() => setVerificationTarget(null)}
-        title="Review volunteer verification"
+        title={t('admin:volunteerOps.verificationReview')}
         className="max-w-lg"
       >
         {verificationTarget && (
           <div className="space-y-4">
             <p className="text-sm text-cloud-grey">
-              {verificationTarget.name} · verification remains unconfirmed until
-              you review the evidence and save an explicit decision.
+              {t('admin:volunteerOps.verificationDescription', {
+                name: verificationTarget.name,
+              })}
             </p>
             {(profileByUser.get(Number(verificationTarget.id))?.verification?.evidenceIds ??
               []).length > 0 && (
               <div className="rounded-xl border border-rain-mist/15 bg-storm-navy/25 p-4">
                 <h3 className="flex items-center gap-2 text-sm font-medium text-fog-silver">
                   <FileLock2 className="h-4 w-4 text-rain-mist" />
-                  Private verification evidence
+                  {t('admin:volunteerOps.privateVerificationEvidence')}
                 </h3>
                 <ul className="mt-3 space-y-2">
                   {profileByUser
@@ -1256,7 +1288,7 @@ const AdminVolunteers = () => {
                           onClick={() => downloadEvidence(id)}
                           className="text-sm text-rain-mist underline-offset-4 hover:underline"
                         >
-                          Open evidence file
+                          {t('admin:volunteerOps.openEvidence')}
                         </button>
                       </li>
                     ))}
@@ -1264,8 +1296,8 @@ const AdminVolunteers = () => {
               </div>
             )}
             {[
-              ['identityStatus', 'Identity status'],
-              ['experienceStatus', 'Experience status'],
+              ['identityStatus', t('admin:volunteerOps.identityStatus')],
+              ['experienceStatus', t('admin:volunteerOps.experienceStatus')],
             ].map(([field, label]) => (
               <label key={field} className="block">
                 <span className="mb-2 block text-sm font-medium text-fog-silver">
@@ -1290,7 +1322,7 @@ const AdminVolunteers = () => {
               </label>
             ))}
             <Input
-              label="Certificates and qualifications"
+              label={t('admin:volunteerOps.certificates')}
               value={verificationForm.certificates}
               onChange={(event) =>
                 setVerificationForm((current) => ({
@@ -1298,11 +1330,11 @@ const AdminVolunteers = () => {
                   certificates: event.target.value,
                 }))
               }
-              placeholder="Separate entries with commas"
+              placeholder={t('admin:volunteerOps.commaSeparated')}
             />
             <label className="block">
               <span className="mb-2 block text-sm font-medium text-fog-silver">
-                Administrator notes
+                {t('admin:volunteerOps.administratorNotes')}
               </span>
               <textarea
                 value={verificationForm.notes}
@@ -1319,7 +1351,7 @@ const AdminVolunteers = () => {
             </label>
             <div className="flex justify-end border-t border-rain-mist/15 pt-4">
               <Button disabled={isSaving} onClick={saveVerification}>
-                Save verification review
+                {t('admin:volunteerOps.saveVerification')}
               </Button>
             </div>
           </div>
@@ -1329,7 +1361,7 @@ const AdminVolunteers = () => {
       <Modal
         isOpen={Boolean(activity)}
         onClose={() => setActivity(null)}
-        title="Volunteer activity history"
+        title={t('admin:volunteerOps.activityHistory')}
         className="max-w-xl"
       >
         {activity && (
@@ -1339,12 +1371,14 @@ const AdminVolunteers = () => {
                 {activity.volunteer.name}
               </h3>
               <p className="mt-1 text-sm text-cloud-grey">
-                Last activity: {dateLabel(activity.lastActivity)}
+                {t('admin:volunteerOps.lastActivity', {
+                  date: formatDate(activity.lastActivity),
+                })}
               </p>
             </div>
             {activity.events.length === 0 ? (
               <p className="mt-5 text-sm text-cloud-grey">
-                No dated activity is available for this account.
+                {t('admin:volunteerOps.noDatedActivity')}
               </p>
             ) : (
               <ol className="mt-5 space-y-4">
@@ -1356,7 +1390,7 @@ const AdminVolunteers = () => {
                         {event.label}
                       </p>
                       <p className="mt-1 text-xs capitalize text-cloud-grey">
-                        {event.kind} · {event.status} · {dateLabel(event.createdAt)}
+                        {event.kind} · {event.status} · {formatDate(event.createdAt)}
                       </p>
                     </div>
                   </li>
@@ -1370,14 +1404,14 @@ const AdminVolunteers = () => {
       <Modal
         isOpen={Boolean(completionTarget)}
         onClose={() => setCompletionTarget(null)}
-        title="Completion report review"
+        title={t('admin:volunteerOps.completionReview')}
         className="max-w-2xl"
       >
         {completionTarget && (
           <div className="space-y-5">
             <div>
               <p className="text-xs text-cloud-grey">
-                Assignment {completionTarget.assignmentId} · volunteer{' '}
+                {t('admin:volunteerOps.assignment')} {completionTarget.assignmentId} · {t('admin:volunteerOps.volunteer')}{' '}
                 {userById.get(Number(completionTarget.volunteerId))?.name ??
                   completionTarget.volunteerId}
               </p>
@@ -1386,7 +1420,7 @@ const AdminVolunteers = () => {
               </p>
               {completionTarget.notes && (
                 <p className="mt-3 text-sm text-cloud-grey">
-                  Notes: {completionTarget.notes}
+                  {t('admin:volunteerOps.notes')}: {completionTarget.notes}
                 </p>
               )}
             </div>
@@ -1415,7 +1449,7 @@ const AdminVolunteers = () => {
               <>
                 <label className="block">
                   <span className="mb-2 block text-sm font-medium text-fog-silver">
-                    Request additional information (required for that action)
+                    {t('admin:volunteerOps.additionalInformationRequired')}
                   </span>
                   <textarea
                     value={completionReason}
@@ -1431,19 +1465,23 @@ const AdminVolunteers = () => {
                     disabled={isSaving || !completionReason.trim()}
                     onClick={() => handleCompletionReview('changes_requested')}
                   >
-                    Request changes
+                    {t('admin:volunteerOps.requestChanges')}
                   </Button>
                   <Button
                     disabled={isSaving}
                     onClick={() => handleCompletionReview('confirmed')}
                   >
-                    Confirm completion
+                    {t('admin:volunteerOps.confirmCompletion')}
                   </Button>
                 </div>
               </>
               ) : (
                 <p className="border-t border-rain-mist/15 pt-4 text-sm text-cloud-grey">
-                  This completion report is {completionTarget.reviewStatus}.
+                  {t('admin:volunteerOps.completionFinalStatus', {
+                    status: t(`admin:volunteerOps.status.${completionTarget.reviewStatus}`, {
+                      defaultValue: completionTarget.reviewStatus,
+                    }),
+                  })}
                 </p>
               )}
           </div>

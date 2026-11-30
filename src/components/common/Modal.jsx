@@ -154,7 +154,7 @@ const Modal = ({
             )}
           </div>
         )}
-        <div className="p-4 overflow-y-auto max-h-[calc(90vh-80px)]">
+        <div className="scroll-area p-4 overflow-y-auto max-h-[calc(90vh-80px)]">
           {children}
         </div>
       </div>

@@ -18,7 +18,7 @@ const Preloader = () => {
             }
       }
       transition={{ duration: shouldReduceMotion ? 0.15 : 0.55, ease: 'easeInOut' }}
-      className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-[#091827]"
+      className="preloader-background fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-[#091827]"
       role="status"
       aria-label="Loading Echo Safety"
     >
@@ -33,23 +33,20 @@ const Preloader = () => {
         transition={{ duration: shouldReduceMotion ? 0 : 0.7, ease: [0.22, 1, 0.36, 1] }}
         className="relative mx-5 w-full max-w-md text-center"
       >
-        <motion.div
-          animate={
-            shouldReduceMotion
-              ? undefined
-              : {
-                  boxShadow: [
-                    '0 0 0 rgba(169,197,216,0)',
-                    '0 18px 60px rgba(169,197,216,0.18)',
-                    '0 0 0 rgba(169,197,216,0)',
-                  ],
-                }
-          }
-          transition={{ duration: 1.6, repeat: shouldReduceMotion ? 0 : 1 }}
-          className="mx-auto flex h-24 w-[280px] max-w-full items-center justify-center rounded-[24px] border border-rain-mist/25 bg-rain-mist/10 backdrop-blur-2xl"
-        >
-          <Logo className="h-auto w-[220px] max-w-[82%]" />
-        </motion.div>
+        <div className="relative mx-auto w-[220px] max-w-full">
+          <Logo
+            className="block h-auto w-full"
+            animateHighlight={!shouldReduceMotion}
+          />
+          {!shouldReduceMotion && (
+            <div
+              aria-hidden="true"
+              className="preloader-logo-highlight pointer-events-none absolute inset-0"
+            >
+              <Logo className="block h-auto w-full" animateHighlight={false} />
+            </div>
+          )}
+        </div>
 
         <motion.p
           initial={shouldReduceMotion ? false : { opacity: 0 }}

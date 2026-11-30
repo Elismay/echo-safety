@@ -3,6 +3,7 @@ import {
   getNotificationsByRecipient,
   createNotifications,
   deleteNotificationsByIds,
+  deleteNotificationForRecipient,
   markNotificationRead as adapterMarkNotificationRead,
   markTeamMessageNotificationsRead as adapterMarkTeamMessageNotificationsRead,
   markAllNotificationsRead as adapterMarkAllNotificationsRead,
@@ -492,6 +493,17 @@ export const markTeamChatNotificationsRead = async (user, teamId) => {
 
 export const removeNotificationsByIds = async (notificationIds) =>
   deleteNotificationsByIds(notificationIds);
+
+export const removeNotification = async (notificationId, user) => {
+  const recipientId = normalizeId(user?.id);
+  if (!user || recipientId === null) {
+    throw new Error('A valid authenticated user is required');
+  }
+  if (typeof notificationId !== 'string' || !notificationId.trim()) {
+    throw new Error('Invalid notification ID');
+  }
+  return deleteNotificationForRecipient(notificationId, recipientId);
+};
 
 export const markNotificationRead = async (notificationId, user) => {
   const recipientId = normalizeId(user?.id);

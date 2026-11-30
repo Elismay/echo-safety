@@ -373,7 +373,7 @@ const filteredIncidents = useMemo(() => {
               {paginatedIncidents.map((incident) => (
                 <Card
                   key={incident.id}
-                  className="flex flex-col h-full !bg-[#182B40]/95 !border-[#A9C5D8]/30 backdrop-blur-2xl"
+                  className="flex flex-col h-full bg-[#182B40]/95 border-[#A9C5D8]/30 backdrop-blur-2xl"
                 >
                   {incident.images &&
                   incident.images.length > 0 &&

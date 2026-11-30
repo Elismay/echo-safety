@@ -14,6 +14,7 @@ import Alert from '../../components/common/Alert';
 import Button from '../../components/common/Button';
 import Card from '../../components/common/Card';
 import Input from '../../components/common/Input';
+import MultiValueInput from '../../components/common/MultiValueInput';
 import Spinner from '../../components/common/Spinner';
 import { useAuth } from '../../hooks/useAuth';
 import { useVolunteers } from '../../context/volunteersContext';
@@ -48,11 +49,23 @@ const splitList = (value) =>
 
 const joinList = (value) => (Array.isArray(value) ? value.join(', ') : '');
 
+const asList = (value) => {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set();
+  return value.filter((item) => {
+    if (typeof item !== 'string' || !item.trim()) return false;
+    const key = item.trim().toLocaleLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
 const formFromData = (data = {}) => ({
   description: data.description ?? '',
-  skills: data.skills ?? [],
+  skills: asList(data.skills),
   operatingAreas: joinList(data.operatingAreas),
-  assistanceTypes: data.assistanceTypes ?? [],
+  assistanceTypes: asList(data.assistanceTypes),
   languages: joinList(data.languages),
   experience: data.experience ?? '',
   equipment: joinList(data.equipment),
@@ -84,6 +97,7 @@ const VolunteerPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
   const [formError, setFormError] = useState('');
+  const [submittedApplication, setSubmittedApplication] = useState(null);
 
   const userId = Number(user?.id);
   const profile = useMemo(
@@ -92,13 +106,13 @@ const VolunteerPage = () => {
   );
   const latestApplication = useMemo(
     () =>
-      [...applications]
+      [...applications, ...(submittedApplication ? [submittedApplication] : [])]
         .sort(
           (a, b) =>
             new Date(b.submittedAt ?? 0).getTime() -
             new Date(a.submittedAt ?? 0).getTime(),
         )[0] ?? null,
-    [applications],
+    [applications, submittedApplication],
   );
   const requestedApplication = applications.find(
     (application) => String(application.id) === requestedApplicationId,
@@ -119,17 +133,6 @@ const VolunteerPage = () => {
     setSuccessMessage('');
   };
 
-  const toggleOption = (field, value) => {
-    setFormEdits((current) => ({
-      ...current,
-      [field]: form[field].includes(value)
-        ? form[field].filter((item) => item !== value)
-        : [...form[field], value],
-    }));
-    setFormError('');
-    setSuccessMessage('');
-  };
-
   const getPayload = () => ({
     description: form.description,
     skills: form.skills,
@@ -146,10 +149,22 @@ const VolunteerPage = () => {
     setFormError('');
     setSuccessMessage('');
     try {
-      await submitApplication(getPayload());
+      const result = await submitApplication(getPayload());
+      if (result?.application) setSubmittedApplication(result.application);
       setSuccessMessage(t('volunteers:applicationSubmitted'));
     } catch (submitError) {
-      setFormError(submitError.message ?? t('volunteers:applicationSubmitFailed'));
+      const errorKey = {
+        'Select at least one skill': 'skillRequired',
+        'Select at least one assistance type': 'assistanceRequired',
+        'Add at least one operating area': 'operatingAreaRequired',
+        'A pending or approved volunteer application already exists': 'applicationAlreadyExists',
+        'A pending volunteer application already exists': 'applicationAlreadyExists',
+      }[submitError.message];
+      setFormError(
+        errorKey
+          ? t(`volunteers:errors.${errorKey}`)
+          : submitError.message ?? t('volunteers:applicationSubmitFailed'),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -218,9 +233,27 @@ const VolunteerPage = () => {
     );
   }
 
-  const isApproved = user?.volunteerStatus === 'approved';
-  const isPending = user?.volunteerStatus === 'pending';
-  const isRejected = user?.volunteerStatus === 'rejected';
+  const isApproved =
+    user?.volunteerStatus === 'approved' ||
+    latestApplication?.status === 'approved';
+  const isPending =
+    user?.volunteerStatus === 'pending' ||
+    latestApplication?.status === 'pending';
+  const isRejected =
+    user?.volunteerStatus === 'rejected' ||
+    latestApplication?.status === 'rejected';
+  const skillSuggestions = SKILLS.map((value) => ({
+    value,
+    label: t(`volunteers:skillOptions.${value.toLowerCase().replaceAll(' ', '_')}`, {
+      defaultValue: value,
+    }),
+  }));
+  const assistanceSuggestions = ASSISTANCE_TYPES.map((value) => ({
+    value,
+    label: t(`volunteers:assistanceOptions.${value.toLowerCase().replaceAll(' ', '_')}`, {
+      defaultValue: value,
+    }),
+  }));
 
   return (
     <motion.main
@@ -305,6 +338,9 @@ const VolunteerPage = () => {
               <p className="mt-1 text-sm leading-6 text-cloud-grey">
                 {t('volunteers:applicationReviewDescription')}
               </p>
+              <p className="mt-2 text-sm font-medium text-amber-100">
+                {t('common:status.pending')}
+              </p>
               <p className="mt-2 text-xs text-cloud-grey">
                 {t('volunteers:submittedAt', { date: formatDate(latestApplication?.submittedAt) })}
               </p>
@@ -359,51 +395,28 @@ const VolunteerPage = () => {
             className="space-y-6"
           >
             <div className="grid gap-5 sm:grid-cols-2">
-              <fieldset>
-                <legend className="mb-2 text-sm font-medium text-fog-silver">
-                  {t('volunteers:skills')}
-                </legend>
-                <div className="grid grid-cols-2 gap-2">
-                  {SKILLS.map((skill) => (
-                    <label
-                      key={skill}
-                      className="flex min-h-10 items-center gap-2 rounded-xl border border-rain-mist/15 bg-storm-navy/25 px-3 py-2 text-xs text-cloud-grey"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={form.skills.includes(skill)}
-                        disabled={isPending}
-                        onChange={() => toggleOption('skills', skill)}
-                        className="accent-sky-300"
-                      />
-                      {t(`volunteers:skillOptions.${skill.toLowerCase().replaceAll(' ', '_')}`, { defaultValue: skill })}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-
-              <fieldset>
-                <legend className="mb-2 text-sm font-medium text-fog-silver">
-                  {t('volunteers:assistanceTypes')}
-                </legend>
-                <div className="grid grid-cols-2 gap-2">
-                  {ASSISTANCE_TYPES.map((type) => (
-                    <label
-                      key={type}
-                      className="flex min-h-10 items-center gap-2 rounded-xl border border-rain-mist/15 bg-storm-navy/25 px-3 py-2 text-xs text-cloud-grey"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={form.assistanceTypes.includes(type)}
-                        disabled={isPending}
-                        onChange={() => toggleOption('assistanceTypes', type)}
-                        className="accent-sky-300"
-                      />
-                      {t(`volunteers:assistanceOptions.${type.toLowerCase().replaceAll(' ', '_')}`, { defaultValue: type })}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
+              <MultiValueInput
+                label={t('volunteers:skills')}
+                values={form.skills}
+                suggestions={skillSuggestions}
+                disabled={isPending}
+                onChange={(skills) => {
+                  setFormEdits((current) => ({ ...current, skills }));
+                  setFormError('');
+                  setSuccessMessage('');
+                }}
+              />
+              <MultiValueInput
+                label={t('volunteers:assistanceTypes')}
+                values={form.assistanceTypes}
+                suggestions={assistanceSuggestions}
+                disabled={isPending}
+                onChange={(assistanceTypes) => {
+                  setFormEdits((current) => ({ ...current, assistanceTypes }));
+                  setFormError('');
+                  setSuccessMessage('');
+                }}
+              />
             </div>
 
             <Input

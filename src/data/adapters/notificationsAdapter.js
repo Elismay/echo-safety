@@ -281,3 +281,28 @@ export const deleteNotificationsByIds = async (notificationIds) => {
   if (removedCount > 0) writeNotifications(updated);
   return removedCount;
 };
+
+export const deleteNotificationForRecipient = async (
+  notificationId,
+  recipientId,
+) => {
+  if (typeof notificationId !== 'string' || !notificationId.trim()) {
+    throw new Error('Invalid notification ID');
+  }
+
+  const numericRecipientId = Number(recipientId);
+  if (!Number.isInteger(numericRecipientId)) {
+    throw new Error('Invalid notification recipient ID');
+  }
+
+  const current = readNotifications().data;
+  const updated = current.filter(
+    (notification) =>
+      notification.id !== notificationId ||
+      getRecipientId(notification) !== numericRecipientId,
+  );
+  const removed = updated.length !== current.length;
+
+  if (removed) writeNotifications(updated);
+  return removed;
+};

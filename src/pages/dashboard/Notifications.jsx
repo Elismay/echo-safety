@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Bell, CheckCheck, Circle, Clock3, MapPin } from 'lucide-react';
+import { Bell, CheckCheck, Circle, Clock3, MapPin, Trash2 } from 'lucide-react';
 import { useNotifications } from '../../context/notificationsContext';
 import { useIncidents } from '../../context/incidentsContext';
 import Alert from '../../components/common/Alert';
@@ -31,6 +31,8 @@ const Notifications = () => {
   const { getById } = useIncidents();
   const [openedNotification, setOpenedNotification] = useState(null);
   const [interactionError, setInteractionError] = useState(null);
+  const [removalError, setRemovalError] = useState(null);
+  const [removingNotificationId, setRemovingNotificationId] = useState(null);
   const handledNotificationId = useRef(null);
   const {
     notifications,
@@ -38,6 +40,7 @@ const Notifications = () => {
     isLoading,
     error,
     markRead,
+    removeNotification,
     markAllRead,
   } = useNotifications();
   const openedSeverityStyles = openedNotification
@@ -197,6 +200,20 @@ const Notifications = () => {
     }
   };
 
+  const handleNotificationRemoval = async (notification) => {
+    setRemovalError(null);
+    setRemovingNotificationId(notification.id);
+
+    try {
+      const removed = await removeNotification(notification.id);
+      if (!removed) setRemovalError(t('notifications:unavailable'));
+    } catch (err) {
+      setRemovalError(err.message ?? t('notifications:removeFailed'));
+    } finally {
+      setRemovingNotificationId(null);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex min-h-[420px] items-center justify-center">
@@ -259,6 +276,12 @@ const Notifications = () => {
         </Alert>
       )}
 
+      {removalError && (
+        <Alert type="error" title={t('notifications:removeFailed')}>
+          {removalError}
+        </Alert>
+      )}
+
       {notifications.length === 0 ? (
         <EmptyState
           title={t('notifications:emptyTitle')}
@@ -287,69 +310,85 @@ const Notifications = () => {
                   layout={!shouldReduceMotion}
                   initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
+                  exit={shouldReduceMotion ? undefined : { opacity: 0 }}
                   className={`rounded-[20px] border p-4 backdrop-blur-xl transition-colors ${surface} ${
                     !notification.isRead
                       ? 'shadow-[0_14px_34px_rgba(6,20,35,0.16)]'
                       : ''
                   }`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => handleNotificationClick(notification)}
-                    className="flex w-full items-start gap-3 text-left"
-                  >
-                    <div className="mt-1 shrink-0">
-                      {notification.isRead ? (
-                        <Circle className="h-3 w-3 text-cloud-grey" />
-                      ) : (
-                        <span className="block h-2.5 w-2.5 rounded-full bg-rain-mist" />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span
-                            aria-hidden="true"
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
-                              severityStyles?.iconContainer ??
-                              presentation.iconContainer
-                            }`}
-                          >
-                            <NotificationIcon
-                              className={`h-4 w-4 ${
-                                severityStyles?.iconColor ??
-                                presentation.iconColor
-                              }`}
-                            />
-                          </span>
-                          <h2 className="font-semibold text-fog-silver">
-                            {getNotificationTitle(notification)}
-                          </h2>
-                        </div>
-                        {severityStyles && (
-                          <span
-                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${severityStyles.badge}`}
-                          >
-                            <SeverityIcon className="h-3.5 w-3.5" />
-                            {t('notifications:severityBadge', {
-                              severity: getSeverityLabel(getNotificationSeverity(notification)),
-                            })}
-                          </span>
+                  <div className="flex items-start gap-3">
+                    <button
+                      type="button"
+                      onClick={() => handleNotificationClick(notification)}
+                      className="flex min-w-0 flex-1 items-start gap-3 text-left"
+                    >
+                      <div className="mt-1 shrink-0">
+                        {notification.isRead ? (
+                          <Circle className="h-3 w-3 text-cloud-grey" />
+                        ) : (
+                          <span className="block h-2.5 w-2.5 rounded-full bg-rain-mist" />
                         )}
                       </div>
-                      <p
-                        className={`mt-1 text-sm leading-6 ${
-                          severityStyles ? 'text-fog-silver' : 'text-cloud-grey'
-                        }`}
-                      >
-                        {getNotificationMessage(notification)}
-                      </p>
-                      <p className="mt-2 flex items-center gap-1.5 text-xs text-cloud-grey">
-                        <Clock3 className="h-3.5 w-3.5" />
-                        {formatTimestamp(notification.createdAt)}
-                      </p>
-                    </div>
-                  </button>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span
+                              aria-hidden="true"
+                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                                severityStyles?.iconContainer ??
+                                presentation.iconContainer
+                              }`}
+                            >
+                              <NotificationIcon
+                                className={`h-4 w-4 ${
+                                  severityStyles?.iconColor ??
+                                  presentation.iconColor
+                                }`}
+                              />
+                            </span>
+                            <h2 className="font-semibold text-fog-silver">
+                              {getNotificationTitle(notification)}
+                            </h2>
+                          </div>
+                          {severityStyles && (
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${severityStyles.badge}`}
+                            >
+                              <SeverityIcon className="h-3.5 w-3.5" />
+                              {t('notifications:severityBadge', {
+                                severity: getSeverityLabel(getNotificationSeverity(notification)),
+                              })}
+                            </span>
+                          )}
+                        </div>
+                        <p
+                          className={`mt-1 text-sm leading-6 ${
+                            severityStyles ? 'text-fog-silver' : 'text-cloud-grey'
+                          }`}
+                        >
+                          {getNotificationMessage(notification)}
+                        </p>
+                        <p className="mt-2 flex items-center gap-1.5 text-xs text-cloud-grey">
+                          <Clock3 className="h-3.5 w-3.5" />
+                          {formatTimestamp(notification.createdAt)}
+                        </p>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNotificationRemoval(notification)}
+                      disabled={removingNotificationId === notification.id}
+                      className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-red-300/20 px-3 py-2 text-xs font-medium text-red-200 transition-colors hover:bg-red-400/15 hover:text-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rain-mist disabled:cursor-not-allowed disabled:opacity-50"
+                      aria-label={t('notifications:removeNotification', {
+                        title: getNotificationTitle(notification),
+                      })}
+                      title={t('notifications:remove')}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      {t('notifications:remove')}
+                    </button>
+                  </div>
                 </motion.article>
               );
             })}

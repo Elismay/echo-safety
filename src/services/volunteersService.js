@@ -99,7 +99,13 @@ const normalizeList = (value, label, maxItems = 30) => {
     }
     return item.trim().slice(0, 120);
   });
-  return [...new Set(values)];
+  const seen = new Set();
+  return values.filter((item) => {
+    const key = item.toLocaleLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 };
 
 const normalizeProfileSnapshot = (data) => {

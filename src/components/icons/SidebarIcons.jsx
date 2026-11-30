@@ -18,6 +18,25 @@ export function DashboardIcon({ className }) {
   );
 }
 
+export function HomeIcon({ className }) {
+  return (
+    <svg
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        d="M3 10.5L12 3l9 7.5M5 9v11h14V9M9 20v-6h6v6"
+      />
+    </svg>
+  );
+}
+
 export function ReportsIcon({ className }) {
   return (
     <svg

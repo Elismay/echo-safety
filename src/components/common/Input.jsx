@@ -10,6 +10,7 @@ const Input = ({
   onChange,
   placeholder,
   disabled = false,
+  showPasswordToggle = true,
   className = '',
   inputClassName = '',
   id,
@@ -19,7 +20,8 @@ const Input = ({
   const inputId = id || name;
   const [showPassword, setShowPassword] = useState(false);
   const isPassword = type === 'password';
-  const inputType = isPassword && showPassword ? 'text' : type;
+  const hasPasswordToggle = isPassword && showPasswordToggle;
+  const inputType = hasPasswordToggle && showPassword ? 'text' : type;
 
   return (
     <div className={className}>
@@ -28,7 +30,7 @@ const Input = ({
           {label}
         </label>
       )}
-      <div className={isPassword ? 'relative' : undefined}>
+      <div className={hasPasswordToggle ? 'relative' : undefined}>
         <input
           ref={ref}
           type={inputType}
@@ -38,12 +40,12 @@ const Input = ({
           onChange={onChange}
           placeholder={placeholder}
           disabled={disabled}
-          className={`input ${isPassword ? 'pr-12' : ''} ${inputClassName}`.trim()}
+          className={`input ${hasPasswordToggle ? 'pr-12' : ''} ${inputClassName}`.trim()}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${inputId}-error` : undefined}
           {...props}
         />
-        {isPassword && (
+        {hasPasswordToggle && (
           <button
             type="button"
             onMouseDown={(event) => event.preventDefault()}

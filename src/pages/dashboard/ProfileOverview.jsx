@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { useAuth } from "../../hooks/useAuth";
 import { useIncidents } from "../../context/incidentsContext";
 import { useNotifications } from "../../context/notificationsContext";
+import { useVolunteers } from "../../context/volunteersContext";
 import Spinner from "../../components/common/Spinner";
 import Alert from "../../components/common/Alert";
 import Card from "../../components/common/Card";
@@ -14,8 +15,11 @@ import {
   BadgeCheck,
   Bell,
   CalendarDays,
+  CheckCircle2,
   Clock3,
+  FileCheck2,
   FileText,
+  HeartHandshake,
   Mail,
 } from "lucide-react";
 import {
@@ -38,6 +42,7 @@ import {
   ResponsiveContainer,
   Legend,
 } from "recharts";
+import { useTranslation } from "react-i18next";
 
 const statusConfig = {
   Pending: { label: "Pending", color: "#38bdf8" },
@@ -89,6 +94,7 @@ const CountUpNumber = ({
   duration = STAT_ANIMATION_DURATION_MS,
   delay = 0,
 }) => {
+  const { i18n } = useTranslation();
   const safeTarget = Number.isFinite(targetValue) ? targetValue : 0;
   const [displayValue, setDisplayValue] = useState(0);
   const currentValueRef = useRef(0);
@@ -163,13 +169,14 @@ const CountUpNumber = ({
   }, [safeTarget, isVisible, prefersReducedMotion, duration, delay]);
 
   if (prefersReducedMotion) {
-    return <>{safeTarget}</>;
+    return <>{safeTarget.toLocaleString(i18n.resolvedLanguage)}</>;
   }
 
-  return <>{isVisible ? displayValue : 0}</>;
+  return <>{(isVisible ? displayValue : 0).toLocaleString(i18n.resolvedLanguage)}</>;
 };
 
 const ProfileOverview = () => {
+  const { t, i18n } = useTranslation(["common", "volunteers", "notifications", "reports"]);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -194,6 +201,12 @@ const ProfileOverview = () => {
     isLoading: notificationsLoading,
     markRead,
   } = useNotifications();
+  const {
+    applications,
+    offers,
+    assignments,
+    isLoading: volunteersLoading,
+  } = useVolunteers();
 
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(user?.name ?? "");
@@ -266,8 +279,50 @@ const ProfileOverview = () => {
       return [];
     }
 
-    return incidents.filter((incident) => incident.reporterId === user.id);
+    return incidents.filter(
+      (incident) => Number(incident.reporterId) === Number(user.id),
+    );
   }, [incidents, user]);
+  const latestVolunteerApplication = useMemo(
+    () =>
+      applications
+        .filter((application) => Number(application.userId) === Number(user?.id))
+        .sort(
+          (a, b) =>
+            new Date(b.submittedAt ?? 0).getTime() -
+            new Date(a.submittedAt ?? 0).getTime(),
+        )[0] ?? null,
+    [applications, user?.id],
+  );
+  const volunteerStatus =
+    latestVolunteerApplication?.status ?? user?.volunteerStatus ?? null;
+  const userOffers = useMemo(
+    () => offers.filter((offer) => Number(offer.volunteerId) === Number(user?.id)),
+    [offers, user?.id],
+  );
+  const userAssignments = useMemo(
+    () =>
+      assignments.filter(
+        (assignment) => Number(assignment.volunteerId) === Number(user?.id),
+      ),
+    [assignments, user?.id],
+  );
+  const volunteerStats = useMemo(
+    () => ({
+      offers: userOffers.length,
+      acceptedOffers: userOffers.filter((offer) => offer.status === "accepted").length,
+      assignments: userAssignments.length,
+      activeAssignments: userAssignments.filter((assignment) =>
+        ["assigned", "accepted", "in_progress", "completion_pending", "needs_review"].includes(
+          assignment.status,
+        ),
+      ).length,
+      completedTasks: userAssignments.filter(
+        (assignment) => assignment.status === "completed",
+      ).length,
+    }),
+    [userOffers, userAssignments],
+  );
 
   const uniqueImageIds = useMemo(() => {
     return Array.from(
@@ -357,12 +412,15 @@ const ProfileOverview = () => {
     });
 
     return Object.entries(counts).map(([status, count]) => ({
-      name: statusConfig[status]?.label ?? status,
+      name:
+        t(`common:status.${String(status).toLowerCase().replaceAll(" ", "_")}`, {
+          defaultValue: statusConfig[status]?.label ?? status,
+        }),
       value: count,
       color: statusConfig[status]?.color ?? "#0ea5e9",
       status,
     }));
-  }, [userIncidents]);
+  }, [t, userIncidents]);
 
   const reportsPerMonth = useMemo(() => {
     const months = [];
@@ -372,7 +430,7 @@ const ProfileOverview = () => {
       const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
 
       months.push({
-        month: date.toLocaleDateString("en-US", {
+        month: date.toLocaleDateString(i18n.resolvedLanguage, {
           month: "short",
           year: "2-digit",
         }),
@@ -402,7 +460,7 @@ const ProfileOverview = () => {
     });
 
     return months;
-  }, [userIncidents]);
+  }, [i18n.resolvedLanguage, userIncidents]);
 
   const sortedReports = useMemo(() => {
     return [...userIncidents].sort(
@@ -417,7 +475,7 @@ const ProfileOverview = () => {
   const joinedDate = user?.createdAt ? new Date(user.createdAt) : null;
   const formattedJoinedDate =
     joinedDate && !Number.isNaN(joinedDate.getTime())
-      ? joinedDate.toLocaleDateString(undefined, {
+      ? joinedDate.toLocaleDateString(i18n.resolvedLanguage, {
           month: "long",
           year: "numeric",
         })
@@ -428,7 +486,7 @@ const ProfileOverview = () => {
       event.preventDefault();
 
       if (!user?.id) {
-        setSaveError("User session is unavailable");
+        setSaveError(t("common:profile.sessionUnavailable"));
         return;
       }
 
@@ -440,7 +498,7 @@ const ProfileOverview = () => {
       const trimmedName = editName.trim();
 
       if (!trimmedName) {
-        setSaveError("Name cannot be empty");
+        setSaveError(t("common:profile.nameRequired"));
         setIsSaving(false);
         return;
       }
@@ -459,15 +517,15 @@ const ProfileOverview = () => {
             saveSuccessTimeoutRef.current = null;
           }, SAVE_SUCCESS_TIMEOUT_MS);
         } else {
-          setSaveError(result?.error ?? "Failed to update profile");
+          setSaveError(result?.error ?? t("common:profile.saveFailed"));
         }
       } catch (err) {
-        setSaveError(err?.message ?? "Failed to update profile");
+        setSaveError(err?.message ?? t("common:profile.saveFailed"));
       } finally {
         setIsSaving(false);
       }
     },
-    [clearSaveSuccessTimeout, editName, updateUser, user]
+    [clearSaveSuccessTimeout, editName, t, updateUser, user]
   );
 
   const handleStartEditing = useCallback(() => {
@@ -520,7 +578,7 @@ const ProfileOverview = () => {
       );
     } catch (err) {
       setNotificationActionError(
-        err.message ?? "Unable to open this notification.",
+        err.message ?? t("common:profile.notificationOpenFailed"),
       );
     }
   };
@@ -530,43 +588,39 @@ const ProfileOverview = () => {
       return "";
     }
 
-    if (user.role === "admin") {
-      return "Administrator";
-    }
+    if (user.role === "admin") return t("common:role.admin");
 
-    if (user.volunteerStatus === "approved") {
-      return "Volunteer";
-    }
-
-    return "User";
-  }, [user]);
+    return volunteerStatus === "approved"
+      ? t("common:role.volunteer")
+      : t("common:role.user");
+  }, [t, user, volunteerStatus]);
 
   const getVolunteerStatusLabel = useCallback(() => {
     if (!user) {
-      return "Not Applied";
+      return t("volunteers:status.notApplied");
     }
 
-    switch (user.volunteerStatus) {
+    switch (volunteerStatus) {
       case "approved":
-        return "Approved Volunteer";
+        return t("volunteers:status.approvedVolunteer");
 
       case "pending":
-        return "Application Pending";
+        return t("volunteers:status.applicationPending");
 
       case "rejected":
-        return "Application Rejected";
+        return t("volunteers:status.applicationRejected");
 
       default:
-        return "Not Applied";
+        return t("volunteers:status.notApplied");
     }
-  }, [user]);
+  }, [t, user, volunteerStatus]);
 
   const getVolunteerStatusVariant = useCallback(() => {
     if (!user) {
       return "pending";
     }
 
-    switch (user.volunteerStatus) {
+    switch (volunteerStatus) {
       case "approved":
         return "resolved";
 
@@ -579,7 +633,7 @@ const ProfileOverview = () => {
       default:
         return "pending";
     }
-  }, [user]);
+  }, [user, volunteerStatus]);
 
   const reportCount = sortedReports.length;
 
@@ -602,7 +656,7 @@ const ProfileOverview = () => {
         </header>
 
         <div className="glass-surface rounded-xl border border-rain-mist/30 h-[500px] flex items-center justify-center">
-          <Spinner size="lg" label="Loading profile..." />
+          <Spinner size="lg" label={t("common:profile.loadingProfile")} />
         </div>
       </div>
     );
@@ -612,10 +666,10 @@ const ProfileOverview = () => {
     return (
       <div className="space-y-6 max-w-4xl mx-auto">
         <header>
-          <h1 className="text-2xl font-semibold text-fog-silver">Profile</h1>
+          <h1 className="text-2xl font-semibold text-fog-silver">{t("common:profile.title")}</h1>
 
           <p className="mt-1 text-cloud-grey">
-            Sign in to view your profile and reports
+            {t("common:profile.signInPrompt")}
           </p>
         </header>
 
@@ -638,15 +692,15 @@ const ProfileOverview = () => {
           </div>
 
           <h2 className="text-lg font-medium text-fog-silver mb-2">
-            Not Signed In
+            {t("common:profile.notSignedIn")}
           </h2>
 
           <p className="text-cloud-grey mb-6">
-            Please sign in to access your profile and submitted reports.
+            {t("common:profile.signInDescription")}
           </p>
 
           <Button variant="primary" onClick={() => navigate("/login")}>
-            Sign In
+            {t("common:auth.signIn")}
           </Button>
         </Card>
       </div>
@@ -657,21 +711,21 @@ const ProfileOverview = () => {
     return (
       <div className="space-y-6 max-w-4xl mx-auto">
         <header>
-          <h1 className="text-2xl font-semibold text-fog-silver">Profile</h1>
+          <h1 className="text-2xl font-semibold text-fog-silver">{t("common:profile.title")}</h1>
 
           <p className="mt-1 text-cloud-grey">
-            Your account overview and submitted reports
+            {t("common:profile.accountOverview")}
           </p>
         </header>
 
         <Card className="glass-surface border border-rain-mist/30 p-6">
-          <Alert type="error" title="Failed to Load Reports">
+          <Alert type="error" title={t("common:profile.loadReportsFailed")}>
             {typeof incidentsError === "string"
               ? incidentsError
-              : "An unexpected error occurred while loading reports."}
+              : t("common:profile.unexpectedReportError")}
 
             <Button variant="secondary" onClick={refresh} className="mt-3">
-              Retry
+              {t("common:actions.retry")}
             </Button>
           </Alert>
         </Card>
@@ -682,9 +736,9 @@ const ProfileOverview = () => {
   return (
     <div className="mx-auto max-w-[1680px] space-y-6">
       <header className="flex flex-col gap-1">
-        <p className="text-sm font-medium text-rain-mist">Account space</p>
+        <p className="text-sm font-medium text-rain-mist">{t("common:profile.accountSpace")}</p>
         <h1 className="text-2xl font-semibold tracking-tight text-fog-silver">
-          Your profile
+          {t("common:profile.yourProfile")}
         </h1>
       </header>
 
@@ -707,7 +761,7 @@ const ProfileOverview = () => {
                     variant="ghost"
                     onClick={handleStartEditing}
                     className="absolute -bottom-2 -right-2 p-1.5 rounded-full glass-surface-strong border border-rain-mist/30 hover:bg-white/10 transition-colors"
-                    aria-label="Edit profile"
+                    aria-label={t("common:profile.editProfile")}
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -721,7 +775,7 @@ const ProfileOverview = () => {
                   <form onSubmit={handleSaveProfile} className="space-y-4 w-full">
                     <div>
                       <label htmlFor="profile-name" className="label">
-                        Full Name
+                        {t("common:auth.fullName")}
                       </label>
 
                       <Input
@@ -744,7 +798,7 @@ const ProfileOverview = () => {
                         disabled={isSaving}
                         className="flex-1"
                       >
-                        {isSaving ? "Saving..." : "Save Changes"}
+                        {isSaving ? t("common:actions.loading") : t("common:actions.save")}
                       </Button>
 
                       <Button
@@ -754,7 +808,7 @@ const ProfileOverview = () => {
                         disabled={isSaving}
                         className="flex-1"
                       >
-                        Cancel
+                        {t("common:actions.cancel")}
                       </Button>
                     </div>
                   </form>
@@ -787,7 +841,7 @@ const ProfileOverview = () => {
                     {formattedJoinedDate && (
                       <p className="mt-2 flex items-center justify-center gap-2 text-xs text-cloud-grey sm:justify-start 2xl:justify-center">
                         <CalendarDays className="h-3.5 w-3.5 text-rain-mist" />
-                        Member since {formattedJoinedDate}
+                        {t("common:profile.memberSince", { date: formattedJoinedDate })}
                       </p>
                     )}
 
@@ -800,7 +854,7 @@ const ProfileOverview = () => {
                             </svg>
                           </div>
                           <div>
-                            <p className="text-xs text-cloud-grey uppercase tracking-wider">Volunteer Status</p>
+                            <p className="text-xs text-cloud-grey">{t("volunteers:availabilityStatus")}</p>
                             <p className="text-sm font-medium text-fog-silver">{getVolunteerStatusLabel()}</p>
                           </div>
                         </div>
@@ -840,16 +894,15 @@ const ProfileOverview = () => {
                         </Badge>
                       </div>
 
-                      {user.volunteerStatus !== "approved" &&
-                        user.volunteerStatus !== "pending" &&
-                        user.role !== "admin" && (
-                          <Button
-                            variant="ghost"
-                            onClick={() => navigate("/volunteers")}
-                            className="w-full sm:w-auto mt-3 sm:mt-0"
-                          >
-                            Apply to Volunteer
-                          </Button>
+                        {user.role !== "admin" && (
+                      <Link
+                        to="/volunteers"
+                        className="mt-3 inline-flex w-full items-center justify-center rounded-xl border border-rain-mist/20 px-3 py-2 text-sm text-rain-mist transition-colors hover:bg-rain-blue/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rain-mist sm:w-auto"
+                      >
+                        {volunteerStatus
+                          ? t("volunteers:applicationStatusLink")
+                          : t("volunteers:becomeVolunteer")}
+                      </Link>
                         )}
                     </div>
                   </>
@@ -863,13 +916,13 @@ const ProfileOverview = () => {
       {/* Main Content Card */}
       <Card className="min-w-0 space-y-6 rounded-[24px] border border-rain-mist/20 bg-[#163047]/78 p-5 shadow-[0_22px_55px_rgba(6,20,35,0.18)] backdrop-blur-2xl sm:p-6">
         {saveSuccess && (
-          <Alert type="success" title="Profile Updated">
-            Your profile has been successfully updated.
+          <Alert type="success" title={t("common:profile.profileUpdated")}>
+            {t("common:profile.profileUpdatedDescription")}
           </Alert>
         )}
 
         {saveError && (
-          <Alert type="error" title="Update Failed">
+          <Alert type="error" title={t("common:profile.updateFailed")}>
             {saveError}
           </Alert>
         )}
@@ -878,10 +931,10 @@ const ProfileOverview = () => {
         <div
           className="grid grid-cols-3 gap-4"
           role="region"
-          aria-label="Profile statistics"
+          aria-label={t("common:profile.profileStatistics")}
         >
           <StatCard
-            label="Total Reports"
+            label={t("common:profile.totalReports")}
             value={reportCount}
             icon={FileText}
             accentColor="text-sky-200"
@@ -892,7 +945,7 @@ const ProfileOverview = () => {
             delay={0}
           />
           <StatCard
-            label="Pending Review"
+            label={t("common:profile.pendingReview")}
             value={pendingCount}
             icon={Clock3}
             accentColor="text-amber-200"
@@ -903,7 +956,7 @@ const ProfileOverview = () => {
             delay={100}
           />
           <StatCard
-            label="Resolved"
+            label={t("common:status.resolved")}
             value={resolvedCount}
             icon={BadgeCheck}
             accentColor="text-cyan-200"
@@ -914,6 +967,39 @@ const ProfileOverview = () => {
             delay={200}
           />
         </div>
+
+        {volunteerStatus === "approved" && (
+          <section
+            className="space-y-3"
+            aria-label={t("common:profile.volunteerStatistics")}
+          >
+            <h2 className="text-lg font-semibold text-fog-silver">
+              {t("common:profile.volunteerStatistics")}
+            </h2>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+              {[
+                ["totalOffers", volunteerStats.offers, HeartHandshake],
+                ["acceptedOffers", volunteerStats.acceptedOffers, BadgeCheck],
+                ["totalAssignments", volunteerStats.assignments, FileCheck2],
+                ["activeAssignments", volunteerStats.activeAssignments, Clock3],
+                ["completedTasks", volunteerStats.completedTasks, CheckCircle2],
+              ].map(([labelKey, value, Icon], index) => (
+                <StatCard
+                  key={labelKey}
+                  label={t(`common:profile.${labelKey}`)}
+                  value={value}
+                  icon={Icon}
+                  accentColor="text-sky-200"
+                  iconStyle="border-sky-200/25 bg-sky-300/10 text-sky-200"
+                  glowStyle="bg-sky-300/10"
+                  isVisible={isStatsVisible && !volunteersLoading}
+                  prefersReducedMotion={prefersReducedMotion}
+                  delay={index * 70}
+                />
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Charts Panel - Merged into single glass surface */}
         {(statusDistribution.length > 0 ||
@@ -927,7 +1013,7 @@ const ProfileOverview = () => {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
                   </svg>
-                  Status Distribution
+                  {t("common:profile.statusDistribution")}
                 </h3>
 
                 <div className="h-72" style={{ minHeight: "280px" }}>
@@ -979,7 +1065,7 @@ const ProfileOverview = () => {
                   <svg className="w-5 h-5 text-rain-mist" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                   </svg>
-                  Reports Per Month
+                  {t("common:profile.reportsPerMonth")}
                 </h3>
 
                 <div className="h-72" style={{ minHeight: "280px" }}>
@@ -1017,7 +1103,7 @@ const ProfileOverview = () => {
 
                       <Bar
                         dataKey="count"
-                        name="Reports"
+                        name={t("common:profile.reportsLabel")}
                         fill={
                           `url(#barGradient)`
                         }
@@ -1061,9 +1147,9 @@ const ProfileOverview = () => {
                 d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
               />
             </svg>
-            <h3 className="text-lg font-medium text-fog-silver mb-2">No Data Yet</h3>
+            <h3 className="text-lg font-medium text-fog-silver mb-2">{t("common:state.noData")}</h3>
             <p className="text-cloud-grey">
-              Submit your first incident report to see statistics and charts.
+              {t("common:profile.submitFirstReport")}
             </p>
           </div>
         )}
@@ -1076,11 +1162,13 @@ const ProfileOverview = () => {
               <Bell className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="font-semibold text-fog-silver">Notifications</h2>
+              <h2 className="font-semibold text-fog-silver">{t("notifications:title")}</h2>
               <p className="mt-1 text-xs text-cloud-grey">
                 {unreadCount
-                  ? `${unreadCount} unread`
-                  : "You're up to date"}
+                  ? t("common:profile.unreadCount", {
+                      count: new Intl.NumberFormat(i18n.resolvedLanguage).format(unreadCount),
+                    })
+                  : t("common:profile.upToDate")}
               </p>
             </div>
           </div>
@@ -1088,19 +1176,19 @@ const ProfileOverview = () => {
             to="/notifications"
             className="shrink-0 rounded-lg border border-rain-mist/20 px-3 py-1.5 text-xs font-medium text-rain-mist transition-colors hover:bg-rain-blue/20 hover:text-fog-silver focus-visible:outline-2 focus-visible:outline-rain-mist"
           >
-            View all
+            {t("common:profile.viewAll")}
           </Link>
         </div>
 
         {notificationActionError && (
-          <Alert type="error" className="m-4" title="Notification unavailable">
+          <Alert type="error" className="m-4" title={t("notifications:unavailable")}>
             {notificationActionError}
           </Alert>
         )}
 
         <div className="space-y-2 p-3">
           {notificationsLoading ? (
-            <div className="space-y-2 p-2" aria-label="Loading notifications">
+            <div className="space-y-2 p-2" aria-label={t("common:profile.loadingNotifications")}>
               <div className="h-20 animate-pulse rounded-2xl bg-rain-blue/15" />
               <div className="h-20 animate-pulse rounded-2xl bg-rain-blue/10" />
             </div>
@@ -1108,10 +1196,10 @@ const ProfileOverview = () => {
             <div className="rounded-2xl border border-dashed border-rain-mist/20 px-4 py-10 text-center">
               <Bell className="mx-auto h-7 w-7 text-rain-mist/70" />
               <p className="mt-3 text-sm font-medium text-fog-silver">
-                No notifications yet
+                {t("common:profile.noNotifications")}
               </p>
               <p className="mt-1 text-xs leading-5 text-cloud-grey">
-                Report updates will show up here.
+                {t("common:profile.reportUpdates")}
               </p>
             </div>
           ) : (
@@ -1129,8 +1217,8 @@ const ProfileOverview = () => {
                   ? "border-rain-mist/10 bg-[#102A40]/45 hover:border-rain-mist/25 hover:bg-rain-blue/15"
                   : "border-rain-mist/25 bg-rain-blue/18 shadow-[inset_0_0_20px_rgba(169,197,216,0.04)] hover:bg-rain-blue/25");
               const timestamp = Number.isNaN(createdAt.getTime())
-                ? "Unknown date"
-                : createdAt.toLocaleDateString(undefined, {
+                ? t("common:profile.unknownDate")
+                : createdAt.toLocaleDateString(i18n.resolvedLanguage, {
                     month: "short",
                     day: "numeric",
                   });
@@ -1162,14 +1250,18 @@ const ProfileOverview = () => {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-start justify-between gap-2">
                       <span className="block text-sm font-medium leading-5 text-fog-silver">
-                        {notification.title}
+                        {t(`notifications:eventTitles.${notification.type}`, {
+                          defaultValue: notification.title,
+                        })}
                       </span>
                       {severityStyles && (
                         <span
                           className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${severityStyles.badge}`}
                         >
                           <SeverityIcon className="h-3 w-3" />
-                          {getNotificationSeverity(notification)}
+                          {t(`common:severity.${String(getNotificationSeverity(notification)).toLowerCase()}`, {
+                            defaultValue: getNotificationSeverity(notification),
+                          })}
                         </span>
                       )}
                     </span>
@@ -1199,7 +1291,7 @@ const ProfileOverview = () => {
             <svg className="w-6 h-6 text-rain-mist" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
-            My Reports
+            {t("common:profile.myReports")}
           </h2>
 
           {reportCount > 0 && (
@@ -1211,7 +1303,7 @@ const ProfileOverview = () => {
               <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
               </svg>
-              Create New Report
+              {t("common:profile.createNewReport")}
             </Button>
           )}
         </header>
@@ -1236,11 +1328,11 @@ const ProfileOverview = () => {
             </div>
 
             <h3 className="text-lg font-medium text-fog-silver mb-2">
-              No Reports Yet
+              {t("common:profile.noReportsYet")}
             </h3>
 
             <p className="text-cloud-grey mb-6">
-              You haven't submitted any incident reports.
+              {t("common:profile.noReportsDescription")}
             </p>
 
             <Button
@@ -1250,7 +1342,7 @@ const ProfileOverview = () => {
               <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
               </svg>
-              Create Your First Report
+              {t("common:profile.createFirstReport")}
             </Button>
           </Card>
         ) : (
@@ -1368,7 +1460,15 @@ const ReportCard = ({
   prefersReducedMotion,
   detailNavigationState,
 }) => {
+  const { t, i18n } = useTranslation(["common", "reports"]);
   const status = incident.status ?? "Pending";
+  const statusLabel = t(
+    `common:status.${String(status).toLowerCase().replaceAll(" ", "_")}`,
+    { defaultValue: statusConfig[status]?.label ?? status },
+  );
+  const typeLabel = t(`reports:types.${incident.type}`, {
+    defaultValue: t("common:profile.unknownType"),
+  });
 
   return (
     <Link
@@ -1390,7 +1490,7 @@ const ReportCard = ({
         {firstImageUrl ? (
           <img
             src={firstImageUrl}
-            alt={incident.title ?? "Incident"}
+            alt={incident.title ?? t("common:profile.unknownIncident")}
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
             loading="lazy"
           />
@@ -1406,16 +1506,14 @@ const ReportCard = ({
         <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full glass-surface-strong border border-rain-mist/30 text-xs font-medium text-fog-silver">
           <span className={`w-2 h-2 rounded-full ${typeColorClass}`} aria-hidden="true" />
           <span className="capitalize hidden sm:inline">
-            {incident.type
-              ? incident.type.charAt(0).toUpperCase() + incident.type.slice(1).replace("-", " ")
-              : "Unknown"}
+            {typeLabel}
           </span>
         </div>
 
         {/* Status badge overlay */}
         <div className="absolute top-3 right-3">
           <Badge variant={status.toLowerCase()} className="text-xs">
-            {config.label}
+            {statusLabel}
           </Badge>
         </div>
 
@@ -1426,7 +1524,7 @@ const ReportCard = ({
       {/* Content Area */}
       <div className="flex flex-col flex-1 p-4">
         <h3 className="text-lg font-semibold text-fog-silver mb-2 line-clamp-2 group-hover:text-rain-mist transition-colors">
-          {incident.title ?? "Untitled Incident"}
+          {incident.title ?? t("common:profile.untitledIncident")}
         </h3>
 
         <div className="flex items-center gap-2 mb-2 text-sm text-cloud-grey">
@@ -1434,7 +1532,7 @@ const ReportCard = ({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
           </svg>
-          <span className="truncate">{incident.location ?? "Unknown location"}</span>
+          <span className="truncate">{incident.location ?? t("common:profile.unknownLocation")}</span>
         </div>
 
         <div className="flex items-center gap-2 text-sm text-cloud-grey mt-auto pt-3 border-t border-rain-mist/20">
@@ -1443,12 +1541,12 @@ const ReportCard = ({
           </svg>
           <span className="font-mono text-fog-silver">
             {incident.createdAt
-              ? new Date(incident.createdAt).toLocaleDateString("en-US", {
+              ? new Date(incident.createdAt).toLocaleDateString(i18n.resolvedLanguage, {
                   year: "numeric",
                   month: "short",
                   day: "numeric",
                 })
-              : "Unknown date"}
+              : t("common:profile.unknownDate")}
           </span>
         </div>
 
@@ -1456,7 +1554,7 @@ const ReportCard = ({
         <div className="mt-3 flex items-center justify-between text-xs text-cloud-grey opacity-0 group-hover:opacity-100 transition-opacity">
           <span className="font-mono">#{incident.id}</span>
           <span className="flex items-center gap-1 text-rain-mist font-medium">
-            View Details
+            {t("common:profile.viewDetails")}
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>

@@ -23,6 +23,8 @@ import { useIncidents } from '../../context/incidentsContext';
 import { useNotifications } from '../../context/notificationsContext';
 import { useVolunteers } from '../../context/volunteersContext';
 import { useAuth } from '../../hooks/useAuth';
+import { useTranslation } from 'react-i18next';
+import { formatLocalizedDateTime } from '../../utils/localeFormat';
 
 const ACTIVE_ASSIGNMENTS = [
   'assigned',
@@ -31,6 +33,21 @@ const ACTIVE_ASSIGNMENTS = [
   'completion_pending',
   'needs_review',
 ];
+
+const ASSIGNMENT_ERROR_KEYS = {
+  'Assignment details are required': 'detailsRequired',
+  'Assignments can only be created for an open incident': 'incidentMustBeOpen',
+  'Required task is required': 'taskRequired',
+  'Required task must be text with at most 300 characters': 'taskInvalid',
+  'Instructions must be text with at most 2000 characters': 'instructionsInvalid',
+  'Invalid assignment priority': 'invalidPriority',
+  'Active team not found': 'teamUnavailable',
+  'Select at least one volunteer': 'volunteerRequired',
+  'Volunteer is busy or unavailable. An administrator override reason is required.':
+    'availabilityOverrideRequired',
+  'Volunteers cannot override assignment availability restrictions':
+    'availabilityOverrideNotAllowed',
+};
 
 const prettyStatus = (value) => String(value ?? 'unknown').replaceAll('_', ' ');
 
@@ -43,12 +60,10 @@ const getInitials = (name) =>
     .join('')
     .toUpperCase();
 
-const formatMessageDate = (value) => {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Time unavailable' : date.toLocaleString();
-};
-
 const Assistance = () => {
+  const { t, i18n } = useTranslation(['volunteers', 'common', 'reports']);
+  const formatMessageDate = (value) =>
+    formatLocalizedDateTime(value, i18n.language) ?? t('common:actions.unknownTime');
   const { user, isAdmin } = useAuth();
   const shouldReduceMotion = useReducedMotion();
   const { incidents, isLoading: areIncidentsLoading } = useIncidents();
@@ -191,7 +206,11 @@ const Assistance = () => {
     [profileById, users],
   );
 
-  const handleAction = async (action, message) => {
+  const handleAction = async (
+    action,
+    message,
+    formatError = (actionError) => actionError.message ?? 'The requested action failed.',
+  ) => {
     setFormError('');
     setSuccess('');
     setIsSaving(true);
@@ -200,7 +219,7 @@ const Assistance = () => {
       setSuccess(message);
       return true;
     } catch (actionError) {
-      setFormError(actionError.message ?? 'The requested action failed.');
+      setFormError(formatError(actionError));
       return false;
     } finally {
       setIsSaving(false);
@@ -566,7 +585,15 @@ const Assistance = () => {
           volunteerIds: assignmentForm.volunteerIds.map(Number),
           teamId: assignmentForm.teamId || null,
         }),
-      'Official assignment created.',
+      t('volunteers:directAssignment.created'),
+      (actionError) => {
+        const key = ASSIGNMENT_ERROR_KEYS[actionError.message];
+        if (key) return t(`volunteers:directAssignment.errors.${key}`);
+        if (/^Volunteer \d+ is not an active approved volunteer$/.test(actionError.message ?? '')) {
+          return t('volunteers:directAssignment.errors.volunteerUnavailable');
+        }
+        return actionError.message ?? t('volunteers:directAssignment.errors.requestFailed');
+      },
     );
     if (saved) {
       setAssignmentForm({
@@ -650,15 +677,15 @@ const Assistance = () => {
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-medium text-rain-mist">
-              {isAdmin ? 'Response coordination' : 'Community response'}
+              {isAdmin ? t('volunteers:responseCoordination') : t('volunteers:communityResponse')}
             </p>
             <h1 className="mt-2 text-3xl font-semibold text-fog-silver">
-              Assistance operations
+              {t('volunteers:assistance')}
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-cloud-grey">
               {isAdmin
-                ? 'Coordinate volunteer support, review offers, and keep active assignments aligned with incident status.'
-                : 'Offer practical help for an incident, then track the tasks assigned to you.'}
+                ? t('volunteers:adminAssistanceDescription')
+                : t('volunteers:volunteerAssistanceDescription')}
             </p>
           </div>
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-rain-mist/20 bg-rain-blue/20 text-rain-mist">
@@ -668,12 +695,12 @@ const Assistance = () => {
       </header>
 
       {(error || formError) && (
-        <Alert type="error" title="Assistance action needs attention">
+        <Alert type="error" title={t('volunteers:actionFailed')}>
           {formError || error}
         </Alert>
       )}
       {success && (
-        <Alert type="success" title="Saved">
+        <Alert type="success" title={t('common:actions.success')}>
           {success}
         </Alert>
       )}
@@ -685,20 +712,20 @@ const Assistance = () => {
             className="flex items-center gap-2 text-xl font-semibold text-fog-silver"
           >
             <MessageSquare className="h-5 w-5 text-rain-mist" />
-            Team chats
+            {t('volunteers:teamChats')}
           </h2>
           <p className="mt-1 text-sm text-cloud-grey">
-            Coordinate with your current team members and response administrators.
+            {t('volunteers:teamChatDescription')}
           </p>
         </div>
         {chatTeams.length === 0 ? (
           <EmptyState
             icon={<Users className="h-7 w-7" />}
-            title={isAdmin ? 'No teams created' : 'You are not on a response team'}
+            title={isAdmin ? t('volunteers:noTeamsCreated') : t('volunteers:noTeams')}
             description={
               isAdmin
-                ? 'Create a response team to open its private chat.'
-                : 'Team chats will appear here when an administrator adds you to a team.'
+                ? t('volunteers:createTeamPrompt')
+                : t('volunteers:noTeamsDescription')
             }
           />
         ) : (
@@ -719,18 +746,18 @@ const Assistance = () => {
                     {team.specialization || 'General response'}
                   </p>
                   <p className="mt-1 text-xs text-cloud-grey">
-                    {(team.volunteerIds ?? []).length} members
-                    {!team.isActive ? ' · Deactivated team' : ''}
+                    {t('volunteers:memberCount', { count: (team.volunteerIds ?? []).length })}
+                    {!team.isActive ? ` · ${t('volunteers:deactivatedTeam')}` : ''}
                   </p>
                 </div>
                 <Button
                   variant="secondary"
                   disabled={isChatLoading}
-                  aria-label={`Open ${team.name} team chat`}
+                  aria-label={t('volunteers:openTeamChat', { teamName: team.name })}
                   onClick={() => openTeamChat(team)}
                 >
                   <MessageSquare className="mr-2 h-4 w-4" />
-                  Open chat
+                  {t('volunteers:openChat')}
                 </Button>
               </Card>
             ))}
@@ -744,17 +771,16 @@ const Assistance = () => {
             <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-100" />
             <div>
               <h2 className="font-semibold text-fog-silver">
-                Volunteer approval required
+                {t('volunteers:approvalRequired')}
               </h2>
               <p className="mt-1 text-sm leading-6 text-cloud-grey">
-                You can view incident reports, but only approved volunteers can
-                submit assistance offers or receive assignments.
+                {t('volunteers:approvalDescription')}
               </p>
               <Link
                 to="/volunteers"
                 className="mt-3 inline-flex text-sm font-medium text-rain-mist underline-offset-4 hover:underline"
               >
-                View volunteer application
+                {t('volunteers:applicationStatus')}
               </Link>
             </div>
           </div>
@@ -767,24 +793,24 @@ const Assistance = () => {
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id="incident-offers-heading" className="text-xl font-semibold text-fog-silver">
-                  Open incidents
+                  {t('volunteers:openIncidents')}
                 </h2>
                 <p className="mt-1 text-sm text-cloud-grey">
-                  Offer only the support listed in your profile.
+                  {t('volunteers:offerProfileSupport')}
                 </p>
               </div>
               <Link
                 to="/volunteers"
                 className="text-sm text-rain-mist underline-offset-4 hover:underline"
               >
-                Update your capabilities
+                {t('volunteers:updateCapabilities')}
               </Link>
             </div>
             {actionableIncidents.length === 0 ? (
               <EmptyState
                 icon={<MapPin className="h-7 w-7" />}
-                title="No open incidents"
-                description="New actionable reports will appear here."
+                title={t('volunteers:noOpenIncidents')}
+                description={t('volunteers:noOpenIncidentsDescription')}
               />
             ) : (
               <div className="grid gap-3 lg:grid-cols-2">
@@ -808,11 +834,13 @@ const Assistance = () => {
                           </h3>
                           <p className="mt-1 flex items-center gap-1.5 text-sm text-cloud-grey">
                             <MapPin className="h-3.5 w-3.5 shrink-0" />
-                            {incident.location || 'Location not provided'}
+                            {incident.location || t('reports:locationMissing')}
                           </p>
                         </div>
                         <span className="shrink-0 rounded-full border border-rain-mist/20 bg-rain-blue/20 px-2.5 py-1 text-xs capitalize text-cloud-grey">
-                          {incident.severity || 'Not classified'}
+                          {incident.severity
+                            ? t(`common:severity.${String(incident.severity).toLowerCase()}`)
+                            : t('common:severity.unclassified')}
                         </span>
                       </div>
                       <p className="mt-3 text-sm text-cloud-grey">
@@ -825,7 +853,7 @@ const Assistance = () => {
                         }
                         onClick={() => openOffer(incident)}
                       >
-                        {alreadyOffered ? 'Offer already active' : 'Offer assistance'}
+                        {alreadyOffered ? t('volunteers:offerAlreadyActive') : t('volunteers:offerAssistance')}
                       </Button>
                     </Card>
                   );
@@ -838,13 +866,13 @@ const Assistance = () => {
             <div>
               <h2 className="mb-4 flex items-center gap-2 text-xl font-semibold text-fog-silver">
                 <ClipboardList className="h-5 w-5 text-rain-mist" />
-                Your assignments
+                {t('volunteers:yourAssignments')}
               </h2>
               {ownAssignments.length === 0 ? (
                 <EmptyState
                   icon={<ClipboardList className="h-7 w-7" />}
-                  title="No assignments yet"
-                  description="Official tasks assigned by administrators will appear here."
+                  title={t('volunteers:noAssignments')}
+                  description={t('volunteers:noAssignmentsDescription')}
                 />
               ) : (
                 <div className="space-y-3">
@@ -894,7 +922,7 @@ const Assistance = () => {
                           {assignmentCompletions.length > 0 && (
                             <div className="mt-4 space-y-3 rounded-xl border border-rain-mist/15 bg-storm-navy/25 p-3">
                               <h4 className="text-sm font-medium text-fog-silver">
-                                Completion reports
+                                {t('volunteers:completionReports')}
                               </h4>
                               {assignmentCompletions.map((completion) => (
                                 <div
@@ -921,7 +949,7 @@ const Assistance = () => {
                                     <Alert
                                       type="warning"
                                       className="mt-2"
-                                      title="Update requested"
+                                      title={t('volunteers:updateRequested')}
                                     >
                                       {completion.requestReason}
                                     </Alert>
@@ -941,7 +969,7 @@ const Assistance = () => {
                                   )
                                 }
                               >
-                                Accept task
+                                {t('volunteers:acceptTask')}
                               </Button>
                             )}
                             {assignment.status === 'accepted' && (
@@ -954,7 +982,7 @@ const Assistance = () => {
                                   )
                                 }
                               >
-                                Start task
+                                {t('volunteers:startTask')}
                               </Button>
                             )}
                             {['accepted', 'in_progress'].includes(assignment.status) && (
@@ -969,7 +997,7 @@ const Assistance = () => {
                                   });
                                 }}
                               >
-                                Submit completion
+                                {t('volunteers:submitCompletion')}
                               </Button>
                             )}
                           </div>
@@ -983,13 +1011,13 @@ const Assistance = () => {
             <div>
               <h2 className="mb-4 flex items-center gap-2 text-xl font-semibold text-fog-silver">
                 <Clock3 className="h-5 w-5 text-rain-mist" />
-                Your assistance offers
+                {t('volunteers:yourOffers')}
               </h2>
               {ownOffers.length === 0 ? (
                 <EmptyState
                   icon={<HeartHandshake className="h-7 w-7" />}
-                  title="No assistance offers"
-                  description="Offers you submit for incidents will be tracked here."
+                  title={t('volunteers:noAssistanceOffers')}
+                  description={t('volunteers:noAssistanceOffersDescription')}
                 />
               ) : (
                 <div className="space-y-3">
@@ -1054,17 +1082,17 @@ const Assistance = () => {
                 <Users className="h-5 w-5 text-rain-mist" />
                 <div>
                   <h2 className="font-semibold text-fog-silver">
-                    Create direct assignment
+                    {t('volunteers:directAssignment.title')}
                   </h2>
                   <p className="text-xs text-cloud-grey">
-                    Each volunteer receives a separate assignment record.
+                    {t('volunteers:directAssignment.description')}
                   </p>
                 </div>
               </div>
               <form onSubmit={handleAssignmentCreate} className="mt-5 space-y-4">
                 <label className="block">
                   <span className="mb-2 block text-sm font-medium text-fog-silver">
-                    Incident
+                    {t('volunteers:directAssignment.incident')}
                   </span>
                   <select
                     value={assignmentForm.incidentId}
@@ -1077,17 +1105,17 @@ const Assistance = () => {
                     required
                     className="w-full rounded-xl border border-rain-mist/25 bg-storm-navy/50 px-3 py-3 text-sm text-fog-silver focus:border-rain-mist/60 focus:outline-none"
                   >
-                    <option value="">Select an open incident</option>
+                    <option value="">{t('volunteers:selectOpenIncident')}</option>
                     {actionableIncidents.map((incident) => (
                       <option key={incident.id} value={incident.id}>
-                        {incident.title} · {incident.location || 'No location'}
+                        {incident.title} · {incident.location || t('volunteers:directAssignment.noLocation')}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label className="block">
                   <span className="mb-2 block text-sm font-medium text-fog-silver">
-                    Assign a team (optional)
+                    {t('volunteers:directAssignment.teamOptional')}
                   </span>
                   <select
                     value={assignmentForm.teamId}
@@ -1100,10 +1128,12 @@ const Assistance = () => {
                     }
                     className="w-full rounded-xl border border-rain-mist/25 bg-storm-navy/50 px-3 py-3 text-sm text-fog-silver focus:border-rain-mist/60 focus:outline-none"
                   >
-                    <option value="">Choose volunteers below instead</option>
+                    <option value="">{t('volunteers:chooseVolunteersInstead')}</option>
                     {activeTeams.map((team) => (
                       <option key={team.id} value={team.id}>
-                        {team.name} · {(team.volunteerIds ?? []).length} members
+                        {team.name} · {t('volunteers:memberCount', {
+                          count: (team.volunteerIds ?? []).length,
+                        })}
                       </option>
                     ))}
                   </select>
@@ -1111,41 +1141,50 @@ const Assistance = () => {
                 {!assignmentForm.teamId && (
                   <fieldset>
                     <legend className="mb-2 text-sm font-medium text-fog-silver">
-                      Approved volunteers
+                      {t('volunteers:directAssignment.approvedVolunteers')}
                     </legend>
-                    <div className="max-h-44 space-y-2 overflow-y-auto rounded-xl border border-rain-mist/15 bg-storm-navy/25 p-3">
+                    <div className="scroll-area max-h-44 space-y-2 overflow-y-auto rounded-xl border border-rain-mist/15 bg-storm-navy/25 p-3">
                       {eligibleVolunteers.length === 0 ? (
                         <p className="text-sm text-cloud-grey">
-                          No eligible volunteers are available.
+                          {t('volunteers:directAssignment.noEligibleVolunteers')}
                         </p>
                       ) : (
-                        eligibleVolunteers.map((volunteer) => (
-                          <label
-                            key={volunteer.id}
-                            className="flex items-center gap-2 text-sm text-cloud-grey"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={assignmentForm.volunteerIds.includes(
-                                String(volunteer.id),
-                              )}
-                              onChange={() => toggleVolunteer(String(volunteer.id))}
-                              className="accent-sky-300"
-                            />
-                            {volunteer.name}
-                            <span className="text-xs capitalize">
-                              {profileById.get(Number(volunteer.id))?.effectiveAvailability ??
-                                profileById.get(Number(volunteer.id))?.availability ??
-                                'unavailable'}
-                            </span>
-                          </label>
-                        ))
+                        eligibleVolunteers.map((volunteer) => {
+                          const availability =
+                            profileById.get(Number(volunteer.id))?.effectiveAvailability ??
+                            profileById.get(Number(volunteer.id))?.availability ??
+                            'unavailable';
+                          const availabilityKey = ['available', 'busy', 'unavailable'].includes(
+                            availability,
+                          )
+                            ? availability
+                            : 'unavailable';
+                          return (
+                            <label
+                              key={volunteer.id}
+                              className="flex items-center gap-2 text-sm text-cloud-grey"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={assignmentForm.volunteerIds.includes(
+                                  String(volunteer.id),
+                                )}
+                                onChange={() => toggleVolunteer(String(volunteer.id))}
+                                className="accent-sky-300"
+                              />
+                              {volunteer.name}
+                              <span className="text-xs">
+                                {t(`volunteers:${availabilityKey}`)}
+                              </span>
+                            </label>
+                          );
+                        })
                       )}
                     </div>
                   </fieldset>
                 )}
                 <Input
-                  label="Required task"
+                  label={t('volunteers:directAssignment.task')}
                   value={assignmentForm.task}
                   onChange={(event) =>
                     setAssignmentForm((current) => ({
@@ -1158,7 +1197,7 @@ const Assistance = () => {
                 />
                 <label className="block">
                   <span className="mb-2 block text-sm font-medium text-fog-silver">
-                    Instructions
+                    {t('volunteers:directAssignment.instructions')}
                   </span>
                   <textarea
                     value={assignmentForm.instructions}
@@ -1175,7 +1214,7 @@ const Assistance = () => {
                 </label>
                 <label className="block">
                   <span className="mb-2 block text-sm font-medium text-fog-silver">
-                    Priority
+                    {t('volunteers:directAssignment.priority')}
                   </span>
                   <select
                     value={assignmentForm.priority}
@@ -1189,13 +1228,13 @@ const Assistance = () => {
                   >
                     {['low', 'normal', 'high', 'urgent'].map((priority) => (
                       <option key={priority} value={priority}>
-                        {priority}
+                        {t(`volunteers:directAssignment.priorities.${priority}`)}
                       </option>
                     ))}
                   </select>
                 </label>
                 <Input
-                  label="Override reason (required for busy/unavailable volunteers)"
+                  label={t('volunteers:directAssignment.overrideReason')}
                   value={assignmentForm.overrideReason}
                   onChange={(event) =>
                     setAssignmentForm((current) => ({
@@ -1214,7 +1253,7 @@ const Assistance = () => {
                   }
                   className="w-full"
                 >
-                  Create assignment
+                  {t('volunteers:directAssignment.create')}
                 </Button>
               </form>
             </Card>
@@ -1266,13 +1305,13 @@ const Assistance = () => {
           <div className="space-y-5">
             <section>
               <h2 className="mb-3 text-lg font-semibold text-fog-silver">
-                Pending assistance offers
+                {t('volunteers:offersAwaitingReview')}
               </h2>
               {offers.filter((offer) => offer.status === 'pending').length === 0 ? (
                 <EmptyState
                   icon={<HeartHandshake className="h-7 w-7" />}
-                  title="No offers awaiting review"
-                  description="New volunteer offers will appear here."
+                  title={t('volunteers:noOffersAwaitingReview')}
+                  description={t('volunteers:noOffersAwaitingReviewDescription')}
                 />
               ) : (
                 <div className="space-y-3">
@@ -1306,7 +1345,7 @@ const Assistance = () => {
                               setOverrideReason('');
                             }}
                           >
-                            Review offer
+                            {t('volunteers:reviewOffer')}
                           </Button>
                         </div>
                         <p className="mt-3 text-sm leading-6 text-cloud-grey">
@@ -1314,7 +1353,7 @@ const Assistance = () => {
                         </p>
                         {offer.resources && (
                           <p className="mt-2 text-xs text-cloud-grey">
-                            Resources: {offer.resources}
+                            {t('volunteers:resources')}: {offer.resources}
                           </p>
                         )}
                       </Card>
@@ -1325,13 +1364,13 @@ const Assistance = () => {
 
             <section>
               <h2 className="mb-3 text-lg font-semibold text-fog-silver">
-                Assignment history
+                {t('volunteers:assignmentHistory')}
               </h2>
               {ownAssignments.length === 0 ? (
                 <EmptyState
                   icon={<ClipboardList className="h-7 w-7" />}
-                  title="No assignments recorded"
-                  description="Official assignments will remain here after completion or cancellation."
+                  title={t('volunteers:noAssignmentsRecorded')}
+                  description={t('volunteers:noAssignmentsRecordedDescription')}
                 />
               ) : (
                 <div className="space-y-3">
@@ -1393,7 +1432,7 @@ const Assistance = () => {
       <Modal
         isOpen={Boolean(teamChatTeam)}
         onClose={closeTeamChat}
-        title={teamChatTeam ? `${teamChatTeam.name} team chat` : 'Team chat'}
+        title={teamChatTeam ? t('volunteers:teamChatTitle', { teamName: teamChatTeam.name }) : t('volunteers:teamChats')}
         className="max-w-2xl"
       >
         {teamChatTeam && (
@@ -1402,7 +1441,7 @@ const Assistance = () => {
               This private chat is available to current team members and administrators.
             </p>
             {chatError && (
-              <Alert type="error" title="Team chat needs attention">
+              <Alert type="error" title={t('volunteers:teamChatError')}>
                 {chatError}
               </Alert>
             )}
@@ -1410,7 +1449,7 @@ const Assistance = () => {
               role="log"
               aria-label={`${teamChatTeam.name} messages`}
               aria-live="polite"
-              className="max-h-[50vh] min-h-40 space-y-3 overflow-y-auto rounded-xl border border-rain-mist/20 bg-storm-navy/35 p-4"
+              className="scroll-area max-h-[50vh] min-h-40 space-y-3 overflow-y-auto rounded-xl border border-rain-mist/20 bg-storm-navy/35 p-4"
             >
               {isChatLoading ? (
                 <div className="flex items-center justify-center py-8">
@@ -1481,7 +1520,7 @@ const Assistance = () => {
                   onChange={(event) => setTeamMessageDraft(event.target.value)}
                   rows={3}
                   maxLength={2000}
-                  placeholder="Share an update with your team"
+                  placeholder={t('volunteers:messagePlaceholder')}
                   disabled={isChatSending || isChatLoading}
                   className="w-full rounded-xl border border-rain-mist/25 bg-storm-navy/40 px-4 py-3 text-sm text-fog-silver placeholder:text-cloud-grey/60 focus:border-rain-mist/60 focus:outline-none focus:ring-2 focus:ring-rain-mist/20"
                 />
@@ -1507,7 +1546,7 @@ const Assistance = () => {
       <Modal
         isOpen={Boolean(selectedIncident)}
         onClose={() => setSelectedIncident(null)}
-        title="Offer assistance"
+        title={t('volunteers:offerAssistance')}
         className="max-w-xl"
       >
         {selectedIncident && (
@@ -1532,7 +1571,7 @@ const Assistance = () => {
                 required
                 className="w-full rounded-xl border border-rain-mist/25 bg-storm-navy/50 px-3 py-3 text-sm text-fog-silver focus:border-rain-mist/60 focus:outline-none"
               >
-                <option value="">Choose support type</option>
+                <option value="">{t('volunteers:chooseSupportType')}</option>
                 {(profile?.assistanceTypes ?? []).map((type) => (
                   <option key={type} value={type}>{type}</option>
                 ))}
@@ -1582,7 +1621,7 @@ const Assistance = () => {
       <Modal
         isOpen={Boolean(selectedOffer)}
         onClose={() => setSelectedOffer(null)}
-        title="Review assistance offer"
+        title={t('volunteers:reviewOffer')}
         className="max-w-xl"
       >
         {selectedOffer && (
@@ -1602,8 +1641,8 @@ const Assistance = () => {
                 onChange={(event) => setOfferDecision(event.target.value)}
                 className="w-full rounded-xl border border-rain-mist/25 bg-storm-navy/50 px-3 py-3 text-sm text-fog-silver focus:border-rain-mist/60 focus:outline-none"
               >
-                <option value="accepted">Accept and create assignment</option>
-                <option value="rejected">Reject offer</option>
+                <option value="accepted">{t('volunteers:acceptAndCreateAssignment')}</option>
+                <option value="rejected">{t('volunteers:rejectOffer')}</option>
               </select>
             </label>
             {offerDecision === 'rejected' ? (
@@ -1649,7 +1688,7 @@ const Assistance = () => {
       <Modal
         isOpen={Boolean(completionAssignment)}
         onClose={() => setCompletionAssignment(null)}
-        title="Submit completion report"
+        title={t('volunteers:submitCompletion')}
         className="max-w-xl"
       >
         {completionAssignment && (
@@ -1730,7 +1769,7 @@ const Assistance = () => {
       <Modal
         isOpen={Boolean(reviewTarget)}
         onClose={() => setReviewTarget(null)}
-        title="Review incident assistance"
+        title={t('volunteers:reviewIncidentAssistance')}
         className="max-w-xl"
       >
         {reviewTarget && (
@@ -1751,8 +1790,8 @@ const Assistance = () => {
                 onChange={(event) => setReviewResolution(event.target.value)}
                 className="w-full rounded-xl border border-rain-mist/25 bg-storm-navy/50 px-3 py-3 text-sm text-fog-silver focus:border-rain-mist/60 focus:outline-none"
               >
-                <option value="cancel">Cancel active assistance records</option>
-                <option value="continue">Keep assistance active</option>
+                <option value="cancel">{t('volunteers:cancelActiveRecords')}</option>
+                <option value="continue">{t('volunteers:keepAssistanceActive')}</option>
               </select>
             </label>
             <label className="block">
@@ -1786,7 +1825,7 @@ const Assistance = () => {
       <Modal
         isOpen={Boolean(cancelTarget)}
         onClose={() => setCancelTarget(null)}
-        title="Cancel assignment"
+        title={t('volunteers:cancelAssignment')}
         className="max-w-lg"
       >
         {cancelTarget && (

@@ -45,6 +45,7 @@ import {
 
 import { useIncidents } from "../../context/incidentsContext";
 import { useAuth } from "../../hooks/useAuth";
+import { useTranslation } from "react-i18next";
 
 // --------------------------------------------------
 // Configuration
@@ -53,35 +54,30 @@ import { useAuth } from "../../hooks/useAuth";
 const INCIDENT_STATUSES = [
   {
     key: "pending",
-    label: "Pending",
     color: "#F59E0B",
     icon: Clock3,
     iconStyle: "bg-amber-500/15 text-amber-300",
   },
   {
     key: "verified",
-    label: "Verified",
     color: "#38BDF8",
     icon: BadgeCheck,
     iconStyle: "bg-sky-500/15 text-sky-300",
   },
   {
     key: "processing",
-    label: "Processing",
     color: "#2563EB",
     icon: LoaderCircle,
     iconStyle: "bg-blue-500/15 text-blue-300",
   },
   {
     key: "resolved",
-    label: "Resolved",
     color: "#14B8A6",
     icon: CheckCircle2,
     iconStyle: "bg-teal-500/15 text-teal-300",
   },
   {
     key: "rejected",
-    label: "Rejected",
     color: "#EF4444",
     icon: XCircle,
     iconStyle: "bg-red-500/15 text-red-300",
@@ -134,25 +130,11 @@ const normalizeStatus = (status) =>
     .trim()
     .toLowerCase();
 
-const formatLabel = (value) => {
-  if (!value) return "Unknown";
-
-  return String(value)
-    .replace(/[-_]/g, " ")
-    .replace(/\s+/g, " ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
-};
-
-const formatDate = (value) => {
-  if (!value) return "Unknown date";
-
+const formatDate = (value, locale, missingLabel) => {
+  if (!value) return missingLabel;
   const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "Unknown date";
-  }
-
-  return date.toLocaleDateString("en-US", {
+  if (Number.isNaN(date.getTime())) return missingLabel;
+  return date.toLocaleDateString(locale, {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -187,11 +169,12 @@ const getStatusStyle = (status) => {
 
 const AnimatedCounter = ({ value }) => {
   const shouldReduceMotion = useReducedMotion();
+  const { i18n } = useTranslation();
 
   const count = useMotionValue(shouldReduceMotion ? value : 0);
 
   const roundedCount = useTransform(count, (latest) =>
-    Math.round(latest).toLocaleString(),
+    Math.round(latest).toLocaleString(i18n.resolvedLanguage),
   );
 
   useEffect(() => {
@@ -294,19 +277,26 @@ const EmptyChart = ({ message }) => (
 // --------------------------------------------------
 
 const RecentReports = ({ reports, users }) => {
+  const { t, i18n } = useTranslation(["admin", "common", "reports"]);
+  const localizedDate = (value) =>
+    formatDate(value, i18n.resolvedLanguage, t("admin:dashboardUnknownDate"));
   const usersById = useMemo(
     () => new Map(users.map((user) => [String(user.id), user])),
     [users],
   );
 
   const getReporterName = (incident) => {
-    if (incident.reporterName && incident.reporterName !== "Anonymous") {
+    if (
+      incident.reporterName &&
+      incident.reporterName !== "Anonymous" &&
+      incident.reporterName !== "Anonymous Reporter"
+    ) {
       return incident.reporterName;
     }
 
     const reporter = usersById.get(String(incident.reporterId));
 
-    return reporter?.name ?? incident.reporterName ?? "Anonymous";
+    return reporter?.name ?? t("admin:anonymousReporter");
   };
 
   return (
@@ -318,11 +308,11 @@ const RecentReports = ({ reports, users }) => {
       <div className="flex items-center justify-between gap-3 mb-5">
         <div>
           <h2 className="text-base font-semibold text-fog-silver">
-            Recent Reports
+            {t("admin:recentReports")}
           </h2>
 
           <p className="mt-1 text-xs text-cloud-grey">
-            Latest five reported incidents
+            {t("admin:latestReports")}
           </p>
         </div>
 
@@ -330,7 +320,7 @@ const RecentReports = ({ reports, users }) => {
       </div>
 
       {reports.length === 0 ? (
-        <EmptyChart message="No incident reports available yet." />
+        <EmptyChart message={t("admin:noIncidentReports")} />
       ) : (
         <div className="space-y-3">
           {reports.map((incident) => (
@@ -343,7 +333,7 @@ const RecentReports = ({ reports, users }) => {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-sm font-medium text-fog-silver truncate group-hover:text-rain-mist transition-colors">
-                    {incident.title ?? "Untitled Incident"}
+                    {incident.title ?? t("admin:untitledIncident")}
                   </h3>
 
                   <span className="text-[10px] text-cloud-grey font-mono">
@@ -354,7 +344,9 @@ const RecentReports = ({ reports, users }) => {
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-cloud-grey">
                   <span className="flex items-center gap-1">
                     <FileText size={12} />
-                    {formatLabel(incident.type)}
+                    {t(`reports:types.${incident.type}`, {
+                      defaultValue: t("admin:dashboardUnknown"),
+                    })}
                   </span>
 
                   <span className="flex items-center gap-1">
@@ -365,13 +357,13 @@ const RecentReports = ({ reports, users }) => {
                   <span className="flex items-center gap-1">
                     <MapPin size={12} />
                     <span className="truncate max-w-[150px]">
-                      {incident.location ?? "Unknown location"}
+                      {incident.location ?? t("admin:dashboardUnknownLocation")}
                     </span>
                   </span>
 
                   <span className="flex items-center gap-1">
                     <CalendarDays size={12} />
-                    {formatDate(incident.createdAt)}
+                    {localizedDate(incident.createdAt)}
                   </span>
                 </div>
               </div>
@@ -382,7 +374,9 @@ const RecentReports = ({ reports, users }) => {
                     incident.status,
                   )}`}
                 >
-                  {formatLabel(incident.status ?? "Pending")}
+                  {t(`common:status.${normalizeStatus(incident.status)}`, {
+                    defaultValue: t("common:status.pending"),
+                  })}
                 </span>
 
                 <ArrowUpRight
@@ -403,28 +397,29 @@ const RecentReports = ({ reports, users }) => {
 // --------------------------------------------------
 
 const QuickAccess = () => {
+  const { t } = useTranslation("admin");
   const quickLinks = [
     {
-      title: "Manage Reports",
-      description: "Review incidents and manage their status.",
+      title: t("manageReports"),
+      description: t("manageReportsDescription"),
       path: "/admin/reports",
       icon: FileText,
     },
     {
-      title: "Public Reports",
-      description: "Browse all publicly visible incident reports.",
+      title: t("publicReports"),
+      description: t("publicReportsDescription"),
       path: "/reports",
       icon: Users,
     },
     {
-      title: "Map Overview",
-      description: "Explore incidents on the platform map.",
+      title: t("mapOverview"),
+      description: t("mapOverviewDescription"),
       path: "/map",
       icon: MapPinned,
     },
     {
-      title: "Settings",
-      description: "Access application settings.",
+      title: t("settingsLink"),
+      description: t("settingsLinkDescription"),
       path: "/settings",
       icon: Settings,
     },
@@ -440,11 +435,11 @@ const QuickAccess = () => {
       <div className="absolute inset-x-0 top-0 h-px bg-rain-mist/35" />
       <div className="mb-5">
         <h2 className="text-base font-semibold text-fog-silver">
-          Quick Access
+          {t("quickAccess")}
         </h2>
 
         <p className="mt-1 text-xs text-cloud-grey">
-          Navigate to important platform sections
+          {t("quickAccessDescription")}
         </p>
       </div>
 
@@ -490,6 +485,7 @@ const QuickAccess = () => {
 // --------------------------------------------------
 
 const AdminDashboard = () => {
+  const { t, i18n } = useTranslation(["admin", "common", "dashboard", "reports"]);
   const {
     incidents,
     isLoading: incidentsLoading,
@@ -552,11 +548,11 @@ const AdminDashboard = () => {
   const statusChartData = useMemo(
     () =>
       INCIDENT_STATUSES.map((status) => ({
-        name: status.label,
+        name: t(`common:status.${status.key}`),
         value: statistics[status.key],
         color: status.color,
       })),
-    [statistics],
+    [statistics, t],
   );
 
   // Prepare Bar Chart data.
@@ -572,10 +568,12 @@ const AdminDashboard = () => {
     });
 
     return Array.from(counts.entries()).map(([type, count]) => ({
-      type: formatLabel(type),
+      type: t(`reports:types.${type}`, {
+        defaultValue: t("admin:dashboardUnknown"),
+      }),
       count,
     }));
-  }, [safeIncidents]);
+  }, [safeIncidents, t]);
 
   // Prepare latest five reports.
   const recentReports = useMemo(
@@ -588,65 +586,65 @@ const AdminDashboard = () => {
 
   const statCards = [
     {
-      title: "Total Users",
+      title: t("admin:statCards.totalUsers"),
       value: statistics.totalUsers,
-      description: "Regular user accounts",
+      description: t("admin:statCards.regularUserAccounts"),
       icon: Users,
       iconStyle: "bg-sky-500/15 text-sky-300",
     },
     {
-      title: "Pending Volunteers",
+      title: t("admin:statCards.pendingVolunteers"),
       value: statistics.pendingVolunteers,
-      description: "Applications awaiting review",
+      description: t("admin:statCards.applicationsAwaitingReview"),
       icon: UserPlus,
       iconStyle: "bg-amber-500/15 text-amber-300",
     },
     {
-      title: "Approved Volunteers",
+      title: t("admin:statCards.approvedVolunteers"),
       value: statistics.approvedVolunteers,
-      description: "Approved volunteer accounts",
+      description: t("admin:statCards.approvedVolunteerAccounts"),
       icon: UserRoundCheck,
       iconStyle: "bg-teal-500/15 text-teal-300",
     },
     {
-      title: "Total Incidents",
+      title: t("admin:statCards.totalIncidents"),
       value: statistics.totalIncidents,
-      description: "All submitted reports",
+      description: t("admin:statCards.allSubmittedReports"),
       icon: FileText,
       iconStyle: "bg-rain-blue/20 text-rain-mist",
     },
     {
-      title: "Pending",
+      title: t("admin:statCards.pending"),
       value: statistics.pending,
-      description: "Awaiting Admin review",
+      description: t("admin:statCards.awaitingAdminReview"),
       icon: Clock3,
       iconStyle: "bg-amber-500/15 text-amber-300",
     },
     {
-      title: "Verified",
+      title: t("admin:statCards.verified"),
       value: statistics.verified,
-      description: "Verified incidents",
+      description: t("admin:statCards.verifiedIncidents"),
       icon: BadgeCheck,
       iconStyle: "bg-sky-500/15 text-sky-300",
     },
     {
-      title: "Processing",
+      title: t("admin:statCards.processing"),
       value: statistics.processing,
-      description: "Currently being handled",
+      description: t("admin:statCards.currentlyHandled"),
       icon: LoaderCircle,
       iconStyle: "bg-blue-500/15 text-blue-300",
     },
     {
-      title: "Resolved",
+      title: t("admin:statCards.resolved"),
       value: statistics.resolved,
-      description: "Successfully resolved",
+      description: t("admin:statCards.successfullyResolved"),
       icon: CheckCircle2,
       iconStyle: "bg-teal-500/15 text-teal-300",
     },
     {
-      title: "Rejected",
+      title: t("admin:statCards.rejected"),
       value: statistics.rejected,
-      description: "Rejected incident reports",
+      description: t("admin:statCards.rejectedReports"),
       icon: XCircle,
       iconStyle: "bg-red-500/15 text-red-300",
     },
@@ -694,7 +692,7 @@ const AdminDashboard = () => {
         <AlertTriangle className="w-10 h-10 text-red-300 mx-auto mb-4" />
 
         <h2 className="text-lg font-semibold text-fog-silver">
-          Unable to Load Admin Dashboard
+          {t("admin:loadDashboardFailed")}
         </h2>
 
         <p className="mt-2 text-sm text-cloud-grey">{pageError}</p>
@@ -711,7 +709,7 @@ const AdminDashboard = () => {
               isUsersLoading || incidentsLoading ? "animate-spin" : ""
             }
           />
-          Try Again
+          {t("common:actions.retry")}
         </button>
       </div>
     );
@@ -730,21 +728,20 @@ const AdminDashboard = () => {
         <div className="relative z-10">
           <div className="flex items-center gap-2 text-rain-mist text-xs font-semibold">
             <ShieldCheck size={16} />
-            Administration center
+            {t("admin:administrationCenter")}
           </div>
 
           <h1 className="mt-3 text-2xl sm:text-3xl font-bold text-fog-silver">
-            Welcome back, {user?.name ?? "Administrator"}
+            {t("admin:welcomeBack", { name: user?.name ?? t("admin:defaultAdminName") })}
           </h1>
 
           <p className="mt-2 max-w-2xl text-sm text-cloud-grey leading-relaxed">
-            Monitor emergency reports, volunteer applications, and platform
-            activity from one place.
+            {t("admin:dashboardSubtitle")}
           </p>
 
           <div className="mt-5 flex items-center gap-2 text-xs text-rain-mist">
             <CalendarDays size={15} />
-            {new Date().toLocaleDateString("en-US", {
+            {new Date().toLocaleDateString(i18n.resolvedLanguage, {
               weekday: "long",
               year: "numeric",
               month: "long",
@@ -761,17 +758,17 @@ const AdminDashboard = () => {
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-fog-silver">
-              Platform Overview
+              {t("admin:platformOverview")}
             </h2>
 
             <p className="mt-1 text-xs text-cloud-grey">
-              Current platform statistics
+              {t("admin:platformStatistics")}
             </p>
           </div>
 
           <span className="text-xs text-rain-mist">
             <span className="inline-block w-2 h-2 rounded-full bg-rain-mist mr-2 shadow-[0_0_12px_rgba(169,197,216,0.55)]" />
-            Current context
+            {t("admin:currentContext")}
           </span>
         </div>
 
@@ -791,11 +788,11 @@ const AdminDashboard = () => {
       <section>
         <div className="mb-4">
           <h2 className="text-lg font-semibold text-fog-silver">
-            Incident Analytics
+            {t("admin:incidentAnalytics")}
           </h2>
 
           <p className="mt-1 text-xs text-cloud-grey">
-            Distribution of reports across statuses and incident types
+            {t("admin:analyticsSubtitle")}
           </p>
         </div>
 
@@ -807,11 +804,11 @@ const AdminDashboard = () => {
         >
           {/* Pie Chart */}
           <ChartCard
-            title="Incident Status Distribution"
-            subtitle="Number of incidents grouped by current status"
+            title={t("admin:statusDistribution")}
+            subtitle={t("admin:statusDistributionSubtitle")}
           >
             {statistics.totalIncidents === 0 ? (
-              <EmptyChart message="No incidents available for status analysis." />
+              <EmptyChart message={t("admin:noStatusAnalysis")} />
             ) : (
               <div className="h-[300px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -860,11 +857,11 @@ const AdminDashboard = () => {
 
           {/* Bar Chart */}
           <ChartCard
-            title="Incident Types"
-            subtitle="Number of reports for each incident category"
+            title={t("admin:incidentTypes")}
+            subtitle={t("admin:incidentTypesSubtitle")}
           >
             {statistics.totalIncidents === 0 ? (
-              <EmptyChart message="No incidents available for type analysis." />
+              <EmptyChart message={t("admin:emptyTypeAnalysis")} />
             ) : (
               <div className="h-[300px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -919,7 +916,7 @@ const AdminDashboard = () => {
 
                     <Bar
                       dataKey="count"
-                      name="Reports"
+                      name={t("admin:reportCount")}
                       fill="#69B9E8"
                       radius={[7, 7, 0, 0]}
                       maxBarSize={48}
@@ -941,8 +938,7 @@ const AdminDashboard = () => {
       </section>
 
       <p className="text-center text-[11px] text-cloud-grey/70">
-        Echo Safety Administration · Data reflects the current application
-        storage.
+        {t("admin:dashboardFooter")}
       </p>
     </motion.div>
   );

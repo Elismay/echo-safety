@@ -73,7 +73,9 @@ function App() {
             path="login"
             element={
               <GuestRoute>
-                <Login />
+                <div className="app-shell app-shell--auth">
+                  <Login />
+                </div>
               </GuestRoute>
             }
           />
@@ -81,7 +83,9 @@ function App() {
             path="register"
             element={
               <GuestRoute>
-                <Register />
+                <div className="app-shell app-shell--auth">
+                  <Register />
+                </div>
               </GuestRoute>
             }
           />
@@ -167,11 +171,7 @@ function App() {
             />
             <Route
               path="settings"
-              element={
-                <ProtectedRoute>
-                  <Settings />
-                </ProtectedRoute>
-              }
+              element={<Settings />}
             />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

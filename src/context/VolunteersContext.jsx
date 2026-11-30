@@ -145,17 +145,17 @@ export const VolunteersProvider = ({ children }) => {
       const result = await action();
       const postActionErrors = [];
 
-      try {
-        await refresh();
-      } catch (err) {
-        postActionErrors.push(`workspace refresh: ${err.message}`);
-      }
       if (syncCurrentUser) {
         try {
           await refreshCurrentUser();
         } catch (err) {
           postActionErrors.push(`account refresh: ${err.message}`);
         }
+      }
+      try {
+        await refresh();
+      } catch (err) {
+        postActionErrors.push(`workspace refresh: ${err.message}`);
       }
       if (isAdmin) {
         try {

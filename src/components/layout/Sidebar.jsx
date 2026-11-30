@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import Logo from "../common/Logo";
 import {
   DashboardIcon,
+  HomeIcon,
   ReportsIcon,
   MapIcon,
   AssistanceIcon,
@@ -19,7 +20,7 @@ import {
   LogoutIcon,
 } from "../icons/SidebarIcons";
 const navigation = [
-  { path: "/dashboard", labelKey: "home", icon: DashboardIcon, public: true },
+  { path: "/dashboard", labelKey: "home", icon: HomeIcon, public: true },
   {
     path: "/admin",
     labelKey: "adminDashboard",
@@ -52,11 +53,11 @@ const navigation = [
     icon: NotificationsIcon,
     public: false,
   },
-  { path: "/settings", labelKey: "settings", icon: SettingsIcon, public: false },
+  { path: "/settings", labelKey: "settings", icon: SettingsIcon, public: true },
 ];
 
 const Sidebar = ({ className = "" }) => {
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 1024);
   const [isOpen, setIsOpen] = useState(false);
   const { user, isAuthenticated, logout, isLoading } = useAuth();
   const { unreadCount } = useNotifications();
@@ -110,7 +111,7 @@ const Sidebar = ({ className = "" }) => {
   const renderNavigation = () => (
     <nav
       aria-label={t("navigation.sidebarLabel")}
-      className="flex-1 overflow-y-auto px-4 py-2"
+      className="scroll-area scroll-area--hidden-scrollbar flex-1 overflow-y-auto px-4 py-2"
     >
       <ul className="space-y-1" role="list">
         {navigation
@@ -121,36 +122,44 @@ const Sidebar = ({ className = "" }) => {
             }
             return item.public || isAuthenticated;
           })
-          .map((item) => (
-            <li key={item.path}>
-              <NavLink
-                to={item.path}
-                onClick={handleClose}
-                className={({ isActive }) =>
-                  `
-                    flex items-center gap-3 px-3 py-2.5 rounded-xl
-                    text-sm font-medium transition-colors
-                    ${
-                      isActive
-                        ? "bg-rain-mist/15 text-fog-silver border border-rain-mist/30 shadow-[inset_3px_0_0_#A9C5D8]"
-                        : "text-cloud-grey border border-transparent hover:text-fog-silver hover:bg-rain-blue/20 hover:border-rain-mist/15"
-                    }
-                  `.trim()
-                }
-              >
-                <item.icon className="w-5 h-5 flex-shrink-0" />
-                <span className="flex-1">{t(`navigation.${item.labelKey}`)}</span>
-                {item.path === "/notifications" && unreadCount > 0 && (
-                  <span
-                    className="min-w-5 rounded-full border border-sky-200/50 bg-sky-300 px-1.5 py-0.5 text-center text-xs font-bold text-storm-navy shadow-[0_0_12px_rgba(125,211,252,0.42)]"
-                    aria-label={t("notifications:unreadCount", { count: unreadCount })}
-                  >
-                    {unreadCount > 99 ? "99+" : unreadCount}
+          .map((item) => {
+            const isVisitorSettings = item.path === "/settings" && !isAuthenticated;
+
+            return (
+              <li key={item.path}>
+                <NavLink
+                  to={item.path}
+                  end={item.path === "/admin"}
+                  onClick={handleClose}
+                  className={({ isActive }) =>
+                    `
+                      flex items-center gap-3 px-3 py-2.5 rounded-xl
+                      text-sm font-medium transition-colors
+                      ${isVisitorSettings ? "-ml-1" : ""}
+                      ${
+                        isActive
+                          ? "bg-white/10 text-fog-silver border border-white/30 backdrop-blur-xl shadow-[inset_3px_0_0_#A9C5D8,inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(4,15,28,0.22)]"
+                          : "text-cloud-grey border border-transparent hover:text-fog-silver hover:bg-white/5 hover:border-white/15"
+                      }
+                    `.trim()
+                  }
+                >
+                  <item.icon className="w-5 h-5 flex-shrink-0" />
+                  <span className={`flex-1 ${isVisitorSettings ? "whitespace-nowrap" : ""}`}>
+                    {t(`navigation.${item.labelKey}`)}
                   </span>
-                )}
-              </NavLink>
-            </li>
-          ))}
+                  {item.path === "/notifications" && unreadCount > 0 && (
+                    <span
+                      className="min-w-5 rounded-full border border-sky-200/50 bg-sky-300 px-1.5 py-0.5 text-center text-xs font-bold text-storm-navy shadow-[0_0_12px_rgba(125,211,252,0.42)]"
+                      aria-label={t("notifications:unreadCount", { count: unreadCount })}
+                    >
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  )}
+                </NavLink>
+              </li>
+            );
+          })}
       </ul>
     </nav>
   );
@@ -184,8 +193,8 @@ const Sidebar = ({ className = "" }) => {
                 text-sm font-medium transition-colors
                 ${
                   isActive
-                    ? "bg-rain-mist/15 text-fog-silver border border-rain-mist/30"
-                    : "text-cloud-grey border border-transparent hover:text-fog-silver hover:bg-rain-blue/20"
+                    ? "bg-white/10 text-fog-silver border border-white/30 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(4,15,28,0.22)]"
+                    : "text-cloud-grey border border-transparent hover:text-fog-silver hover:bg-white/5 hover:border-white/15"
                 }
               `.trim()
             }
@@ -204,14 +213,14 @@ const Sidebar = ({ className = "" }) => {
           <NavLink
             to="/admin"
             onClick={handleClose}
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-fog-silver hover:text-rain-mist hover:bg-rain-blue/30 transition-colors"
+            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-fog-silver hover:text-rain-mist hover:bg-white/5 transition-colors"
           >
             <UserIcon className="w-5 h-5 text-rain-mist flex-shrink-0" />
             <span>{t("role.admin")}</span>
           </NavLink>
         ) : (
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-rain-blue/20 flex items-center justify-center flex-shrink-0">
+            <div className="w-9 h-9 rounded-full border border-white/15 bg-white/10 backdrop-blur-md flex items-center justify-center flex-shrink-0">
               <UserIcon className="w-5 h-5 text-rain-mist" />
             </div>
 
@@ -235,15 +244,7 @@ const Sidebar = ({ className = "" }) => {
   };
 
   const renderFooter = () => {
-    if (!isAuthenticated) {
-      return (
-        <footer className="mt-auto p-4 border-t border-rain-mist/30">
-          <div className="text-xs text-cloud-grey text-center">
-            {t("footer.version")}
-          </div>
-        </footer>
-      );
-    }
+    if (!isAuthenticated) return null;
 
     return (
       <footer className="mt-auto p-4 border-t border-rain-mist/30">
@@ -261,9 +262,6 @@ const Sidebar = ({ className = "" }) => {
           <LogoutIcon className="w-5 h-5 flex-shrink-0" />
           {t("actions.logout")}
         </button>
-        <div className="mt-3 text-xs text-cloud-grey text-center">
-          {t("footer.version")}
-        </div>
       </footer>
     );
   };
@@ -281,12 +279,9 @@ const Sidebar = ({ className = "" }) => {
       <aside
         id={sidebarId}
         className={`
-            fixed start-0 top-0 h-full w-64 z-50
-            bg-[#10243A]/95 backdrop-blur-2xl border-e border-rain-mist/20
-            shadow-[18px_0_50px_rgba(4,15,28,0.22)]
-            flex flex-col
+            app-sidebar sidebar-glass scroll-area scroll-area--hidden-scrollbar flex flex-col
             ${isMobile ? "transform transition-transform duration-300" : ""}
-            ${isMobile ? (isOpen ? "translate-x-0" : "-translate-x-full") : ""}
+            ${isMobile ? (isOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full") : ""}
             ${className}
           `.trim()}
         aria-hidden={isMobile && !isOpen}
@@ -295,13 +290,13 @@ const Sidebar = ({ className = "" }) => {
         <div className="flex flex-col h-full">
           <header
             className={`
-              flex items-center justify-between gap-3 px-4 py-3 border-b border-rain-mist/30
+              flex items-center justify-between gap-3 px-4 py-3 lg:px-2 border-b border-rain-mist/30
               ${isMobile ? "relative" : ""}
             `}
           >
             <div className="flex min-w-0 items-center gap-3">
               <Logo
-                className={`${isMobile ? "w-[168px]" : "w-[205px]"} h-auto`}
+                className={`${isMobile ? "w-[168px]" : "w-[220px]"} h-auto`}
               />
             </div>
             {isMobile && (

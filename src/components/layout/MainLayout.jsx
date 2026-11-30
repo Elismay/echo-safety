@@ -7,11 +7,11 @@ const MainLayout = ({ className = "" }) => {
   const shouldReduceMotion = useReducedMotion();
 
   return (
-    <div className="min-h-screen">
+    <div className="app-shell app-shell--main">
       <Sidebar />
       <main
         id="main-content"
-        className={`main-layout-content min-h-screen p-4 lg:p-6 ${className}`.trim()}
+        className={`main-layout-content scroll-area scroll-area--contained min-w-0 ${className}`.trim()}
       >
         <AnimatePresence mode="wait" initial={false}>
           <motion.div

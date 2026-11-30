@@ -5,6 +5,7 @@ import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
 import Alert from '../../components/common/Alert';
 import Card from '../../components/common/Card';
+import Logo from '../../components/common/Logo';
 import { useTranslation } from 'react-i18next';
 
 const Login = () => {
@@ -72,11 +73,15 @@ const Login = () => {
   const disabled = isSubmitting || authLoading;
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-base">
-      <Card className="w-full max-w-md glass-surface border border-rain-mist/30 p-8">
-        <header className="text-center mb-8">
+    <div className="auth-page scroll-area">
+      <Card className="auth-card w-full max-w-md glass-surface border border-rain-mist/30 p-6 sm:p-8">
+        <div className="auth-brand" dir="ltr">
+          <Logo compact className="auth-brand-logo" />
+          <span>Echo Safety</span>
+        </div>
+
+        <header className="text-center mb-6">
           <h1 className="text-2xl font-semibold text-fog-silver">{t('auth.signIn')}</h1>
-          <p className="mt-2 text-cloud-grey">{t('auth.loginSubtitle')}</p>
         </header>
 
         {error && (
@@ -102,6 +107,7 @@ const Login = () => {
           <Input
             label={t('auth.password')}
             type="password"
+            showPasswordToggle={false}
             name="password"
             id="password"
             value={password}
@@ -117,7 +123,7 @@ const Login = () => {
             type="submit"
             variant="primary"
             disabled={disabled}
-            className="w-full py-3"
+            className="auth-submit w-full py-3"
           >
             {isSubmitting ? t('auth.signingIn') : t('auth.signIn')}
           </Button>

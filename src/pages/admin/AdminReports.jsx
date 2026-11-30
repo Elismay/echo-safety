@@ -381,7 +381,7 @@ function AdminReports() {
 
       {/* Table */}
       <div className="overflow-hidden rounded-[22px] border border-rain-mist/15 bg-[#163047]/78 backdrop-blur-2xl shadow-[0_18px_50px_rgba(6,20,35,0.14)]">
-        <div className="overflow-x-auto">
+        <div className="scroll-area overflow-x-auto">
           <table className="w-full min-w-[1040px] text-left">
             <thead className="border-b border-rain-mist/15 bg-rain-blue/10">
               <tr className="text-xs uppercase tracking-wider text-cloud-grey">

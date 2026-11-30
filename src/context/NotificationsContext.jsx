@@ -10,6 +10,7 @@ import {
   createTeamMessageNotifications,
   createVolunteerEventNotifications,
   removeNotificationsByIds as serviceRemoveNotificationsByIds,
+  removeNotification as serviceRemoveNotification,
   markNotificationRead as serviceMarkNotificationRead,
   markTeamChatNotificationsRead as serviceMarkTeamChatNotificationsRead,
   markAllNotificationsRead as serviceMarkAllNotificationsRead,
@@ -175,6 +176,20 @@ export const NotificationsProvider = ({ children }) => {
     [user],
   );
 
+  const removeNotification = useCallback(
+    async (notificationId) => {
+      if (!user) return false;
+      const removed = await serviceRemoveNotification(notificationId, user);
+      if (removed) {
+        setNotifications((current) =>
+          current.filter((notification) => notification.id !== notificationId),
+        );
+      }
+      return removed;
+    },
+    [user],
+  );
+
   const markAllRead = useCallback(async () => {
     if (!user) return;
     await serviceMarkAllNotificationsRead(user);
@@ -220,6 +235,7 @@ export const NotificationsProvider = ({ children }) => {
     error,
     refresh,
     markRead,
+    removeNotification,
     markAllRead,
     markTeamChatRead,
     announceNewIncident,
