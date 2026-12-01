@@ -55,7 +55,7 @@ export const buildIncidentTimeline = (incident, volunteerEvents = []) => {
   if (
     isValidDate(incident.updatedAt) &&
     !timeline.some((event) =>
-      ['admin_report_updated', 'report_status_changed'].includes(event.type),
+      ['admin_report_updated', 'report_updated', 'report_status_changed'].includes(event.type),
     )
   ) {
     timeline.push(

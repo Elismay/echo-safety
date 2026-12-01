@@ -37,6 +37,9 @@ const [
   { getVolunteerRecords },
   {
     addAdminIncidentNote,
+    canEditIncident,
+    createIncident,
+    createIncidentWithImages,
     deleteIncident,
     getAllIncidents,
     getAdminIncidentNotes,
@@ -214,7 +217,7 @@ test('keeps Admin notes private and records accurate incident activity', async (
 
   await assert.rejects(
     updateIncident(incident.id, { title: 'Unauthorized edit' }, reporter),
-    /Only administrators/i,
+    /not allowed to edit/i,
   );
   await updateIncident(
     incident.id,
@@ -237,9 +240,109 @@ test('keeps Admin notes private and records accurate incident activity', async (
   assert.ok(timeline.some((event) => event.type === 'admin_report_updated'));
   assert.ok(timeline.some((event) => event.type === 'report_status_changed'));
   assert.ok(timeline.every((event) => !Number.isNaN(new Date(event.createdAt).getTime())));
-
   assert.equal(await deleteIncident(incident.id, admin), true);
   assert.deepEqual(await getIncidentAdminNotes(incident.id), []);
+});
+
+test('allows reporters to edit only their own pending incidents while admins retain access', async () => {
+  const incidents = await getAllIncidents();
+  const pendingIncident = incidents.find(
+    (incident) =>
+      String(incident.status).trim().toLowerCase() === 'pending',
+  );
+  assert.ok(pendingIncident, 'mock data should contain a pending incident');
+
+  const reporter = await getUserById(pendingIncident.reporterId);
+  const otherUser = await getUserById(
+    pendingIncident.reporterId === 1 ? 2 : 1,
+  );
+  const admin = await getUserById(3);
+
+  assert.equal(canEditIncident(pendingIncident, reporter), true);
+  assert.equal(canEditIncident(pendingIncident, otherUser), false);
+  assert.equal(canEditIncident({ ...pendingIncident, status: 'Verified' }, reporter), false);
+  assert.equal(canEditIncident(pendingIncident, admin), true);
+
+  await assert.rejects(
+    updateIncident(pendingIncident.id, { title: 'Other user edit' }, otherUser),
+    /not allowed to edit/i,
+  );
+
+  const reporterEdit = await updateIncident(
+    pendingIncident.id,
+    { title: 'Updated by report owner' },
+    reporter,
+  );
+  assert.equal(reporterEdit.title, 'Updated by report owner');
+  assert.equal(
+    reporterEdit.activity.at(-1).type,
+    'report_updated',
+  );
+  assert.equal(
+    buildIncidentTimeline(reporterEdit).filter(
+      (event) => event.type === 'admin_report_updated',
+    ).length,
+    0,
+  );
+
+  for (const status of ['Verified', 'Processing', 'Resolved', 'Rejected']) {
+    await updateIncidentStatus(
+      pendingIncident.id,
+      status,
+      admin,
+      status === 'Rejected' ? 'Duplicate report' : '',
+    );
+
+    await assert.rejects(
+      updateIncident(
+        pendingIncident.id,
+        { title: `Reporter edit while ${status}` },
+        reporter,
+      ),
+      /not allowed to edit/i,
+    );
+  }
+
+  const adminEdit = await updateIncident(
+    pendingIncident.id,
+    { title: 'Admin edit after review' },
+    admin,
+  );
+  assert.equal(adminEdit.title, 'Admin edit after review');
+  assert.equal(adminEdit.status, 'Rejected');
+});
+
+test('allows regular users to create reports and rejects Admin creation through both service methods', async () => {
+  const reporter = await getUserById(1);
+  const admin = await getUserById(3);
+  const initialCount = (await getAllIncidents()).length;
+
+  const createdIncident = await createIncident(
+    {
+      title: 'User-submitted report',
+      description: 'A report submitted by a regular user.',
+      type: 'flood',
+      severity: 'Low',
+      location: 'Casablanca',
+      reporterId: reporter.id,
+    },
+    reporter,
+  );
+  assert.equal(createdIncident.reporterId, reporter.id);
+
+  await assert.rejects(
+    createIncident(
+      { title: 'Admin report', severity: 'Low' },
+      admin,
+    ),
+    /Only regular users can create incident reports/i,
+  );
+  await assert.rejects(
+    createIncidentWithImages({ title: 'Admin report', severity: 'Low' }, [{}], admin),
+    /Only regular users can create incident reports/i,
+  );
+
+  assert.equal((await getAllIncidents()).length, initialCount + 1);
 });
 
 test('enforces application review, rejection reasons, and resubmission history', async () => {

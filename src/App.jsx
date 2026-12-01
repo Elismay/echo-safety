@@ -20,6 +20,7 @@ import Notifications from "./pages/dashboard/Notifications";
 import { useAuth } from "./hooks/useAuth";
 import Preloader from "./components/common/Preloader";
 import Settings from "./pages/dashboard/Settings";
+import MapOverview from "./pages/dashboard/MapOverview";
 
 const Volunteers = lazy(() => import("./pages/dashboard/Volunteers"));
 const Assistance = lazy(() => import("./pages/dashboard/Assistance"));
@@ -33,6 +34,16 @@ const ProfileRoute = () => {
   if (isAdmin) return <Navigate to="/admin" replace />;
 
   return <ProfileOverview />;
+};
+
+const ReportCreationRoute = () => {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) return null;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.role !== 'user') return <Navigate to="/dashboard" replace />;
+
+  return <CreateReport />;
 };
 
 function App() {
@@ -120,15 +131,15 @@ function App() {
             <Route path="reports" element={<Reports />} />
             <Route
               path="reports/create"
-              element={
-                <ProtectedRoute>
-                  <CreateReport />
-                </ProtectedRoute>
-              }
+              element={<ReportCreationRoute />}
             />
             <Route
               path="reports/:id/edit"
-              element={<AdminRoute><EditReport /></AdminRoute>}
+              element={
+                <ProtectedRoute>
+                  <EditReport />
+                </ProtectedRoute>
+              }
             />
             <Route path="reports/:id" element={<IncidentDetails />} />
             <Route
@@ -141,9 +152,7 @@ function App() {
             />
             <Route
               path="map"
-              element={
-                <h1 className="text-2xl font-semibold text-fog-silver">Map</h1>
-              }
+              element={<MapOverview />}
             />
             <Route
               path="assistance"

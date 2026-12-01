@@ -14,6 +14,7 @@ import {
   HeartHandshake,
   Image as ImageIcon,
   Info,
+  MapPinned,
   MapPin,
   Pencil,
   Siren,
@@ -31,6 +32,7 @@ import Textarea from '../../components/common/Textarea';
 import { useIncidents } from '../../context/incidentsContext';
 import { useVolunteers } from '../../context/volunteersContext';
 import { useAuth } from '../../hooks/useAuth';
+import { canEditIncident } from '../../services/incidentsService';
 import { buildIncidentTimeline } from '../../utils/incidentTimeline';
 import { formatLocalizedDateTime, formatLocalizedNumber } from '../../utils/localeFormat';
 import { useTranslation } from 'react-i18next';
@@ -488,6 +490,7 @@ const IncidentDetails = () => {
 
   const handleRetry = () => setRetryToken((current) => current + 1);
   const statusLabel = incident?.status ?? 'Pending';
+  const canEdit = canEditIncident(incident, user);
   const severityValue = INCIDENT_SEVERITIES.includes(incident?.severity)
     ? incident.severity
     : null;
@@ -578,9 +581,8 @@ const IncidentDetails = () => {
           <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
           {t('common:actions.back')}
         </Button>
-        <div className="flex flex-wrap items-center gap-2 text-sm text-cloud-grey">
-          <span>{t('reports:idLabel', { id: incident.id })}</span>
-          {isAdmin && (
+        {canEdit && (
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="secondary"
@@ -593,8 +595,8 @@ const IncidentDetails = () => {
               <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
               {t('admin:editIncident')}
             </Button>
-          )}
-        </div>
+          </div>
+        )}
       </header>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(280px,0.8fr)]">
@@ -719,15 +721,29 @@ const IncidentDetails = () => {
                     referrerPolicy="no-referrer"
                   />
                 </div>
-                <a
-                  href={mapUrls.external}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-sm text-rain-mist hover:text-fog-silver focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rain-mist"
-                >
-                  {t('reports:openMap')}
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                </a>
+                <div className="flex flex-wrap items-center gap-4">
+                  <a
+                    href={mapUrls.external}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-sm text-rain-mist hover:text-fog-silver focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rain-mist"
+                  >
+                    {t('reports:openMap')}
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                  <Link
+                    to={`/map?incidentId=${encodeURIComponent(String(incident.id))}`}
+                    state={{
+                      incidentId: incident.id,
+                      latitude: Number(incident.latitude),
+                      longitude: Number(incident.longitude),
+                    }}
+                    className="inline-flex items-center gap-2 rounded-lg border border-rain-mist/45 bg-rain-mist/15 px-3 py-2 text-sm font-medium text-fog-silver hover:bg-rain-mist/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rain-mist"
+                  >
+                    <MapPinned className="h-4 w-4 text-rain-mist" aria-hidden="true" />
+                    {t('reports:viewOnMap')}
+                  </Link>
+                </div>
               </div>
             ) : (
               <div className="rounded-xl border border-dashed border-rain-mist/25 bg-storm-navy/25 p-4 text-sm text-cloud-grey">

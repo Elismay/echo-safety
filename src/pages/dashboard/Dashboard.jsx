@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 const Dashboard = () => {
   const navigate = useNavigate();
   const { t } = useTranslation('dashboard');
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isAdmin } = useAuth();
 
   return (
     <div className="space-y-6">
@@ -19,13 +19,20 @@ const Dashboard = () => {
             {t('subtitle')}
           </p>
         </div>
-        <Button variant="primary" onClick={() => {
-            if (!isAuthenticated) {
-              navigate('/login');
-            } else {
-              navigate('/reports/create');
-            }
-          }}>{t('createReport')}</Button>
+        {!isAdmin && (
+          <Button
+            variant="primary"
+            onClick={() => {
+              if (!isAuthenticated) {
+                navigate('/login');
+              } else {
+                navigate('/reports/create');
+              }
+            }}
+          >
+            {t('createReport')}
+          </Button>
+        )}
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">

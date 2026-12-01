@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useIncidents } from "../../context/incidentsContext";
 import { useAuth } from "../../hooks/useAuth";
 import FileUpload from "../../components/common/FileUpload";
@@ -30,29 +30,41 @@ const INCIDENT_SEVERITIES = [
 ];
 
 const CreateReport = () => {
-  const { t } = useTranslation(["reports", "common"]);
+  const { t } = useTranslation(["reports", "common", "dashboard"]);
   const navigate = useNavigate();
+  const routeLocation = useLocation();
   const { createWithImages, error: contextError } = useIncidents();
-  const { user, isAuthenticated, isLoading } = useAuth();
+  const { user, isLoading } = useAuth();
 
   const [formData, setFormData] = useState({
     title: "",
     description: "",
     type: "",
     severity: "",
-    location: "",
+    location:
+      Number.isFinite(Number(routeLocation.state?.latitude)) &&
+      Number.isFinite(Number(routeLocation.state?.longitude))
+        ? `${Number(routeLocation.state.latitude).toFixed(6)}, ${Number(routeLocation.state.longitude).toFixed(6)}`
+        : "",
+    latitude: Number.isFinite(Number(routeLocation.state?.latitude))
+      ? Number(routeLocation.state.latitude)
+      : null,
+    longitude: Number.isFinite(Number(routeLocation.state?.longitude))
+      ? Number(routeLocation.state.longitude)
+      : null,
   });
   const [images, setImages] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [validationErrors, setValidationErrors] = useState({});
 
-  // Auth guard - redirect to login if not authenticated
+  // Only regular users may open the report creation form.
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      navigate('/login', { replace: true });
+    if (!isLoading && user?.role !== 'user') {
+      navigate(user ? '/dashboard' : '/login', { replace: true });
     }
-  }, [isAuthenticated, isLoading, navigate]);
+  }, [isLoading, navigate, user]);
+
 
   const validateForm = useCallback(() => {
     const errors = {};
@@ -84,6 +96,11 @@ const CreateReport = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (user?.role !== 'user' || user.id == null) {
+      setSubmitError(t('reports:creationRestricted'));
+      return;
+    }
+
     if (!validateForm()) return;
 
     setIsSubmitting(true);
@@ -97,6 +114,8 @@ const CreateReport = () => {
         type: formData.type,
         severity: formData.severity,
         location: formData.location.trim(),
+        latitude: formData.latitude,
+        longitude: formData.longitude,
         reporterId: user.id,
         reporterName: user.name ?? 'Anonymous',
 };
@@ -270,6 +289,14 @@ const CreateReport = () => {
             {validationErrors.location && (
               <p className="mt-1 text-sm text-red-400" role="alert">
                 {validationErrors.location}
+              </p>
+            )}
+            {formData.latitude != null && formData.longitude != null && (
+              <p className="mt-2 rounded-lg border border-rain-mist/20 bg-white/[0.03] px-3 py-2 text-xs text-cloud-grey">
+                {t("dashboard:map.selectedCoordinates", { defaultValue: "Selected coordinates" })}:{" "}
+                <span className="font-mono text-fog-silver">
+                  {Number(formData.latitude).toFixed(6)}, {Number(formData.longitude).toFixed(6)}
+                </span>
               </p>
             )}
           </div>

@@ -11,6 +11,7 @@ import Button from "../../components/common/Button";
 import Alert from "../../components/common/Alert";
 import Card from "../../components/common/Card";
 import Spinner from "../../components/common/Spinner";
+import { canEditIncident } from "../../services/incidentsService";
 import { useTranslation } from "react-i18next";
 
 const INCIDENT_TYPES = [
@@ -33,9 +34,6 @@ const resolveLookupId = (rawId) => {
     ? numericId
     : rawId;
 };
-
-const canAdminEditIncident = (incident, user) =>
-  Boolean(incident && user?.role === 'admin' && user.id != null);
 
 const EditReport = () => {
   const { t } = useTranslation(["reports", "common", "admin"]);
@@ -95,7 +93,7 @@ const EditReport = () => {
 
         setIncident(result);
 
-        if (!canAdminEditIncident(result, user)) {
+        if (!canEditIncident(result, user)) {
           setAccessDenied(true);
           return;
         }
@@ -239,7 +237,7 @@ const EditReport = () => {
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (!incident || !canAdminEditIncident(incident, user)) {
+    if (!incident || !canEditIncident(incident, user)) {
       setSubmitError(
         t("admin:editPermissionLost")
       );
@@ -310,7 +308,7 @@ const EditReport = () => {
             }
           >
             {loadError ??
-              t("admin:editOnlyAdmin")}
+              t("admin:editPermissionRequired")}
           </Alert>
 
           <div className="mt-4">

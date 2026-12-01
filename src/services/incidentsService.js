@@ -53,6 +53,24 @@ const requireAdmin = (currentUser) => {
   }
 };
 
+const requireReportCreator = (currentUser) => {
+  if (!currentUser || currentUser.role !== 'user' || currentUser.id == null) {
+    throw new Error('Only regular users can create incident reports.');
+  }
+};
+
+export const canEditIncident = (incident, currentUser) => {
+  if (!incident || currentUser?.id == null) return false;
+  if (currentUser.role === 'admin') return true;
+
+  return (
+    currentUser.role === 'user' &&
+    incident.reporterId != null &&
+    String(incident.reporterId) === String(currentUser.id) &&
+    String(incident.status ?? '').trim().toLowerCase() === 'pending'
+  );
+};
+
 export const initializeIncidents = async () => {
   return adapterInitializeIncidents();
 };
@@ -110,7 +128,9 @@ export const addAdminIncidentNote = async (
   });
 };
 
-export const createIncident = async (incident) => {
+export const createIncident = async (incident, currentUser) => {
+  requireReportCreator(currentUser);
+
   if (!incident || typeof incident !== 'object' || Array.isArray(incident)) {
     throw new Error('Invalid incident data');
   }
@@ -122,8 +142,6 @@ export const createIncident = async (incident) => {
 
 
 export const updateIncident = async (id, updates, currentUser) => {
-  requireAdmin(currentUser);
-
   // Validate update payload.
   if (
     !updates ||
@@ -140,6 +158,9 @@ export const updateIncident = async (id, updates, currentUser) => {
     throw new Error('Incident not found.');
   }
 
+  if (!canEditIncident(existingIncident, currentUser)) {
+    throw new Error('You are not allowed to edit this incident.');
+  }
 
   // Only these fields are accepted.
   const allowedFields = [
@@ -235,6 +256,7 @@ export const updateIncident = async (id, updates, currentUser) => {
     }
   });
   const updatedAt = new Date().toISOString();
+  const isAdmin = currentUser.role === 'admin';
   contentUpdates.updatedAt = updatedAt;
   contentUpdates.updatedBy = Number(currentUser.id);
   contentUpdates.activity = [
@@ -243,9 +265,11 @@ export const updateIncident = async (id, updates, currentUser) => {
       : []),
     createActivityEvent(
       existingIncident.id,
-      'admin_report_updated',
-      'Report updated by Admin',
-      'Incident details were updated by an administrator.',
+      isAdmin ? 'admin_report_updated' : 'report_updated',
+      isAdmin ? 'Report updated by Admin' : 'Report updated by reporter',
+      isAdmin
+        ? 'Incident details were updated by an administrator.'
+        : 'Incident details were updated by the report submitter.',
       currentUser,
       updatedAt,
     ),
@@ -254,6 +278,14 @@ export const updateIncident = async (id, updates, currentUser) => {
   let updatedIncident;
 
   try {
+    const latestIncident = await adapterGetIncidentById(id);
+    if (!latestIncident) {
+      throw new Error('Incident not found.');
+    }
+    if (!canEditIncident(latestIncident, currentUser)) {
+      throw new Error('You are not allowed to edit this incident.');
+    }
+
     updatedIncident = await adapterUpdateIncident(id, {
       ...contentUpdates,
       images: finalImageIds,
@@ -519,7 +551,13 @@ export const deleteIncident = async (id, currentUser) => {
 };
 
 
-export const createIncidentWithImages = async (incidentData, imageBlobs) => {
+export const createIncidentWithImages = async (
+  incidentData,
+  imageBlobs,
+  currentUser,
+) => {
+  requireReportCreator(currentUser);
+
   if (
     !incidentData ||
     typeof incidentData !== 'object' ||

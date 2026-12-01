@@ -66,7 +66,7 @@ export const IncidentsProvider = ({ children }) => {
   const create = async (incident) => {
     try {
       setError(null);
-      const newIncident = await createIncident(incident);
+      const newIncident = await createIncident(incident, user);
       setIncidents((prev) => [...prev, newIncident]);
       await announceNewIncident(newIncident);
       return newIncident;
@@ -79,7 +79,11 @@ export const IncidentsProvider = ({ children }) => {
   const createWithImages = async (incidentData, imageBlobs) => {
     try {
       setError(null);
-      const newIncident = await createIncidentWithImages(incidentData, imageBlobs);
+      const newIncident = await createIncidentWithImages(
+        incidentData,
+        imageBlobs,
+        user,
+      );
       setIncidents((prev) => [...prev, newIncident]);
       await announceNewIncident(newIncident);
       return newIncident;
