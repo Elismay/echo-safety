@@ -93,6 +93,64 @@ const validateCollection = (collection) => {
   }
 };
 
+const applyRecordChanges = (state, upserts = {}, deletions = {}) => {
+  if (
+    !upserts ||
+    typeof upserts !== 'object' ||
+    Array.isArray(upserts) ||
+    !deletions ||
+    typeof deletions !== 'object' ||
+    Array.isArray(deletions)
+  ) {
+    throw new Error('Invalid volunteer data changes');
+  }
+
+  const nextState = { ...state };
+  for (const [collection, records] of Object.entries(upserts)) {
+    validateCollection(collection);
+    if (!Array.isArray(records)) {
+      throw new Error(`Volunteer ${collection} changes must be an array`);
+    }
+
+    const collectionRecords = [...nextState[collection]];
+    for (const record of records) {
+      if (
+        !record ||
+        typeof record !== 'object' ||
+        Array.isArray(record) ||
+        typeof record.id !== 'string' ||
+        !record.id.trim()
+      ) {
+        throw new Error(`Invalid record in volunteer ${collection}`);
+      }
+
+      const index = collectionRecords.findIndex(
+        (existing) => existing.id === record.id,
+      );
+      if (index === -1) collectionRecords.push(record);
+      else collectionRecords[index] = record;
+    }
+    nextState[collection] = collectionRecords;
+  }
+
+  const removedCounts = {};
+  for (const [collection, ids] of Object.entries(deletions)) {
+    validateCollection(collection);
+    if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) {
+      throw new Error('Volunteer record IDs must be an array of strings');
+    }
+
+    const idSet = new Set(ids);
+    const records = nextState[collection].filter(
+      (record) => !idSet.has(record.id),
+    );
+    removedCounts[collection] = nextState[collection].length - records.length;
+    nextState[collection] = records;
+  }
+
+  return { nextState, removedCounts };
+};
+
 const createLegacyProfile = (userId) => ({
   id: `legacy-profile-${userId}`,
   userId,
@@ -189,61 +247,33 @@ export const getVolunteerRecord = async (collection, id) => {
   return records.find((record) => record.id === id) ?? null;
 };
 
-export const upsertVolunteerRecords = async (changes) => {
+export const applyVolunteerRecordChanges = async (changes = {}) => {
   if (!changes || typeof changes !== 'object' || Array.isArray(changes)) {
     throw new Error('Invalid volunteer data changes');
   }
-
+  const { upsert = {}, delete: deletions = {} } = changes;
   const { exists, state } = readState();
   if (!exists) throw new Error('Volunteer storage is not initialized');
-
-  const nextState = { ...state };
-  for (const [collection, records] of Object.entries(changes)) {
-    validateCollection(collection);
-    if (!Array.isArray(records)) {
-      throw new Error(`Volunteer ${collection} changes must be an array`);
-    }
-
-    const collectionRecords = [...nextState[collection]];
-    for (const record of records) {
-      if (
-        !record ||
-        typeof record !== 'object' ||
-        Array.isArray(record) ||
-        typeof record.id !== 'string' ||
-        !record.id.trim()
-      ) {
-        throw new Error(`Invalid record in volunteer ${collection}`);
-      }
-
-      const index = collectionRecords.findIndex(
-        (existing) => existing.id === record.id,
-      );
-      if (index === -1) collectionRecords.push(record);
-      else collectionRecords[index] = record;
-    }
-    nextState[collection] = collectionRecords;
-  }
-
+  const { nextState } = applyRecordChanges(state, upsert, deletions);
   writeState(nextState);
   return nextState;
 };
 
+export const upsertVolunteerRecords = async (changes) =>
+  applyVolunteerRecordChanges({ upsert: changes });
+
 export const deleteVolunteerRecords = async (collection, ids) => {
   validateCollection(collection);
-  if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) {
-    throw new Error('Volunteer record IDs must be an array of strings');
-  }
-
   const { exists, state } = readState();
   if (!exists) throw new Error('Volunteer storage is not initialized');
 
-  const idSet = new Set(ids);
-  const records = state[collection].filter((record) => !idSet.has(record.id));
-  const removedCount = state[collection].length - records.length;
+  const { nextState, removedCounts } = applyRecordChanges(state, {}, {
+    [collection]: ids,
+  });
+  const removedCount = removedCounts[collection];
   if (removedCount === 0) return 0;
 
-  writeState({ ...state, [collection]: records });
+  writeState(nextState);
   return removedCount;
 };
 

@@ -153,6 +153,11 @@ const EVENT_PRESENTATIONS = {
     iconColor: 'text-amber-200',
     iconContainer: 'border-amber-300/30 bg-amber-400/10',
   },
+  volunteer_assignment_started: {
+    icon: RefreshCw,
+    iconColor: 'text-sky-200',
+    iconContainer: 'border-sky-300/30 bg-sky-400/10',
+  },
   offer_submitted: {
     icon: ClipboardList,
     iconColor: 'text-sky-200',
@@ -354,8 +359,10 @@ export const getNotificationNavigationPath = (notification, user) => {
   if (
     type === 'assignment_created' ||
     type === 'assignment_cancelled' ||
+    type === 'assignment_started' ||
     type === 'volunteer_assignment_created' ||
-    type === 'volunteer_assignment_cancelled'
+    type === 'volunteer_assignment_cancelled' ||
+    type === 'volunteer_assignment_started'
   ) {
     return getQueryPath('/assistance', {
       assignmentId: getEntityId(notification, 'assignmentId'),

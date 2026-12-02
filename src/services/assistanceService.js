@@ -1,4 +1,5 @@
 import {
+  applyVolunteerRecordChanges,
   deleteVolunteerRecords,
   getVolunteerRecords,
   upsertVolunteerRecords,
@@ -12,6 +13,7 @@ import {
   savePrivateEvidence,
 } from '../data/adapters/privateEvidenceAdapter';
 import { getIncidentById } from './incidentsService';
+import { removeTeamNotifications } from './notificationsService';
 import { isVolunteerSuspended } from './volunteersService';
 
 const ACTIVE_ASSIGNMENT_STATUSES = [
@@ -1010,6 +1012,9 @@ export const sendVolunteerTeamMessage = async (
   content,
 ) => {
   const { actor, team } = await getAuthorizedTeam(currentUser, teamId);
+  if (!team.isActive) {
+    throw new Error('Messages cannot be sent to an inactive team');
+  }
   const message = {
     id: createId(),
     teamId: team.id,
@@ -1038,6 +1043,69 @@ export const deactivateVolunteerTeam = async (currentUser, teamId) => {
   };
   await upsertVolunteerRecords({ teams: [updated] });
   return updated;
+};
+
+export const reactivateVolunteerTeam = async (currentUser, teamId) => {
+  const admin = await requireAdmin(currentUser);
+  const teams = await getVolunteerRecords('teams');
+  const team = teams.find((item) => item.id === teamId);
+  if (!team) throw new Error('Team not found');
+  if (team.isActive) return team;
+  const updated = {
+    ...team,
+    isActive: true,
+    reactivatedAt: new Date().toISOString(),
+    reactivatedBy: Number(admin.id),
+    updatedAt: new Date().toISOString(),
+  };
+  await upsertVolunteerRecords({ teams: [updated] });
+  return updated;
+};
+
+export const deleteVolunteerTeam = async (currentUser, teamId) => {
+  await requireAdmin(currentUser);
+  if (typeof teamId !== 'string' || !teamId.trim()) {
+    throw new Error('Invalid team ID');
+  }
+  const [teams, messages, assignments] = await Promise.all([
+    getVolunteerRecords('teams'),
+    getVolunteerRecords('teamMessages'),
+    getVolunteerRecords('assignments'),
+  ]);
+  const team = teams.find((item) => item.id === teamId);
+  if (!team) throw new Error('Team not found');
+
+  const now = new Date().toISOString();
+  const teamSnapshot = {
+    id: team.id,
+    name: team.name,
+    specialization: team.specialization ?? '',
+  };
+  const messageIds = messages
+    .filter((message) => message.teamId === team.id)
+    .map((message) => message.id);
+  const removedNotifications = await removeTeamNotifications(currentUser, team.id);
+  const detachedAssignments = assignments
+    .filter((assignment) => assignment.teamId === team.id)
+    .map((assignment) => ({
+      ...assignment,
+      teamId: null,
+      teamSnapshot,
+      teamDeletedAt: now,
+    }));
+  await applyVolunteerRecordChanges({
+    upsert: { assignments: detachedAssignments },
+    delete: {
+      teamMessages: messageIds,
+      teams: [team.id],
+    },
+  });
+  return {
+    team,
+    removedMessages: messageIds.length,
+    removedNotifications: removedNotifications.length,
+    detachedAssignments: detachedAssignments.length,
+  };
 };
 
 export const flagIncidentForVolunteerReview = async (

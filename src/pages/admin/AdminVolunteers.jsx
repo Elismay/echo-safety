@@ -10,6 +10,8 @@ import {
   Flag,
   HeartHandshake,
   Shield,
+  RotateCcw,
+  Trash2,
   Users,
 } from 'lucide-react';
 import Alert from '../../components/common/Alert';
@@ -99,6 +101,8 @@ const AdminVolunteers = () => {
     updateTeam,
     updateTeamMember,
     deactivateTeam,
+    reactivateTeam,
+    deleteTeam,
     reviewCompletion,
   } = useVolunteers();
   const [activeTab, setActiveTab] = useState(
@@ -128,6 +132,7 @@ const AdminVolunteers = () => {
     description: '',
   });
   const [editingTeam, setEditingTeam] = useState(null);
+  const [teamDeletionTarget, setTeamDeletionTarget] = useState(null);
   const [memberSelections, setMemberSelections] = useState({});
   const [isSaving, setIsSaving] = useState(false);
   const [pageError, setPageError] = useState('');
@@ -443,6 +448,26 @@ const AdminVolunteers = () => {
     );
     if (saved) {
       setMemberSelections((current) => ({ ...current, [teamId]: '' }));
+    }
+  };
+
+  const handleTeamDelete = async () => {
+    if (!teamDeletionTarget) return;
+    const saved = await handleAction(
+      () => deleteTeam(teamDeletionTarget.id),
+      t('admin:volunteerOps.successTeamDeleted'),
+    );
+    if (saved) {
+      if (editingTeam?.id === teamDeletionTarget.id) {
+        setEditingTeam(null);
+        setTeamForm({
+          name: '',
+          specialization: '',
+          operatingAreas: '',
+          description: '',
+        });
+      }
+      setTeamDeletionTarget(null);
     }
   };
 
@@ -860,6 +885,29 @@ const AdminVolunteers = () => {
                           </Button>
                         </>
                       )}
+                      {!team.isActive && (
+                        <Button
+                          variant="secondary"
+                          disabled={isSaving}
+                          onClick={() =>
+                            handleAction(
+                              () => reactivateTeam(team.id),
+                              t('admin:volunteerOps.successTeamReactivated'),
+                            )
+                          }
+                        >
+                          <RotateCcw className="h-4 w-4" />
+                          {t('admin:volunteerOps.reactivateTeam')}
+                        </Button>
+                      )}
+                      <Button
+                        variant="danger"
+                        disabled={isSaving}
+                        onClick={() => setTeamDeletionTarget(team)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        {t('admin:volunteerOps.deleteTeam')}
+                      </Button>
                     </div>
                   </div>
                   {team.description && (
@@ -1397,6 +1445,40 @@ const AdminVolunteers = () => {
                 ))}
               </ol>
             )}
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(teamDeletionTarget)}
+        onClose={() => setTeamDeletionTarget(null)}
+        title={t('admin:volunteerOps.deleteTeam')}
+        className="max-w-lg"
+      >
+        {teamDeletionTarget && (
+          <div className="space-y-4">
+            <p className="text-sm leading-6 text-cloud-grey">
+              {t('admin:volunteerOps.deleteTeamWarning', {
+                name: teamDeletionTarget.name,
+              })}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2 border-t border-rain-mist/15 pt-4">
+              <Button
+                variant="ghost"
+                disabled={isSaving}
+                onClick={() => setTeamDeletionTarget(null)}
+              >
+                {t('common:actions.cancel')}
+              </Button>
+              <Button
+                variant="danger"
+                disabled={isSaving}
+                onClick={handleTeamDelete}
+              >
+                <Trash2 className="h-4 w-4" />
+                {t('admin:volunteerOps.confirmDeleteTeam')}
+              </Button>
+            </div>
           </div>
         )}
       </Modal>

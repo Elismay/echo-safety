@@ -1,5 +1,6 @@
 import {
   initializeNotifications as adapterInitializeNotifications,
+  getAllNotifications,
   getNotificationsByRecipient,
   createNotifications,
   deleteNotificationsByIds,
@@ -260,6 +261,11 @@ const VOLUNTEER_EVENTS = {
     route: '/assistance',
     audience: 'volunteer',
   },
+  assignment_started: {
+    title: 'A volunteer started an assignment',
+    route: '/admin/volunteers?tab=completions',
+    audience: 'admins',
+  },
   team_membership_added: {
     title: 'You have been added to a response team',
     route: '/assistance',
@@ -489,6 +495,29 @@ export const markTeamChatNotificationsRead = async (user, teamId) => {
   }
 
   return adapterMarkTeamMessageNotificationsRead(recipientId, team.id);
+};
+
+export const removeTeamNotifications = async (user, teamId) => {
+  const recipientId = normalizeId(user?.id);
+  if (!user || recipientId === null) {
+    throw new Error('A valid authenticated user is required');
+  }
+  if (typeof teamId !== 'string' || !teamId.trim()) {
+    throw new Error('Invalid notification team ID');
+  }
+  const actor = await getUserById(recipientId);
+  if (!actor || actor.role !== 'admin' || actor.isActive === false || actor.deletedAt) {
+    throw new Error('Only administrators can remove team notifications');
+  }
+
+  const notifications = await getAllNotifications();
+  const notificationIds = notifications
+    .filter((notification) => String(notification.metadata?.teamId) === teamId)
+    .map((notification) => notification.id);
+  if (notificationIds.length) {
+    await deleteNotificationsByIds(notificationIds);
+  }
+  return notificationIds;
 };
 
 export const removeNotificationsByIds = async (notificationIds) =>

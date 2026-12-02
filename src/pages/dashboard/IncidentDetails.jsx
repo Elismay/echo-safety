@@ -27,6 +27,8 @@ import Badge from '../../components/common/Badge';
 import Button from '../../components/common/Button';
 import Card from '../../components/common/Card';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import Input from '../../components/common/Input';
+import Modal from '../../components/common/Modal';
 import Spinner from '../../components/common/Spinner';
 import Textarea from '../../components/common/Textarea';
 import { useIncidents } from '../../context/incidentsContext';
@@ -158,11 +160,13 @@ const IncidentDetails = () => {
   } = useIncidents();
   const {
     incidentEvents,
+    profiles,
     offers,
     assignments,
     completions,
     users,
     isLoading: isVolunteerDataLoading,
+    submitOffer,
   } = useVolunteers();
   const { user, isAdmin, isAuthenticated } = useAuth();
 
@@ -191,6 +195,15 @@ const IncidentDetails = () => {
   const [isSavingAdminAction, setIsSavingAdminAction] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isOfferDialogOpen, setIsOfferDialogOpen] = useState(false);
+  const [isSubmittingOffer, setIsSubmittingOffer] = useState(false);
+  const [offerError, setOfferError] = useState('');
+  const [offerSuccess, setOfferSuccess] = useState('');
+  const [offerForm, setOfferForm] = useState({
+    type: '',
+    description: '',
+    resources: '',
+  });
 
   useEffect(() => {
     let active = true;
@@ -456,22 +469,6 @@ const IncidentDetails = () => {
     }
   };
 
-  const openVolunteerAction = () => {
-    const target = `/assistance?incidentId=${encodeURIComponent(String(incident.id))}&action=offer`;
-    if (!isAuthenticated) {
-      navigate('/login', {
-        state: {
-          from: {
-            pathname: '/assistance',
-            search: `?incidentId=${encodeURIComponent(String(incident.id))}&action=offer`,
-          },
-        },
-      });
-      return;
-    }
-    navigate(target);
-  };
-
   const openVolunteerApplication = () => {
     const search = `?incidentId=${encodeURIComponent(String(incident.id))}`;
     if (!isAuthenticated) {
@@ -510,6 +507,66 @@ const IncidentDetails = () => {
   const mapUrls = coordinatesAvailable ? getMapUrls(incident) : null;
   const isApprovedVolunteer =
     user?.role === 'user' && user?.volunteerStatus === 'approved';
+  const volunteerProfile = profiles.find(
+    (item) => Number(item.userId) === Number(user?.id),
+  );
+  const hasActiveOfferForIncident = relatedOffers.some(
+    (offer) =>
+      Number(offer.volunteerId) === Number(user?.id) &&
+      ['pending', 'accepted', 'completion_pending', 'needs_review'].includes(
+        offer.status,
+      ),
+  );
+  const canOfferAssistance =
+    Boolean(incident) &&
+    isApprovedVolunteer &&
+    !volunteerProfile?.isCurrentlySuspended &&
+    (volunteerProfile?.assistanceTypes?.length ?? 0) > 0 &&
+    !['resolved', 'rejected'].includes(
+      String(incident?.status ?? '').trim().toLowerCase(),
+    );
+
+  const openVolunteerOffer = () => {
+    setOfferForm({
+      type: volunteerProfile?.assistanceTypes?.[0] ?? '',
+      description: '',
+      resources: '',
+    });
+    setOfferError('');
+    setOfferSuccess('');
+    setIsOfferDialogOpen(true);
+  };
+
+  const handleVolunteerOfferSubmit = async (event) => {
+    event.preventDefault();
+    if (!incident || !canOfferAssistance || hasActiveOfferForIncident) return;
+    setOfferError('');
+    setIsSubmittingOffer(true);
+    try {
+      await submitOffer({
+        incidentId: incident.id,
+        ...offerForm,
+      });
+      setIsOfferDialogOpen(false);
+      setOfferSuccess(t('volunteers:offerSent'));
+    } catch (submitError) {
+      const errorKeys = {
+        'Assistance offer details are required': 'detailsRequired',
+        'Assistance can only be offered for an open incident': 'incidentClosed',
+        'Assistance type is required': 'typeRequired',
+        'Description is required': 'descriptionRequired',
+        'Select an assistance type listed in your volunteer profile':
+          'typeNotInProfile',
+        'You already have an active offer for this incident': 'alreadySubmitted',
+      };
+      const errorMessage = errorKeys[submitError.message]
+        ? t(`volunteers:offerErrors.${errorKeys[submitError.message]}`)
+        : t('volunteers:offerErrors.requestFailed');
+      setOfferError(errorMessage);
+    } finally {
+      setIsSubmittingOffer(false);
+    }
+  };
   const responseCounts = {
     pendingOffers: relatedOffers.filter((offer) => offer.status === 'pending').length,
     acceptedOffers: relatedOffers.filter((offer) => offer.status === 'accepted').length,
@@ -755,10 +812,36 @@ const IncidentDetails = () => {
           {!isAdmin && (
             <div className="border-t border-rain-mist/20 pt-4">
               {isApprovedVolunteer ? (
-                <Button type="button" className="w-full" onClick={openVolunteerAction}>
-                  <HeartHandshake className="mr-2 h-4 w-4" aria-hidden="true" />
-                  {t('volunteers:offerAssistance')}
-                </Button>
+                <div className="space-y-3">
+                  {offerSuccess && (
+                    <Alert type="success" title={t('common:actions.success')}>
+                      {offerSuccess}
+                    </Alert>
+                  )}
+                  {hasActiveOfferForIncident ? (
+                    <p className="text-sm text-cloud-grey">
+                      {t('volunteers:offerAlreadyActive')}
+                    </p>
+                  ) : (
+                    <Button
+                      type="button"
+                      className="w-full"
+                      disabled={!canOfferAssistance}
+                      onClick={openVolunteerOffer}
+                    >
+                      <HeartHandshake className="me-2 h-4 w-4" aria-hidden="true" />
+                      {t('volunteers:offerAssistance')}
+                    </Button>
+                  )}
+                  {!volunteerProfile?.assistanceTypes?.length && (
+                    <Link
+                      to="/volunteers"
+                      className="text-sm text-rain-mist underline-offset-4 hover:underline"
+                    >
+                      {t('volunteers:updateCapabilities')}
+                    </Link>
+                  )}
+                </div>
               ) : user?.volunteerStatus === 'pending' ? (
                 <div className="space-y-2">
                   <p className="text-sm font-medium text-amber-100">
@@ -1202,6 +1285,100 @@ const IncidentDetails = () => {
           </div>
         </div>
       )}
+
+      <Modal
+        isOpen={isOfferDialogOpen}
+        onClose={() => setIsOfferDialogOpen(false)}
+        title={t('volunteers:offerAssistance')}
+        className="max-w-xl"
+      >
+        <form onSubmit={handleVolunteerOfferSubmit} className="space-y-4">
+          <div className="rounded-xl border border-rain-mist/15 bg-storm-navy/30 p-4">
+            <h3 className="font-semibold text-fog-silver">{incident.title}</h3>
+            <p className="mt-1 text-sm text-cloud-grey">
+              {incident.location || t('reports:locationMissing')}
+            </p>
+          </div>
+          {offerError && (
+            <Alert type="error" title={t('volunteers:actionFailed')}>
+              {offerError}
+            </Alert>
+          )}
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-fog-silver">
+              {t('volunteers:offerForm.assistanceType')}
+            </span>
+            <select
+              value={offerForm.type}
+              onChange={(event) =>
+                setOfferForm((current) => ({ ...current, type: event.target.value }))
+              }
+              required
+              disabled={isSubmittingOffer}
+              className="w-full rounded-xl border border-rain-mist/25 bg-storm-navy/50 px-3 py-3 text-sm text-fog-silver focus:border-rain-mist/60 focus:outline-none"
+            >
+              <option value="">{t('volunteers:chooseSupportType')}</option>
+              {(volunteerProfile?.assistanceTypes ?? []).map((type) => (
+                <option key={type} value={type}>
+                  {t(`volunteers:assistanceOptions.${type.toLowerCase().replaceAll(' ', '_')}`, {
+                    defaultValue: type,
+                  })}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-fog-silver">
+              {t('volunteers:offerForm.description')}
+            </span>
+            <textarea
+              value={offerForm.description}
+              onChange={(event) =>
+                setOfferForm((current) => ({
+                  ...current,
+                  description: event.target.value,
+                }))
+              }
+              rows={4}
+              maxLength={2000}
+              placeholder={t('volunteers:offerForm.descriptionPlaceholder')}
+              required
+              disabled={isSubmittingOffer}
+              className="w-full rounded-xl border border-rain-mist/25 bg-storm-navy/40 px-4 py-3 text-sm text-fog-silver placeholder:text-cloud-grey/60 focus:border-rain-mist/60 focus:outline-none"
+            />
+          </label>
+          <Input
+            label={t('volunteers:offerForm.resources')}
+            value={offerForm.resources}
+            onChange={(event) =>
+              setOfferForm((current) => ({
+                ...current,
+                resources: event.target.value,
+              }))
+            }
+            maxLength={1000}
+            disabled={isSubmittingOffer}
+          />
+          <div className="flex justify-end gap-2 border-t border-rain-mist/15 pt-4">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={isSubmittingOffer}
+              onClick={() => setIsOfferDialogOpen(false)}
+            >
+              {t('common:actions.cancel')}
+            </Button>
+            <Button
+              type="submit"
+              disabled={isSubmittingOffer || !offerForm.type}
+            >
+              {isSubmittingOffer
+                ? t('volunteers:offerForm.sending')
+                : t('volunteers:offerForm.send')}
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       <ConfirmDialog
         isOpen={isDeleteOpen}

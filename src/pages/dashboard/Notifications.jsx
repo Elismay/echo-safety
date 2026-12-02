@@ -26,7 +26,12 @@ const Notifications = () => {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
-  const { t, i18n } = useTranslation(['notifications', 'common', 'reports']);
+  const { t, i18n } = useTranslation([
+    'notifications',
+    'common',
+    'reports',
+    'volunteers',
+  ]);
   const shouldReduceMotion = useReducedMotion();
   const { getById } = useIncidents();
   const [openedNotification, setOpenedNotification] = useState(null);
@@ -79,6 +84,35 @@ const Notifications = () => {
         sender: metadata.senderName ?? t('common:state.unknown'),
         teamName: metadata.teamName ?? t('common:state.unknown'),
         preview: metadata.messagePreview ?? notification.message,
+      });
+    }
+    const metadata = notification.metadata ?? {};
+    const eventType = notification.type.startsWith('volunteer_')
+      ? notification.type.slice('volunteer_'.length)
+      : notification.type;
+    if (eventType === 'team_membership_added' && metadata.membership) {
+      const membership = metadata.membership;
+      return t('notifications:eventMessages.team_membership_added', {
+        teamName: metadata.teamName ?? t('common:state.unknown'),
+        joinedAt: formatTimestamp(membership.joinedAt),
+        specialization:
+          membership.specialization === 'General response'
+            ? t('volunteers:missionDashboard.generalResponse')
+            : membership.specialization ?? t('common:state.unknown'),
+        operatingAreas: membership.operatingAreas?.length
+          ? membership.operatingAreas.join(', ')
+          : t('notifications:noOperatingAreas'),
+      });
+    }
+    if (
+      ['assignment_started', 'completion_submitted'].includes(eventType) &&
+      metadata.task &&
+      metadata.incidentTitle
+    ) {
+      return t(`notifications:eventMessages.${eventType}`, {
+        volunteerName: metadata.volunteerName ?? t('common:state.unknown'),
+        task: metadata.task,
+        incidentTitle: metadata.incidentTitle,
       });
     }
     return notification.message;

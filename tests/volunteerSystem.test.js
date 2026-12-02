@@ -71,7 +71,10 @@ const [
     acceptAssignment,
     createIncidentAssignments,
     createVolunteerTeam,
+    deactivateVolunteerTeam,
+    deleteVolunteerTeam,
     flagIncidentForVolunteerReview,
+    reactivateVolunteerTeam,
     resolveIncidentVolunteerReview,
     reviewAssignmentCompletion,
     reviewAssistanceOffer,
@@ -981,6 +984,108 @@ test('persists isolated team chats and revokes removed-member access without del
   await initializeVolunteerManagement();
   assert.equal((await getVolunteerTeamMessages(admin, team.id)).length, 2);
   assert.equal((await getVolunteerRecords('teamMessages')).length, 3);
+});
+
+test('preserves team chat when deactivated, restores it on reactivation, and removes linked data on deletion', async () => {
+  const { volunteer, admin } = await setupApprovedVolunteer();
+  const incident = await getOpenIncident();
+  const team = await createVolunteerTeam(admin, {
+    name: 'Central response team',
+    specialization: 'First aid',
+    operatingAreas: ['Central district'],
+    description: 'Local medical support',
+    volunteerIds: [volunteer.id],
+  });
+  const [assignment] = await createIncidentAssignments(admin, {
+    incidentId: incident.id,
+    teamId: team.id,
+    task: 'Support field responders',
+    overrideReason: 'The team lead confirmed the volunteer is available.',
+  });
+  const message = await sendVolunteerTeamMessage(
+    volunteer,
+    team.id,
+    'Team status update.',
+  );
+  await createTeamMessageNotifications(message);
+
+  await assert.rejects(
+    deleteVolunteerTeam(volunteer, team.id),
+    /Only administrators/i,
+  );
+  await deactivateVolunteerTeam(admin, team.id);
+  assert.equal(
+    (await getVolunteerRecords('teams')).find((item) => item.id === team.id)
+      .isActive,
+    false,
+  );
+  assert.equal((await getVolunteerTeamMessages(volunteer, team.id)).length, 1);
+  await assert.rejects(
+    sendVolunteerTeamMessage(volunteer, team.id, 'Should not be sent.'),
+    /inactive team/i,
+  );
+
+  await reactivateVolunteerTeam(admin, team.id);
+  assert.equal(
+    (await getVolunteerRecords('teams')).find((item) => item.id === team.id)
+      .isActive,
+    true,
+  );
+  assert.equal((await getVolunteerTeamMessages(volunteer, team.id)).length, 1);
+
+  const deletion = await deleteVolunteerTeam(admin, team.id);
+  assert.equal(deletion.removedMessages, 1);
+  assert.equal(deletion.removedNotifications, 1);
+  assert.equal(
+    (await getVolunteerRecords('teams')).some((item) => item.id === team.id),
+    false,
+  );
+  assert.equal(
+    (await getVolunteerRecords('teamMessages')).some(
+      (item) => item.teamId === team.id,
+    ),
+    false,
+  );
+  const detachedAssignment = (await getVolunteerRecords('assignments')).find(
+    (item) => item.id === assignment.id,
+  );
+  assert.equal(detachedAssignment.teamId, null);
+  assert.equal(detachedAssignment.teamSnapshot.id, team.id);
+  assert.equal(
+    (await getNotificationsByRecipient(admin.id)).some(
+      (item) => item.metadata?.teamId === team.id,
+    ),
+    false,
+  );
+});
+
+test('sends assignment-start notifications to admins once with mission details', async () => {
+  const { volunteer, admin } = await setupApprovedVolunteer();
+  const event = {
+    type: 'assignment_started',
+    volunteerId: volunteer.id,
+    eventKey: 'assignment:test-started',
+    incidentId: 1,
+    message: 'Started a mission.',
+    metadata: {
+      assignmentId: 'assignment-test',
+      task: 'Deliver supplies',
+      incidentTitle: 'Supply request',
+      volunteerName: volunteer.name,
+    },
+  };
+
+  const created = await createVolunteerEventNotifications(event);
+  assert.equal(
+    created.filter((item) => item.userId === admin.id).length,
+    1,
+  );
+  assert.equal(
+    created.some((item) => item.userId === volunteer.id),
+    false,
+  );
+  assert.equal(created[0].metadata.task, 'Deliver supplies');
+  assert.deepEqual(await createVolunteerEventNotifications(event), []);
 });
 
 test('notifies only the volunteer added to a team and deduplicates the event', async () => {

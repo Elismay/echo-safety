@@ -4,14 +4,19 @@ import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertTriangle,
   ClipboardList,
-  Clock3,
   HeartHandshake,
-  MapPin,
   MessageSquare,
   Send,
   ShieldCheck,
   Users,
 } from 'lucide-react';
+import {
+  Cell,
+  Pie,
+  PieChart as RechartsPieChart,
+  ResponsiveContainer,
+  Tooltip,
+} from 'recharts';
 import Alert from '../../components/common/Alert';
 import Button from '../../components/common/Button';
 import Card from '../../components/common/Card';
@@ -24,7 +29,10 @@ import { useNotifications } from '../../context/notificationsContext';
 import { useVolunteers } from '../../context/volunteersContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useTranslation } from 'react-i18next';
-import { formatLocalizedDateTime } from '../../utils/localeFormat';
+import {
+  formatLocalizedDateTime,
+  formatLocalizedNumber,
+} from '../../utils/localeFormat';
 
 const ACTIVE_ASSIGNMENTS = [
   'assigned',
@@ -49,10 +57,20 @@ const ASSIGNMENT_ERROR_KEYS = {
     'availabilityOverrideNotAllowed',
 };
 
+const COMPLETION_ERROR_KEYS = {
+  'Only active assignments can be submitted for completion': 'assignmentInactive',
+  'Completion report is required': 'completionRequired',
+  'Completion description is required': 'descriptionRequired',
+  'Upload no more than five completion evidence files': 'tooManyEvidenceFiles',
+  'Completion evidence must be valid files': 'invalidEvidenceFiles',
+  'Evidence files must be JPG, PNG, WebP, or PDF': 'unsupportedEvidenceFile',
+  'Each completion evidence file must be 10 MB or smaller': 'evidenceFileTooLarge',
+};
+
 const prettyStatus = (value) => String(value ?? 'unknown').replaceAll('_', ' ');
 
 const getInitials = (name) =>
-  String(name || 'User')
+  String(name || '?')
     .trim()
     .split(/\s+/)
     .slice(0, 2)
@@ -60,13 +78,30 @@ const getInitials = (name) =>
     .join('')
     .toUpperCase();
 
+const translateContextError = (message, t) => {
+  const errorMessage = String(message ?? '');
+  if (errorMessage.includes('do not have access to this team chat')) {
+    return t('volunteers:missionDashboard.errors.teamAccessDenied');
+  }
+  if (errorMessage.toLowerCase().includes('inactive team')) {
+    return t('volunteers:missionDashboard.errors.inactiveTeam');
+  }
+  if (errorMessage.includes('Could not load team messages')) {
+    return t('volunteers:missionDashboard.errors.teamMessagesLoadFailed');
+  }
+  if (errorMessage.includes('team notifications could not be delivered')) {
+    return t('volunteers:missionDashboard.errors.teamNotificationsFailed');
+  }
+  return errorMessage;
+};
+
 const Assistance = () => {
   const { t, i18n } = useTranslation(['volunteers', 'common', 'reports']);
   const formatMessageDate = (value) =>
     formatLocalizedDateTime(value, i18n.language) ?? t('common:actions.unknownTime');
   const { user, isAdmin } = useAuth();
   const shouldReduceMotion = useReducedMotion();
-  const { incidents, isLoading: areIncidentsLoading } = useIncidents();
+  const { incidents } = useIncidents();
   const { markTeamChatRead } = useNotifications();
   const [searchParams, setSearchParams] = useSearchParams();
   const {
@@ -79,7 +114,6 @@ const Assistance = () => {
     users,
     isLoading,
     error,
-    submitOffer,
     cancelOffer,
     reviewOffer,
     createAssignments,
@@ -91,12 +125,6 @@ const Assistance = () => {
     getTeamMessages,
     sendTeamMessage,
   } = useVolunteers();
-  const [selectedIncident, setSelectedIncident] = useState(null);
-  const [offerForm, setOfferForm] = useState({
-    type: '',
-    description: '',
-    resources: '',
-  });
   const [selectedOffer, setSelectedOffer] = useState(null);
   const [offerDecision, setOfferDecision] = useState('accepted');
   const [offerReason, setOfferReason] = useState('');
@@ -133,13 +161,8 @@ const Assistance = () => {
   const handledTeamRoute = useRef(null);
   const handledEntityRoute = useRef(null);
   const handledMessageRoute = useRef(null);
-  const handledIncidentRoute = useRef(null);
 
   const userId = Number(user?.id);
-  const profile = useMemo(
-    () => profiles.find((item) => Number(item.userId) === userId) ?? null,
-    [profiles, userId],
-  );
   const actionableIncidents = useMemo(
     () =>
       incidents.filter(
@@ -165,6 +188,22 @@ const Assistance = () => {
             (assignment) => Number(assignment.volunteerId) === userId,
           ),
     [assignments, isAdmin, userId],
+  );
+  const adminAssignedMissions = useMemo(
+    () => ownAssignments.filter((assignment) => !assignment.sourceOfferId),
+    [ownAssignments],
+  );
+  const volunteeringMissions = useMemo(
+    () =>
+      ownOffers.map((offer) => ({
+        offer,
+        assignment:
+          ownAssignments.find(
+            (assignment) =>
+              String(assignment.sourceOfferId) === String(offer.id),
+          ) ?? null,
+      })),
+    [ownAssignments, ownOffers],
   );
   const volunteerById = useMemo(
     () => new Map(users.map((item) => [Number(item.id), item])),
@@ -205,11 +244,59 @@ const Assistance = () => {
       }),
     [profileById, users],
   );
+  const missionStatusData = useMemo(() => {
+    const processingStatuses = new Set([
+      'accepted',
+      'in_progress',
+      'completion_pending',
+      'needs_review',
+    ]);
+    const counts = {
+      completed: 0,
+      processing: 0,
+      pending: 0,
+      other: 0,
+    };
+    for (const assignment of ownAssignments) {
+      if (assignment.status === 'completed') counts.completed += 1;
+      else if (assignment.status === 'assigned') counts.pending += 1;
+      else if (processingStatuses.has(assignment.status)) counts.processing += 1;
+      else counts.other += 1;
+    }
+    return [
+      {
+        key: 'completed',
+        label: t('volunteers:missionDashboard.completed'),
+        value: counts.completed,
+        color: '#75c6a6',
+      },
+      {
+        key: 'processing',
+        label: t('volunteers:missionDashboard.processing'),
+        value: counts.processing,
+        color: '#78b9df',
+      },
+      {
+        key: 'pending',
+        label: t('volunteers:missionDashboard.pending'),
+        value: counts.pending,
+        color: '#e8b968',
+      },
+      {
+        key: 'other',
+        label: t('volunteers:missionDashboard.other'),
+        value: counts.other,
+        color: '#93a4b4',
+      },
+    ];
+  }, [ownAssignments, t]);
 
   const handleAction = async (
     action,
     message,
-    formatError = (actionError) => actionError.message ?? 'The requested action failed.',
+    formatError = (actionError) =>
+      actionError.message ??
+      t('volunteers:directAssignment.errors.requestFailed'),
   ) => {
     setFormError('');
     setSuccess('');
@@ -237,8 +324,10 @@ const Assistance = () => {
       try {
         setTeamChatMessages(await getTeamMessages(team.id));
         messagesLoaded = true;
-      } catch (chatLoadError) {
-        setChatError(chatLoadError.message ?? 'Could not load this team chat.');
+      } catch {
+        setChatError(
+          t('volunteers:missionDashboard.errors.teamMessagesLoadFailed'),
+        );
       } finally {
         setIsChatLoading(false);
       }
@@ -246,19 +335,17 @@ const Assistance = () => {
       if (messagesLoaded) {
         try {
           await markTeamChatRead(team.id);
-        } catch (readError) {
+        } catch {
           setChatError(
-            `Chat opened, but its notifications could not be marked as read: ${readError.message}`,
+            t('volunteers:missionDashboard.errors.chatReadFailed'),
           );
         }
       }
     },
-    [getTeamMessages, markTeamChatRead],
+    [getTeamMessages, markTeamChatRead, t],
   );
 
   const requestedTeamId = searchParams.get('teamId');
-  const requestedIncidentId = searchParams.get('incidentId');
-  const requestedIncidentAction = searchParams.get('action');
   const requestedTeamView = searchParams.get('view');
   const requestedOfferId = searchParams.get('offerId');
   const requestedAssignmentId = searchParams.get('assignmentId');
@@ -306,7 +393,7 @@ const Assistance = () => {
       }
     } else if (!team) {
       void Promise.resolve().then(() =>
-        setFormError('This team chat is no longer available to your account.'),
+        setFormError(t('volunteers:missionDashboard.errors.teamUnavailable')),
       );
     }
   }, [
@@ -317,6 +404,7 @@ const Assistance = () => {
     requestedTeamView,
     setSearchParams,
     shouldReduceMotion,
+    t,
     teamChatTeam?.id,
   ]);
 
@@ -350,7 +438,7 @@ const Assistance = () => {
           (item) => String(item.id) === requestedOfferId,
         );
         if (!offer) {
-          setFormError('This assistance offer is no longer available to your account.');
+          setFormError(t('volunteers:missionDashboard.errors.offerUnavailable'));
         } else if (isAdmin && offer.status === 'pending') {
           setSelectedOffer(offer);
           setOfferDecision('accepted');
@@ -367,7 +455,7 @@ const Assistance = () => {
           (item) => String(item.id) === requestedCompletionId,
         );
         if (!completion) {
-          setFormError('This completion report is no longer available to your account.');
+          setFormError(t('volunteers:missionDashboard.errors.completionUnavailable'));
         } else {
           scrollToTarget(`assistance-completion-${completion.id}`);
         }
@@ -379,7 +467,7 @@ const Assistance = () => {
           (item) => String(item.id) === requestedAssignmentId,
         );
         if (!assignment) {
-          setFormError('This assignment is no longer available to your account.');
+          setFormError(t('volunteers:missionDashboard.errors.assignmentUnavailable'));
         } else {
           scrollToTarget(`assistance-assignment-${assignment.id}`);
         }
@@ -390,7 +478,7 @@ const Assistance = () => {
         (item) => String(item.id) === requestedReviewId,
       );
       if (!review) {
-        setFormError('This incident review is no longer available to your account.');
+        setFormError(t('volunteers:missionDashboard.errors.reviewUnavailable'));
       } else {
         scrollToTarget(`assistance-review-${review.id}`);
       }
@@ -407,6 +495,7 @@ const Assistance = () => {
     requestedOfferId,
     requestedReviewId,
     shouldReduceMotion,
+    t,
   ]);
 
   useEffect(() => {
@@ -422,7 +511,7 @@ const Assistance = () => {
     );
     if (!messageExists) {
       void Promise.resolve().then(() =>
-        setChatError('The referenced team message is no longer available.'),
+        setChatError(t('volunteers:missionDashboard.errors.messageUnavailable')),
       );
       return;
     }
@@ -440,11 +529,16 @@ const Assistance = () => {
     shouldReduceMotion,
     teamChatMessages,
     teamChatTeam,
+    t,
   ]);
 
   const handleTeamMessageSubmit = async (event) => {
     event.preventDefault();
-    if (!teamChatTeam || !teamMessageDraft.trim() || isChatSending) return;
+    if (
+      !teamChatTeam?.isActive ||
+      !teamMessageDraft.trim() ||
+      isChatSending
+    ) return;
 
     setIsChatSending(true);
     setChatError('');
@@ -459,7 +553,13 @@ const Assistance = () => {
       if (sendError.message?.includes('do not have access')) {
         setTeamChatMessages([]);
       }
-      setChatError(sendError.message ?? 'Could not send this message.');
+      setChatError(
+        sendError.message?.includes('inactive')
+          ? t('volunteers:missionDashboard.errors.inactiveTeam')
+          : sendError.message?.includes('do not have access')
+            ? t('volunteers:missionDashboard.errors.teamAccessDenied')
+            : t('volunteers:missionDashboard.errors.teamMessageSendFailed'),
+      );
     } finally {
       setIsChatSending(false);
     }
@@ -470,78 +570,6 @@ const Assistance = () => {
     setTeamChatMessages([]);
     setTeamMessageDraft('');
     setChatError('');
-  };
-
-  const openOffer = useCallback(
-    (incident) => {
-      setSelectedIncident(incident);
-      setOfferForm({
-        type: profile?.assistanceTypes?.[0] ?? '',
-        description: '',
-        resources: '',
-      });
-      setFormError('');
-    },
-    [profile?.assistanceTypes],
-  );
-
-  useEffect(() => {
-    if (!requestedIncidentId || requestedIncidentAction !== 'offer') {
-      handledIncidentRoute.current = null;
-      return;
-    }
-    const routeKey = `${requestedIncidentId}:${requestedIncidentAction}`;
-    if (
-      isLoading ||
-      areIncidentsLoading ||
-      handledIncidentRoute.current === routeKey
-    ) {
-      return;
-    }
-    handledIncidentRoute.current = routeKey;
-
-    let active = true;
-    void Promise.resolve().then(() => {
-      if (!active) return;
-      const incident = incidents.find(
-        (item) => String(item.id) === requestedIncidentId,
-      );
-      if (!incident) {
-        setFormError('This incident is no longer available for an assistance offer.');
-      } else if (isAdmin) {
-        setFormError('Administrators coordinate offers and assignments from this page.');
-      } else if (user?.role === 'user' && user?.volunteerStatus === 'approved') {
-        openOffer(incident);
-      } else {
-        setFormError('An approved volunteer account is required to offer assistance.');
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [
-    areIncidentsLoading,
-    incidents,
-    isAdmin,
-    isLoading,
-    openOffer,
-    requestedIncidentAction,
-    requestedIncidentId,
-    user,
-  ]);
-
-  const handleOfferSubmit = async (event) => {
-    event.preventDefault();
-    if (!selectedIncident) return;
-    const saved = await handleAction(
-      () =>
-        submitOffer({
-          incidentId: selectedIncident.id,
-          ...offerForm,
-        }),
-      'Assistance offer sent to administrators.',
-    );
-    if (saved) setSelectedIncident(null);
   };
 
   const handleOfferReview = async () => {
@@ -555,8 +583,8 @@ const Assistance = () => {
           overrideReason,
         ),
       offerDecision === 'accepted'
-        ? 'Offer accepted and an assignment created.'
-        : 'Offer rejected with the recorded reason.',
+        ? t('volunteers:missionDashboard.offerAccepted')
+        : t('volunteers:missionDashboard.offerRejected'),
     );
     if (saved) {
       setSelectedOffer(null);
@@ -616,7 +644,14 @@ const Assistance = () => {
         submitCompletion(completionAssignment.id, {
           ...completionForm,
         }),
-      'Completion report submitted for administrator review.',
+      t('volunteers:missionDashboard.completionSubmitted'),
+      (actionError) => {
+        const key = COMPLETION_ERROR_KEYS[actionError.message];
+        return key
+          ? t(`volunteers:missionDashboard.errors.${key}`)
+          : actionError.message ??
+              t('volunteers:missionDashboard.errors.requestFailed');
+      },
     );
     if (saved) {
       setCompletionAssignment(null);
@@ -634,8 +669,8 @@ const Assistance = () => {
           reviewReason,
         ),
       reviewResolution === 'cancel'
-        ? 'Active assistance records cancelled after review.'
-        : 'Administrator review complete; assistance records remain active.',
+        ? t('volunteers:missionDashboard.assistanceCancelled')
+        : t('volunteers:missionDashboard.assistanceContinues'),
     );
     if (saved) {
       setReviewTarget(null);
@@ -647,7 +682,7 @@ const Assistance = () => {
     if (!cancelTarget) return;
     const saved = await handleAction(
       () => cancelAssignment(cancelTarget.id, cancelReason),
-      'Assignment cancelled; its history is retained.',
+      t('volunteers:missionDashboard.assignmentCancelled'),
     );
     if (saved) {
       setCancelTarget(null);
@@ -658,12 +693,145 @@ const Assistance = () => {
   if (isLoading) {
     return (
       <div className="flex min-h-[420px] items-center justify-center">
-        <Spinner size="lg" label="Loading assistance operations..." />
+        <Spinner size="lg" label={t('volunteers:loadingAssistance')} />
       </div>
     );
   }
 
   const isApprovedVolunteer = user?.role === 'user' && user?.volunteerStatus === 'approved';
+  const renderMissionCard = (assignment) => {
+    const assignmentCompletions = completions
+      .filter((item) => item.assignmentId === assignment.id)
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      );
+    const status = String(assignment.status ?? 'unknown').toLowerCase();
+    const priority = ['low', 'normal', 'high', 'urgent'].includes(
+      String(assignment.priority).toLowerCase(),
+    )
+      ? String(assignment.priority).toLowerCase()
+      : 'normal';
+    return (
+      <Card
+        key={assignment.id}
+        id={`assistance-assignment-${assignment.id}`}
+        className="border-rain-mist/20 bg-[#142c42]/82 p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold text-fog-silver">{assignment.task}</h3>
+          <span className="rounded-full border border-rain-mist/20 px-2.5 py-1 text-xs text-cloud-grey">
+            {t(`common:status.${status}`, {
+              defaultValue: prettyStatus(status),
+            })}
+          </span>
+        </div>
+        <p className="mt-2 text-sm text-cloud-grey">
+          {assignment.incidentSnapshot?.title ??
+            t('volunteers:missionDashboard.incidentNumber', {
+              id: assignment.incidentId,
+            })}
+        </p>
+        <p className="mt-1 text-xs text-cloud-grey">
+          {assignment.incidentSnapshot?.location ||
+            t('volunteers:missionDashboard.locationUnknown')}
+          {' · '}
+          {t('volunteers:missionDashboard.priorityLabel', {
+            priority: t(`volunteers:directAssignment.priorities.${priority}`),
+          })}
+        </p>
+        {assignment.instructions && (
+          <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-cloud-grey">
+            {assignment.instructions}
+          </p>
+        )}
+        {assignmentCompletions.length > 0 && (
+          <div className="mt-4 space-y-3 rounded-xl border border-rain-mist/15 bg-storm-navy/25 p-3">
+            <h4 className="text-sm font-medium text-fog-silver">
+              {t('volunteers:completionReports')}
+            </h4>
+            {assignmentCompletions.map((completion) => (
+              <div
+                key={completion.id}
+                id={`assistance-completion-${completion.id}`}
+                className={`rounded-lg border border-rain-mist/15 p-3 ${
+                  String(completion.id) === requestedCompletionId
+                    ? 'ring-1 ring-rain-mist/50'
+                    : ''
+                }`}
+              >
+                <p className="text-xs font-medium text-rain-mist">
+                  {t(`common:status.${completion.reviewStatus}`, {
+                    defaultValue: prettyStatus(completion.reviewStatus),
+                  })}
+                </p>
+                <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-cloud-grey">
+                  {completion.description}
+                </p>
+                {completion.notes && (
+                  <p className="mt-2 text-xs text-cloud-grey">
+                    {t('volunteers:missionDashboard.notes')}: {completion.notes}
+                  </p>
+                )}
+                {completion.requestReason && (
+                  <Alert
+                    type="warning"
+                    className="mt-2"
+                    title={t('volunteers:updateRequested')}
+                  >
+                    {completion.requestReason}
+                  </Alert>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="mt-4 flex flex-wrap gap-2 border-t border-rain-mist/15 pt-4">
+          {assignment.status === 'assigned' && (
+            <Button
+              disabled={isSaving}
+              onClick={() =>
+                handleAction(
+                  () => acceptTask(assignment.id),
+                  t('volunteers:missionDashboard.missionAccepted'),
+                )
+              }
+            >
+              {t('volunteers:acceptTask')}
+            </Button>
+          )}
+          {assignment.status === 'accepted' && (
+            <Button
+              disabled={isSaving}
+              onClick={() =>
+                handleAction(
+                  () => startTask(assignment.id),
+                  t('volunteers:missionDashboard.missionStarted'),
+                )
+              }
+            >
+              {t('volunteers:startTask')}
+            </Button>
+          )}
+          {['accepted', 'in_progress'].includes(assignment.status) && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setCompletionAssignment(assignment);
+                setCompletionForm({
+                  description: '',
+                  notes: '',
+                  files: [],
+                });
+              }}
+            >
+              {t('volunteers:submitCompletion')}
+            </Button>
+          )}
+        </div>
+      </Card>
+    );
+  };
 
   return (
     <motion.main
@@ -696,7 +864,7 @@ const Assistance = () => {
 
       {(error || formError) && (
         <Alert type="error" title={t('volunteers:actionFailed')}>
-          {formError || error}
+          {formError || translateContextError(error, t)}
         </Alert>
       )}
       {success && (
@@ -705,6 +873,7 @@ const Assistance = () => {
         </Alert>
       )}
 
+      {(isAdmin || isApprovedVolunteer) && (
       <section aria-labelledby="team-chats-heading" className="space-y-4">
         <div>
           <h2
@@ -712,7 +881,7 @@ const Assistance = () => {
             className="flex items-center gap-2 text-xl font-semibold text-fog-silver"
           >
             <MessageSquare className="h-5 w-5 text-rain-mist" />
-            {t('volunteers:teamChats')}
+            {isAdmin ? t('volunteers:teamChats') : t('volunteers:missionDashboard.myTeams')}
           </h2>
           <p className="mt-1 text-sm text-cloud-grey">
             {t('volunteers:teamChatDescription')}
@@ -743,11 +912,14 @@ const Assistance = () => {
                 <div>
                   <h3 className="font-semibold text-fog-silver">{team.name}</h3>
                   <p className="mt-1 text-sm text-cloud-grey">
-                    {team.specialization || 'General response'}
+                    {team.specialization || t('volunteers:missionDashboard.generalResponse')}
                   </p>
                   <p className="mt-1 text-xs text-cloud-grey">
                     {t('volunteers:memberCount', { count: (team.volunteerIds ?? []).length })}
-                    {!team.isActive ? ` · ${t('volunteers:deactivatedTeam')}` : ''}
+                    {' · '}
+                    {team.isActive
+                      ? t('volunteers:missionDashboard.activeTeam')
+                      : t('volunteers:deactivatedTeam')}
                   </p>
                 </div>
                 <Button
@@ -756,7 +928,7 @@ const Assistance = () => {
                   aria-label={t('volunteers:openTeamChat', { teamName: team.name })}
                   onClick={() => openTeamChat(team)}
                 >
-                  <MessageSquare className="mr-2 h-4 w-4" />
+                  <MessageSquare className="me-2 h-4 w-4" />
                   {t('volunteers:openChat')}
                 </Button>
               </Card>
@@ -764,6 +936,7 @@ const Assistance = () => {
           </div>
         )}
       </section>
+      )}
 
       {!isAdmin && !isApprovedVolunteer && (
         <Card className="border-amber-300/25 bg-amber-400/10 p-6">
@@ -789,257 +962,149 @@ const Assistance = () => {
 
       {!isAdmin && isApprovedVolunteer && (
         <>
-          <section aria-labelledby="incident-offers-heading">
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <Card className="border-rain-mist/20 bg-[#142c42]/82 p-5">
+            <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <h2 id="incident-offers-heading" className="text-xl font-semibold text-fog-silver">
-                  {t('volunteers:openIncidents')}
+                <h2 className="text-xl font-semibold text-fog-silver">
+                  {t('volunteers:missionDashboard.statisticsTitle')}
                 </h2>
                 <p className="mt-1 text-sm text-cloud-grey">
-                  {t('volunteers:offerProfileSupport')}
+                  {t('volunteers:missionDashboard.statisticsDescription')}
                 </p>
               </div>
-              <Link
-                to="/volunteers"
-                className="text-sm text-rain-mist underline-offset-4 hover:underline"
-              >
-                {t('volunteers:updateCapabilities')}
-              </Link>
-            </div>
-            {actionableIncidents.length === 0 ? (
-              <EmptyState
-                icon={<MapPin className="h-7 w-7" />}
-                title={t('volunteers:noOpenIncidents')}
-                description={t('volunteers:noOpenIncidentsDescription')}
-              />
-            ) : (
-              <div className="grid gap-3 lg:grid-cols-2">
-                {actionableIncidents.map((incident) => {
-                  const alreadyOffered = ownOffers.some(
-                    (offer) =>
-                      Number(offer.incidentId) === Number(incident.id) &&
-                      ['pending', 'accepted', 'completion_pending', 'needs_review'].includes(
-                        offer.status,
-                      ),
-                  );
-                  return (
-                    <Card
-                      key={incident.id}
-                      className="border-rain-mist/20 bg-[#142c42]/82 p-5"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <h3 className="font-semibold text-fog-silver">
-                            {incident.title}
-                          </h3>
-                          <p className="mt-1 flex items-center gap-1.5 text-sm text-cloud-grey">
-                            <MapPin className="h-3.5 w-3.5 shrink-0" />
-                            {incident.location || t('reports:locationMissing')}
-                          </p>
-                        </div>
-                        <span className="shrink-0 rounded-full border border-rain-mist/20 bg-rain-blue/20 px-2.5 py-1 text-xs capitalize text-cloud-grey">
-                          {incident.severity
-                            ? t(`common:severity.${String(incident.severity).toLowerCase()}`)
-                            : t('common:severity.unclassified')}
-                        </span>
-                      </div>
-                      <p className="mt-3 text-sm text-cloud-grey">
-                        {incident.type} · {incident.status}
-                      </p>
-                      <Button
-                        className="mt-4"
-                        disabled={
-                          alreadyOffered || profile?.isCurrentlySuspended
-                        }
-                        onClick={() => openOffer(incident)}
-                      >
-                        {alreadyOffered ? t('volunteers:offerAlreadyActive') : t('volunteers:offerAssistance')}
-                      </Button>
-                    </Card>
-                  );
+              <p className="rounded-full border border-rain-mist/20 bg-rain-blue/15 px-3 py-1 text-sm text-fog-silver">
+                {t('volunteers:missionDashboard.totalMissions', {
+                  count: ownAssignments.length,
                 })}
+              </p>
+            </div>
+            <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(220px,0.85fr)] lg:items-center">
+              <div className="h-64 min-w-0" aria-label={t('volunteers:missionDashboard.chartLabel')}>
+                {ownAssignments.length === 0 ? (
+                  <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-rain-mist/20 text-center text-sm text-cloud-grey">
+                    {t('volunteers:missionDashboard.noMissions')}
+                  </div>
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <RechartsPieChart>
+                      <Pie
+                        data={missionStatusData.filter((item) => item.value > 0)}
+                        dataKey="value"
+                        nameKey="label"
+                        innerRadius="58%"
+                        outerRadius="84%"
+                        paddingAngle={3}
+                        isAnimationActive={!shouldReduceMotion}
+                      >
+                        {missionStatusData
+                          .filter((item) => item.value > 0)
+                          .map((item) => (
+                          <Cell key={item.key} fill={item.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        formatter={(value, name) => [
+                          formatLocalizedNumber(Number(value), i18n.language),
+                          name,
+                        ]}
+                      />
+                    </RechartsPieChart>
+                  </ResponsiveContainer>
+                )}
               </div>
-            )}
-          </section>
+              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                {missionStatusData.map((item) => (
+                  <li
+                    key={item.key}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-rain-mist/15 bg-storm-navy/20 px-3 py-2"
+                  >
+                    <span className="flex min-w-0 items-center gap-2 text-sm text-cloud-grey">
+                      <span
+                        aria-hidden="true"
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: item.color }}
+                      />
+                      {item.label}
+                    </span>
+                    <span className="font-semibold tabular-nums text-fog-silver">
+                      {formatLocalizedNumber(item.value, i18n.language)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </Card>
 
           <section className="grid gap-5 xl:grid-cols-2">
-            <div>
-              <h2 className="mb-4 flex items-center gap-2 text-xl font-semibold text-fog-silver">
-                <ClipboardList className="h-5 w-5 text-rain-mist" />
-                {t('volunteers:yourAssignments')}
-              </h2>
-              {ownAssignments.length === 0 ? (
+            <div className="space-y-3">
+              <div>
+                <h2 className="flex items-center gap-2 text-xl font-semibold text-fog-silver">
+                  <ClipboardList className="h-5 w-5 text-rain-mist" />
+                  {t('volunteers:missionDashboard.adminAssignedTitle')}
+                </h2>
+                <p className="mt-1 text-sm text-cloud-grey">
+                  {t('volunteers:missionDashboard.adminAssignedDescription')}
+                </p>
+              </div>
+              {adminAssignedMissions.length === 0 ? (
                 <EmptyState
                   icon={<ClipboardList className="h-7 w-7" />}
-                  title={t('volunteers:noAssignments')}
-                  description={t('volunteers:noAssignmentsDescription')}
+                  title={t('volunteers:missionDashboard.noAdminMissions')}
+                  description={t('volunteers:missionDashboard.noAdminMissionsDescription')}
                 />
               ) : (
-                <div className="space-y-3">
-                  {[...ownAssignments]
-                    .sort(
-                      (a, b) =>
-                        new Date(b.createdAt).getTime() -
-                        new Date(a.createdAt).getTime(),
-                    )
-                    .map((assignment) => {
-                      const assignmentCompletions = completions
-                        .filter(
-                          (item) => item.assignmentId === assignment.id,
-                        )
-                        .sort(
-                          (a, b) =>
-                            new Date(b.createdAt).getTime() -
-                            new Date(a.createdAt).getTime(),
-                        );
-                      return (
-                        <Card
-                          key={assignment.id}
-                          id={`assistance-assignment-${assignment.id}`}
-                          className="border-rain-mist/20 bg-[#142c42]/82 p-5"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h3 className="font-semibold text-fog-silver">
-                              {assignment.task}
-                            </h3>
-                            <span className="rounded-full border border-rain-mist/20 px-2.5 py-1 text-xs capitalize text-cloud-grey">
-                              {prettyStatus(assignment.status)}
-                            </span>
-                          </div>
-                          <p className="mt-2 text-sm text-cloud-grey">
-                            {assignment.incidentSnapshot?.title ??
-                              `Incident #${assignment.incidentId}`}
-                          </p>
-                          <p className="mt-1 text-xs text-cloud-grey">
-                            {assignment.incidentSnapshot?.location || 'Location not recorded'} ·{' '}
-                            {assignment.priority} priority
-                          </p>
-                          {assignment.instructions && (
-                            <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-cloud-grey">
-                              {assignment.instructions}
-                            </p>
-                          )}
-                          {assignmentCompletions.length > 0 && (
-                            <div className="mt-4 space-y-3 rounded-xl border border-rain-mist/15 bg-storm-navy/25 p-3">
-                              <h4 className="text-sm font-medium text-fog-silver">
-                                {t('volunteers:completionReports')}
-                              </h4>
-                              {assignmentCompletions.map((completion) => (
-                                <div
-                                  key={completion.id}
-                                  id={`assistance-completion-${completion.id}`}
-                                  className={`rounded-lg border border-rain-mist/15 p-3 ${
-                                    String(completion.id) === requestedCompletionId
-                                      ? 'ring-1 ring-rain-mist/50'
-                                      : ''
-                                  }`}
-                                >
-                                  <p className="text-xs font-medium capitalize text-rain-mist">
-                                    {prettyStatus(completion.reviewStatus)}
-                                  </p>
-                                  <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-cloud-grey">
-                                    {completion.description}
-                                  </p>
-                                  {completion.notes && (
-                                    <p className="mt-2 text-xs text-cloud-grey">
-                                      Notes: {completion.notes}
-                                    </p>
-                                  )}
-                                  {completion.requestReason && (
-                                    <Alert
-                                      type="warning"
-                                      className="mt-2"
-                                      title={t('volunteers:updateRequested')}
-                                    >
-                                      {completion.requestReason}
-                                    </Alert>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                          <div className="mt-4 flex flex-wrap gap-2 border-t border-rain-mist/15 pt-4">
-                            {assignment.status === 'assigned' && (
-                              <Button
-                                disabled={isSaving}
-                                onClick={() =>
-                                  handleAction(
-                                    () => acceptTask(assignment.id),
-                                    'Assignment accepted.',
-                                  )
-                                }
-                              >
-                                {t('volunteers:acceptTask')}
-                              </Button>
-                            )}
-                            {assignment.status === 'accepted' && (
-                              <Button
-                                disabled={isSaving}
-                                onClick={() =>
-                                  handleAction(
-                                    () => startTask(assignment.id),
-                                    'Assignment marked in progress.',
-                                  )
-                                }
-                              >
-                                {t('volunteers:startTask')}
-                              </Button>
-                            )}
-                            {['accepted', 'in_progress'].includes(assignment.status) && (
-                              <Button
-                                variant="secondary"
-                                onClick={() => {
-                                  setCompletionAssignment(assignment);
-                                  setCompletionForm({
-                                    description: '',
-                                    notes: '',
-                                    files: [],
-                                  });
-                                }}
-                              >
-                                {t('volunteers:submitCompletion')}
-                              </Button>
-                            )}
-                          </div>
-                        </Card>
-                      );
-                    })}
-                </div>
+                [...adminAssignedMissions]
+                  .sort(
+                    (a, b) =>
+                      new Date(b.createdAt).getTime() -
+                      new Date(a.createdAt).getTime(),
+                  )
+                  .map(renderMissionCard)
               )}
             </div>
 
-            <div>
-              <h2 className="mb-4 flex items-center gap-2 text-xl font-semibold text-fog-silver">
-                <Clock3 className="h-5 w-5 text-rain-mist" />
-                {t('volunteers:yourOffers')}
-              </h2>
-              {ownOffers.length === 0 ? (
+            <div className="space-y-3">
+              <div>
+                <h2 className="flex items-center gap-2 text-xl font-semibold text-fog-silver">
+                  <HeartHandshake className="h-5 w-5 text-rain-mist" />
+                  {t('volunteers:missionDashboard.volunteeringTitle')}
+                </h2>
+                <p className="mt-1 text-sm text-cloud-grey">
+                  {t('volunteers:missionDashboard.volunteeringDescription')}
+                </p>
+              </div>
+              {volunteeringMissions.length === 0 ? (
                 <EmptyState
                   icon={<HeartHandshake className="h-7 w-7" />}
-                  title={t('volunteers:noAssistanceOffers')}
-                  description={t('volunteers:noAssistanceOffersDescription')}
+                  title={t('volunteers:missionDashboard.noVolunteeringMissions')}
+                  description={t('volunteers:missionDashboard.noVolunteeringMissionsDescription')}
                 />
               ) : (
-                <div className="space-y-3">
-                  {[...ownOffers]
-                    .sort(
-                      (a, b) =>
-                        new Date(b.createdAt).getTime() -
-                        new Date(a.createdAt).getTime(),
-                    )
-                    .map((offer) => (
+                [...volunteeringMissions]
+                  .sort(
+                    (a, b) =>
+                      new Date(b.offer.createdAt).getTime() -
+                      new Date(a.offer.createdAt).getTime(),
+                  )
+                  .map(({ offer, assignment }) => {
+                    if (assignment) return renderMissionCard(assignment);
+                    return (
                       <Card
                         key={offer.id}
                         id={`assistance-offer-${offer.id}`}
                         className="border-rain-mist/20 bg-[#142c42]/82 p-5"
                       >
-                        <div className="flex items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <h3 className="font-semibold text-fog-silver">
                             {offer.incidentSnapshot?.title ??
-                              `Incident #${offer.incidentId}`}
+                              t('volunteers:missionDashboard.incidentNumber', {
+                                id: offer.incidentId,
+                              })}
                           </h3>
-                          <span className="rounded-full border border-rain-mist/20 px-2.5 py-1 text-xs capitalize text-cloud-grey">
-                            {prettyStatus(offer.status)}
+                          <span className="rounded-full border border-rain-mist/20 px-2.5 py-1 text-xs text-cloud-grey">
+                            {t(`common:status.${offer.status}`, {
+                              defaultValue: prettyStatus(offer.status),
+                            })}
                           </span>
                         </div>
                         <p className="mt-2 text-sm text-cloud-grey">
@@ -1047,7 +1112,8 @@ const Assistance = () => {
                         </p>
                         {offer.rejectionReason && (
                           <p className="mt-2 text-sm text-amber-100">
-                            Reason: {offer.rejectionReason}
+                            {t('volunteers:missionDashboard.rejectionReason')}:{' '}
+                            {offer.rejectionReason}
                           </p>
                         )}
                         {offer.status === 'pending' && (
@@ -1058,16 +1124,16 @@ const Assistance = () => {
                             onClick={() =>
                               handleAction(
                                 () => cancelOffer(offer.id),
-                                'Assistance offer cancelled.',
+                                t('volunteers:missionDashboard.offerWithdrawn'),
                               )
                             }
                           >
-                            Withdraw offer
+                            {t('volunteers:missionDashboard.withdrawOffer')}
                           </Button>
                         )}
                       </Card>
-                    ))}
-                </div>
+                    );
+                  })
               )}
             </div>
           </section>
@@ -1261,14 +1327,14 @@ const Assistance = () => {
             <Card className="border-rain-mist/20 bg-[#142c42]/82 p-5">
               <h2 className="flex items-center gap-2 font-semibold text-fog-silver">
                 <AlertTriangle className="h-5 w-5 text-amber-200" />
-                Incident assistance reviews
+                {t('volunteers:missionDashboard.incidentReviews')}
               </h2>
               <p className="mt-1 text-sm text-cloud-grey">
-                Resolved or deleted incidents with active help require an administrator decision.
+                {t('volunteers:missionDashboard.incidentReviewsDescription')}
               </p>
               {incidentReviews.filter((review) => review.status === 'pending').length === 0 ? (
                 <p className="mt-4 text-sm text-cloud-grey">
-                  No active assistance reviews.
+                  {t('volunteers:missionDashboard.noIncidentReviews')}
                 </p>
               ) : (
                 <ul className="mt-4 space-y-3">
@@ -1282,7 +1348,9 @@ const Assistance = () => {
                       >
                         <p className="font-medium text-fog-silver">
                           {review.incidentSnapshot?.title ??
-                            `Incident #${review.incidentId}`}
+                            t('volunteers:missionDashboard.incidentNumber', {
+                              id: review.incidentId,
+                            })}
                         </p>
                         <p className="mt-1 text-xs text-cloud-grey">{review.reason}</p>
                         <Button
@@ -1293,7 +1361,7 @@ const Assistance = () => {
                             setReviewReason('');
                           }}
                         >
-                          Review active support
+                          {t('volunteers:missionDashboard.reviewActiveSupport')}
                         </Button>
                       </li>
                     ))}
@@ -1327,11 +1395,15 @@ const Assistance = () => {
                           <div>
                             <h3 className="font-semibold text-fog-silver">
                               {offer.incidentSnapshot?.title ??
-                                `Incident #${offer.incidentId}`}
+                                t('volunteers:missionDashboard.incidentNumber', {
+                                  id: offer.incidentId,
+                                })}
                             </h3>
                             <p className="mt-1 text-sm text-cloud-grey">
                               {volunteerById.get(Number(offer.volunteerId))?.name ??
-                                `Volunteer #${offer.volunteerId}`}
+                                t('volunteers:missionDashboard.volunteerNumber', {
+                                  id: offer.volunteerId,
+                                })}
                               {' · '}
                               {offer.type}
                             </p>
@@ -1393,19 +1465,27 @@ const Assistance = () => {
                             </h3>
                             <p className="mt-1 text-sm text-cloud-grey">
                               {assignment.incidentSnapshot?.title ??
-                                `Incident #${assignment.incidentId}`}
+                                t('volunteers:missionDashboard.incidentNumber', {
+                                  id: assignment.incidentId,
+                                })}
                               {' · '}
                               {volunteerById.get(Number(assignment.volunteerId))?.name ??
-                                `Volunteer #${assignment.volunteerId}`}
+                                t('volunteers:missionDashboard.volunteerNumber', {
+                                  id: assignment.volunteerId,
+                                })}
                             </p>
                           </div>
                           <span className="rounded-full border border-rain-mist/20 px-2.5 py-1 text-xs capitalize text-cloud-grey">
-                            {prettyStatus(assignment.status)}
+                            {t(`common:status.${assignment.status}`, {
+                              defaultValue: prettyStatus(assignment.status),
+                            })}
                           </span>
                         </div>
                         {assignment.requiresAdminReview && (
                           <p className="mt-3 rounded-lg border border-amber-300/25 bg-amber-300/10 p-3 text-sm text-amber-100">
-                            Review required: {assignment.incidentReviewReason}
+                            {t('volunteers:missionDashboard.reviewRequired', {
+                              reason: assignment.incidentReviewReason,
+                            })}
                           </p>
                         )}
                         {isAdmin && ACTIVE_ASSIGNMENTS.includes(assignment.status) && (
@@ -1417,7 +1497,7 @@ const Assistance = () => {
                               setCancelReason('');
                             }}
                           >
-                            Cancel assignment
+                            {t('volunteers:missionDashboard.cancelAssignment')}
                           </Button>
                         )}
                       </Card>
@@ -1438,8 +1518,13 @@ const Assistance = () => {
         {teamChatTeam && (
           <div className="space-y-4">
             <p className="text-sm text-cloud-grey">
-              This private chat is available to current team members and administrators.
+              {t('volunteers:missionDashboard.teamChatAccess')}
             </p>
+            {!teamChatTeam.isActive && (
+              <Alert type="warning" title={t('volunteers:deactivatedTeam')}>
+                {t('volunteers:missionDashboard.teamChatReadOnly')}
+              </Alert>
+            )}
             {chatError && (
               <Alert type="error" title={t('volunteers:teamChatError')}>
                 {chatError}
@@ -1453,17 +1538,17 @@ const Assistance = () => {
             >
               {isChatLoading ? (
                 <div className="flex items-center justify-center py-8">
-                  <Spinner size="sm" label="Loading team messages" />
+                  <Spinner size="sm" label={t('volunteers:missionDashboard.loadingTeamMessages')} />
                 </div>
               ) : teamChatMessages.length === 0 ? (
                 <p className="py-8 text-center text-sm text-cloud-grey">
-                  No messages yet. Send the first team update.
+                  {t('volunteers:missionDashboard.noTeamMessages')}
                 </p>
               ) : (
                 teamChatMessages.map((message) => {
                   const senderLabel =
                     message.senderRole === 'admin'
-                      ? 'Admin'
+                      ? t('volunteers:missionDashboard.adminSender')
                       : message.senderName;
                   const avatarInitials =
                     message.senderRole === 'admin'
@@ -1510,10 +1595,11 @@ const Assistance = () => {
                 })
               )}
             </div>
+            {teamChatTeam.isActive ? (
             <form onSubmit={handleTeamMessageSubmit} className="space-y-3">
               <label className="block">
                 <span className="mb-2 block text-sm font-medium text-fog-silver">
-                  Message
+                  {t('volunteers:missionDashboard.messageLabel')}
                 </span>
                 <textarea
                   value={teamMessageDraft}
@@ -1534,87 +1620,15 @@ const Assistance = () => {
                     !teamMessageDraft.trim()
                   }
                 >
-                  <Send className="mr-2 h-4 w-4" />
-                  {isChatSending ? 'Sending…' : 'Send message'}
+                  <Send className="me-2 h-4 w-4" />
+                  {isChatSending
+                    ? t('volunteers:missionDashboard.sending')
+                    : t('volunteers:missionDashboard.sendMessage')}
                 </Button>
               </div>
             </form>
+            ) : null}
           </div>
-        )}
-      </Modal>
-
-      <Modal
-        isOpen={Boolean(selectedIncident)}
-        onClose={() => setSelectedIncident(null)}
-        title={t('volunteers:offerAssistance')}
-        className="max-w-xl"
-      >
-        {selectedIncident && (
-          <form onSubmit={handleOfferSubmit} className="space-y-4">
-            <div className="rounded-xl border border-rain-mist/15 bg-storm-navy/30 p-4">
-              <h3 className="font-semibold text-fog-silver">
-                {selectedIncident.title}
-              </h3>
-              <p className="mt-1 text-sm text-cloud-grey">
-                {selectedIncident.location || 'Location not provided'}
-              </p>
-            </div>
-            <label className="block">
-              <span className="mb-2 block text-sm font-medium text-fog-silver">
-                Assistance type
-              </span>
-              <select
-                value={offerForm.type}
-                onChange={(event) =>
-                  setOfferForm((current) => ({ ...current, type: event.target.value }))
-                }
-                required
-                className="w-full rounded-xl border border-rain-mist/25 bg-storm-navy/50 px-3 py-3 text-sm text-fog-silver focus:border-rain-mist/60 focus:outline-none"
-              >
-                <option value="">{t('volunteers:chooseSupportType')}</option>
-                {(profile?.assistanceTypes ?? []).map((type) => (
-                  <option key={type} value={type}>{type}</option>
-                ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className="mb-2 block text-sm font-medium text-fog-silver">
-                How can you help?
-              </span>
-              <textarea
-                value={offerForm.description}
-                onChange={(event) =>
-                  setOfferForm((current) => ({
-                    ...current,
-                    description: event.target.value,
-                  }))
-                }
-                rows={4}
-                maxLength={2000}
-                required
-                className="w-full rounded-xl border border-rain-mist/25 bg-storm-navy/40 px-4 py-3 text-sm text-fog-silver focus:border-rain-mist/60 focus:outline-none"
-              />
-            </label>
-            <Input
-              label="Resources you can provide (optional)"
-              value={offerForm.resources}
-              onChange={(event) =>
-                setOfferForm((current) => ({
-                  ...current,
-                  resources: event.target.value,
-                }))
-              }
-              maxLength={1000}
-            />
-            <div className="flex justify-end gap-2 border-t border-rain-mist/15 pt-4">
-              <Button variant="ghost" onClick={() => setSelectedIncident(null)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isSaving || !offerForm.type}>
-                Send offer
-              </Button>
-            </div>
-          </form>
         )}
       </Modal>
 
@@ -1627,14 +1641,23 @@ const Assistance = () => {
         {selectedOffer && (
           <div className="space-y-4">
             <p className="text-sm leading-6 text-cloud-grey">
-              {volunteerById.get(Number(selectedOffer.volunteerId))?.name ??
-                `Volunteer #${selectedOffer.volunteerId}`}{' '}
-              offered {selectedOffer.type} for{' '}
-              {selectedOffer.incidentSnapshot?.title ?? 'this incident'}.
+              {t('volunteers:missionDashboard.offerSummary', {
+                name:
+                  volunteerById.get(Number(selectedOffer.volunteerId))?.name ??
+                  t('volunteers:missionDashboard.volunteerNumber', {
+                    id: selectedOffer.volunteerId,
+                  }),
+                type: selectedOffer.type,
+                incident:
+                  selectedOffer.incidentSnapshot?.title ??
+                  t('volunteers:missionDashboard.incidentNumber', {
+                    id: selectedOffer.incidentId,
+                  }),
+              })}
             </p>
             <label className="block">
               <span className="mb-2 block text-sm font-medium text-fog-silver">
-                Decision
+                {t('volunteers:missionDashboard.decision')}
               </span>
               <select
                 value={offerDecision}
@@ -1648,7 +1671,7 @@ const Assistance = () => {
             {offerDecision === 'rejected' ? (
               <label className="block">
                 <span className="mb-2 block text-sm font-medium text-fog-silver">
-                  Rejection reason (required)
+                  {t('volunteers:missionDashboard.rejectionReasonRequired')}
                 </span>
                 <textarea
                   value={offerReason}
@@ -1660,7 +1683,7 @@ const Assistance = () => {
               </label>
             ) : (
               <Input
-                label="Override reason if volunteer is busy/unavailable"
+                label={t('volunteers:missionDashboard.overrideReason')}
                 value={overrideReason}
                 onChange={(event) => setOverrideReason(event.target.value)}
                 maxLength={500}
@@ -1668,7 +1691,7 @@ const Assistance = () => {
             )}
             <div className="flex justify-end gap-2 border-t border-rain-mist/15 pt-4">
               <Button variant="ghost" onClick={() => setSelectedOffer(null)}>
-                Close
+                {t('common:actions.close')}
               </Button>
               <Button
                 variant={offerDecision === 'rejected' ? 'danger' : 'primary'}
@@ -1678,7 +1701,9 @@ const Assistance = () => {
                 }
                 onClick={handleOfferReview}
               >
-                {offerDecision === 'accepted' ? 'Accept offer' : 'Reject offer'}
+                {offerDecision === 'accepted'
+                  ? t('volunteers:missionDashboard.acceptOffer')
+                  : t('volunteers:missionDashboard.rejectOffer')}
               </Button>
             </div>
           </div>
@@ -1699,7 +1724,7 @@ const Assistance = () => {
             </p>
             <label className="block">
               <span className="mb-2 block text-sm font-medium text-fog-silver">
-                Completion description
+                {t('volunteers:missionDashboard.completionDescription')}
               </span>
               <textarea
                 value={completionForm.description}
@@ -1716,7 +1741,7 @@ const Assistance = () => {
               />
             </label>
             <Input
-              label="Notes (optional)"
+              label={t('volunteers:missionDashboard.notesOptional')}
               value={completionForm.notes}
               onChange={(event) =>
                 setCompletionForm((current) => ({
@@ -1728,7 +1753,7 @@ const Assistance = () => {
             />
             <label className="block">
               <span className="mb-2 block text-sm font-medium text-fog-silver">
-                Private evidence (optional)
+                {t('volunteers:missionDashboard.privateEvidence')}
               </span>
               <input
                 type="file"
@@ -1740,15 +1765,17 @@ const Assistance = () => {
                     files: Array.from(event.target.files ?? []),
                   }))
                 }
-                className="block w-full text-sm text-cloud-grey file:mr-3 file:rounded-lg file:border-0 file:bg-rain-blue/40 file:px-3 file:py-2 file:text-sm file:text-fog-silver"
+                className="block w-full text-sm text-cloud-grey file:me-3 file:rounded-lg file:border-0 file:bg-rain-blue/40 file:px-3 file:py-2 file:text-sm file:text-fog-silver"
               />
               <span className="mt-1 block text-xs text-cloud-grey">
-                Up to five JPG, PNG, WebP, or PDF files, 10 MB each. Files remain private.
+                {t('volunteers:missionDashboard.evidenceUploadDescription')}
               </span>
             </label>
             {completionForm.files.length > 0 && (
               <p className="text-xs text-cloud-grey">
-                {completionForm.files.length} file(s) selected
+                {t('volunteers:missionDashboard.filesSelected', {
+                  count: completionForm.files.length,
+                })}
               </p>
             )}
             <div className="flex justify-end gap-2 border-t border-rain-mist/15 pt-4">
@@ -1756,10 +1783,10 @@ const Assistance = () => {
                 variant="ghost"
                 onClick={() => setCompletionAssignment(null)}
               >
-                Cancel
+                {t('common:actions.cancel')}
               </Button>
               <Button type="submit" disabled={isSaving}>
-                Send for review
+                {t('volunteers:missionDashboard.sendForReview')}
               </Button>
             </div>
           </form>
@@ -1777,13 +1804,15 @@ const Assistance = () => {
             <div className="rounded-xl border border-rain-mist/15 bg-storm-navy/30 p-4">
               <h3 className="font-semibold text-fog-silver">
                 {reviewTarget.incidentSnapshot?.title ??
-                  `Incident #${reviewTarget.incidentId}`}
+                  t('volunteers:missionDashboard.incidentNumber', {
+                    id: reviewTarget.incidentId,
+                  })}
               </h3>
               <p className="mt-1 text-sm text-cloud-grey">{reviewTarget.reason}</p>
             </div>
             <label className="block">
               <span className="mb-2 block text-sm font-medium text-fog-silver">
-                Decision
+                {t('volunteers:missionDashboard.decision')}
               </span>
               <select
                 value={reviewResolution}
@@ -1796,7 +1825,7 @@ const Assistance = () => {
             </label>
             <label className="block">
               <span className="mb-2 block text-sm font-medium text-fog-silver">
-                Review reason (required)
+                {t('volunteers:missionDashboard.reviewReasonRequired')}
               </span>
               <textarea
                 value={reviewReason}
@@ -1808,14 +1837,14 @@ const Assistance = () => {
             </label>
             <div className="flex justify-end gap-2 border-t border-rain-mist/15 pt-4">
               <Button variant="ghost" onClick={() => setReviewTarget(null)}>
-                Close
+                {t('common:actions.close')}
               </Button>
               <Button
                 variant={reviewResolution === 'cancel' ? 'danger' : 'primary'}
                 disabled={isSaving || !reviewReason.trim()}
                 onClick={handleReviewResolution}
               >
-                Complete review
+                {t('volunteers:missionDashboard.completeReview')}
               </Button>
             </div>
           </div>
@@ -1831,12 +1860,11 @@ const Assistance = () => {
         {cancelTarget && (
           <div className="space-y-4">
             <p className="text-sm leading-6 text-cloud-grey">
-              This cancels the assignment but keeps its record and incident
-              relationship for history.
+              {t('volunteers:missionDashboard.cancelAssignmentDescription')}
             </p>
             <label className="block">
               <span className="mb-2 block text-sm font-medium text-fog-silver">
-                Cancellation reason (required)
+                {t('volunteers:missionDashboard.cancellationReasonRequired')}
               </span>
               <textarea
                 value={cancelReason}
@@ -1848,14 +1876,14 @@ const Assistance = () => {
             </label>
             <div className="flex justify-end gap-2 border-t border-rain-mist/15 pt-4">
               <Button variant="ghost" onClick={() => setCancelTarget(null)}>
-                Keep assignment
+                {t('volunteers:missionDashboard.keepAssignment')}
               </Button>
               <Button
                 variant="danger"
                 disabled={isSaving || !cancelReason.trim()}
                 onClick={handleAssignmentCancel}
               >
-                Cancel assignment
+                {t('volunteers:missionDashboard.cancelAssignment')}
               </Button>
             </div>
           </div>

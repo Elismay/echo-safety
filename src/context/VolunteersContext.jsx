@@ -23,11 +23,13 @@ import {
   createIncidentAssignments as serviceCreateIncidentAssignments,
   createVolunteerTeam as serviceCreateVolunteerTeam,
   deactivateVolunteerTeam as serviceDeactivateVolunteerTeam,
+  deleteVolunteerTeam as serviceDeleteVolunteerTeam,
   flagIncidentForVolunteerReview as serviceFlagIncidentForVolunteerReview,
   getVolunteerTeamMessages as serviceGetVolunteerTeamMessages,
   resolveIncidentVolunteerReview as serviceResolveIncidentVolunteerReview,
   reviewAssignmentCompletion as serviceReviewAssignmentCompletion,
   reviewAssistanceOffer as serviceReviewAssistanceOffer,
+  reactivateVolunteerTeam as serviceReactivateVolunteerTeam,
   sendVolunteerTeamMessage as serviceSendVolunteerTeamMessage,
   startAssignment as serviceStartAssignment,
   submitAssistanceOffer as serviceSubmitAssistanceOffer,
@@ -71,7 +73,11 @@ export const VolunteersProvider = ({ children }) => {
     refreshCurrentUser,
     refreshUsers,
   } = useAuth();
-  const { announceVolunteerEvent, announceTeamMessage } = useNotifications();
+  const {
+    announceVolunteerEvent,
+    announceTeamMessage,
+    refresh: refreshNotifications,
+  } = useNotifications();
   const [workspace, setWorkspace] = useState({
     applications: [],
     profiles: [],
@@ -388,7 +394,19 @@ export const VolunteersProvider = ({ children }) => {
     (assignmentId) =>
       runMutation(
         () => serviceStartAssignment(user, assignmentId),
-        null,
+        (assignment) => ({
+          type: 'assignment_started',
+          volunteerId: assignment.volunteerId,
+          eventKey: `assignment:${assignment.id}:started`,
+          incidentId: assignment.incidentId,
+          message: `${user?.name ?? 'A volunteer'} marked "${assignment.task}" as in progress for "${assignment.incidentSnapshot.title}".`,
+          metadata: {
+            assignmentId: assignment.id,
+            task: assignment.task,
+            incidentTitle: assignment.incidentSnapshot.title,
+            volunteerName: user?.name ?? 'A volunteer',
+          },
+        }),
         false,
       ),
     [runMutation, user],
@@ -423,11 +441,14 @@ export const VolunteersProvider = ({ children }) => {
           type: 'completion_submitted',
           eventKey: `completion:${completion.id}:submitted`,
           incidentId: assignment.incidentId,
-          message: `Completion for "${assignment.incidentSnapshot.title}" is ready for administrator review.`,
+          message: `${user?.name ?? 'A volunteer'} submitted completion for "${assignment.task}" on "${assignment.incidentSnapshot.title}" for administrator review.`,
           metadata: {
             assignmentId: assignment.id,
             completionId: completion.id,
             incident: assignment.incidentSnapshot,
+            task: assignment.task,
+            incidentTitle: assignment.incidentSnapshot.title,
+            volunteerName: user?.name ?? 'A volunteer',
           },
         }),
         false,
@@ -547,6 +568,35 @@ export const VolunteersProvider = ({ children }) => {
     [runMutation, user],
   );
 
+  const reactivateTeam = useCallback(
+    (teamId) =>
+      runMutation(
+        () => serviceReactivateVolunteerTeam(user, teamId),
+        null,
+        false,
+      ),
+    [runMutation, user],
+  );
+
+  const deleteTeam = useCallback(
+    async (teamId) => {
+      const result = await runMutation(
+        () => serviceDeleteVolunteerTeam(user, teamId),
+        null,
+        false,
+      );
+      try {
+        await refreshNotifications();
+      } catch (err) {
+        const message = `Team was deleted, but notifications could not be refreshed: ${err.message}`;
+        setError(message);
+        throw new Error(message, { cause: err });
+      }
+      return result;
+    },
+    [refreshNotifications, runMutation, user],
+  );
+
   const flagIncidentForReview = useCallback(
     async (incident, reason) => {
       try {
@@ -647,6 +697,8 @@ export const VolunteersProvider = ({ children }) => {
       updateTeam,
       updateTeamMember,
       deactivateTeam,
+      reactivateTeam,
+      deleteTeam,
       getTeamMessages,
       sendTeamMessage,
       flagIncidentForReview,
@@ -682,6 +734,8 @@ export const VolunteersProvider = ({ children }) => {
       updateTeam,
       updateTeamMember,
       deactivateTeam,
+      reactivateTeam,
+      deleteTeam,
       getTeamMessages,
       sendTeamMessage,
       flagIncidentForReview,
