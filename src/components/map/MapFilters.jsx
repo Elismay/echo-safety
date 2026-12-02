@@ -12,8 +12,9 @@ const ToggleGroup = ({
   onChange,
   labels,
   removeBlueBorder = false,
+  className = '',
 }) => (
-  <fieldset className="space-y-2">
+  <fieldset className={`space-y-2 ${className}`.trim()}>
     <legend className="text-xs font-semibold text-fog-silver">{title}</legend>
     <div className="flex flex-wrap gap-1.5">
       {options.map((option) => {
@@ -69,7 +70,7 @@ const MapFilters = ({
       id="map-filters-panel"
       aria-labelledby="map-filters-title"
       hidden={!open}
-      className="map-overlay-panel absolute start-3 top-14 z-[60] flex max-h-[calc(100%-4rem)] w-[min(360px,calc(100%-5rem))] flex-col overflow-hidden rounded-xl border p-4 shadow-2xl backdrop-blur-xl"
+      className="map-filters-panel map-overlay-panel absolute start-3 top-14 z-[60] flex max-h-[calc(100%-4rem)] w-[min(360px,calc(100%-5rem))] flex-col overflow-hidden rounded-xl border p-4 shadow-2xl backdrop-blur-xl"
     >
       <div className="mb-4 flex shrink-0 items-center justify-between">
         <h2 id="map-filters-title" className="flex items-center gap-2 text-sm font-semibold text-fog-silver">
@@ -90,6 +91,7 @@ const MapFilters = ({
         />
         <ToggleGroup
           title={t('reports:severityField')}
+          className="map-filter-severities"
           options={SEVERITIES}
           values={filters.severities}
           onChange={(severities) => setFilters((current) => ({ ...current, severities }))}

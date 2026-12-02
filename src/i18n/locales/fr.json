@@ -208,6 +208,7 @@
       "selectedLocationMarker": "Lieu sélectionné pour le signalement",
       "fullscreen": "Plein écran",
       "selectLocation": "Choisir un lieu",
+      "addIncident": "Ajouter un signalement",
       "mapStyle": "Style de carte",
       "street": "Plan",
       "satellite": "Satellite",
@@ -228,7 +229,11 @@
       "clusterCount": "{{count}} incidents",
       "styleFallback": "Le style sélectionné n’a pas pu être chargé. Retour au plan.",
       "incidentLocationUnavailable": "Ce signalement ne comporte pas de position valide à afficher sur la carte.",
-      "selectLocationHint": "Cliquez sur la carte pour choisir le lieu du signalement"
+      "selectLocationHint": "Cliquez sur la carte pour choisir le lieu du signalement",
+      "gestureDesktop": "Utilisez Ctrl + molette pour zoomer sur la carte",
+      "gestureMac": "Utilisez ⌘ + molette pour zoomer sur la carte",
+      "gestureMobile": "Utilisez deux doigts pour déplacer la carte",
+      "selectLocationHintTouch": "Touchez la carte pour choisir le lieu du signalement"
     },
     "weather": {
       "title": "Conditions météorologiques",

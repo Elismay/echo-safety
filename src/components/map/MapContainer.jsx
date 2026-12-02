@@ -45,6 +45,7 @@ const MapContainer = ({
   onMapClick,
   fitRequest,
   onStyleFallback,
+  cooperative = false,
   t,
 }) => {
   const containerRef = useRef(null);
@@ -72,6 +73,7 @@ const MapContainer = ({
   const initialFocusedCoordinatesRef = useRef(
     getValidCoordinates(focusedIncident),
   );
+  const cooperativeRef = useRef(cooperative);
   const focusedIncidentIdRef = useRef(
     focusedIncident ? String(focusedIncident.id) : null,
   );
@@ -168,6 +170,12 @@ const MapContainer = ({
           : savedView.center,
         zoom: focusedCoordinates ? 16 : savedView.zoom,
         attributionControl: false,
+        cooperativeGestures: cooperativeRef.current,
+        locale: {
+          'CooperativeGesturesHandler.WindowsHelpText': callbacksRef.current.t('dashboard:map.gestureDesktop'),
+          'CooperativeGesturesHandler.MacHelpText': callbacksRef.current.t('dashboard:map.gestureMac'),
+          'CooperativeGesturesHandler.MobileHelpText': callbacksRef.current.t('dashboard:map.gestureMobile'),
+        },
       });
       mapRef.current = map;
       map.addControl(
@@ -201,6 +209,12 @@ const MapContainer = ({
       setMapError(callbacksRef.current.t('dashboard:map.initializationError'));
       return undefined;
     }
+
+    const resizeObserver =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => map.resize());
+    resizeObserver?.observe(containerRef.current);
 
     const updateIncidentElement = (element, incident) => {
       const type = String(incident.type ?? '').trim().toLowerCase().replaceAll('_', '-');
@@ -587,6 +601,7 @@ const MapContainer = ({
     if (map.isStyleLoaded()) attachIncidentLayers();
 
     return () => {
+      resizeObserver?.disconnect();
       window.clearTimeout(styleTimerRef.current);
       popupRequestIdRef.current += 1;
       removePopup(popupRef, popupRootRef);
@@ -733,8 +748,8 @@ const MapContainer = ({
   }, [fitRequest]);
 
   return (
-    <div className="relative h-full min-h-[420px] w-full overflow-hidden sm:min-h-[520px]">
-      <div ref={containerRef} className="h-full min-h-[420px] w-full sm:min-h-[520px]" />
+    <div className="map-canvas relative h-full min-h-[420px] w-full overflow-hidden sm:min-h-[520px]">
+      <div ref={containerRef} className="map-canvas-container h-full min-h-[420px] w-full sm:min-h-[520px]" />
       {mapError && (
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-storm-navy/95 p-6 text-center">
           <div className="space-y-2 text-cloud-grey">

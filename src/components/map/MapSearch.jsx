@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { searchMoroccoLocations } from '../../services/mapService';
 
-const MapSearch = ({ t, onSelect }) => {
+const MapSearch = ({ t, onSelect, onFocus }) => {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -42,6 +42,7 @@ const MapSearch = ({ t, onSelect }) => {
         <Search size={17} className="map-search-icon ms-3 shrink-0" />
         <input
           value={query}
+          onFocus={onFocus}
           onChange={(event) => {
             setQuery(event.target.value);
             setResults([]);

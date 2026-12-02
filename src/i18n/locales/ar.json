@@ -208,6 +208,7 @@
       "selectedLocationMarker": "موقع البلاغ المحدد",
       "fullscreen": "ملء الشاشة",
       "selectLocation": "اختيار الموقع",
+      "addIncident": "إضافة بلاغ",
       "mapStyle": "نمط الخريطة",
       "street": "الشوارع",
       "satellite": "القمر الصناعي",
@@ -228,7 +229,11 @@
       "clusterCount": "{{count}} حوادث",
       "styleFallback": "تعذر تحميل نمط الخريطة المحدد. تمت العودة إلى نمط الشوارع.",
       "incidentLocationUnavailable": "لا يتضمن هذا البلاغ موقعًا صالحًا لعرضه على الخريطة.",
-      "selectLocationHint": "انقر على الخريطة لاختيار موقع البلاغ"
+      "selectLocationHint": "انقر على الخريطة لاختيار موقع البلاغ",
+      "gestureDesktop": "استخدم Ctrl مع التمرير لتكبير الخريطة",
+      "gestureMac": "استخدم ⌘ مع التمرير لتكبير الخريطة",
+      "gestureMobile": "استخدم إصبعين لتحريك الخريطة",
+      "selectLocationHintTouch": "المس الخريطة لاختيار موقع البلاغ"
     },
     "weather": {
       "title": "الأحوال الجوية",

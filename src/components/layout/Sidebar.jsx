@@ -56,30 +56,36 @@ const navigation = [
   { path: "/settings", labelKey: "settings", icon: SettingsIcon, public: true },
 ];
 
-const Sidebar = ({ className = "" }) => {
+const Sidebar = ({
+  className = "",
+  isOpen,
+  onOpenChange,
+}) => {
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 1024);
-  const [isOpen, setIsOpen] = useState(false);
   const { user, isAuthenticated, logout, isLoading } = useAuth();
   const { unreadCount } = useNotifications();
   const navigate = useNavigate();
-  const { t } = useTranslation("common");
+  const { t } = useTranslation(["common", "dashboard"]);
 
   useEffect(() => {
     const checkMobile = () => {
       const mobile = window.innerWidth < 1024;
       setIsMobile(mobile);
       if (!mobile) {
-        setIsOpen(false);
+        onOpenChange(false);
       }
     };
     checkMobile();
     window.addEventListener("resize", checkMobile);
     return () => window.removeEventListener("resize", checkMobile);
-  }, []);
+  }, [onOpenChange]);
 
-  const handleClose = useCallback(() => setIsOpen(false), []);
+  const handleClose = useCallback(() => onOpenChange(false), [onOpenChange]);
 
-  const handleToggle = useCallback(() => setIsOpen((prev) => !prev), []);
+  const handleToggle = useCallback(
+    () => onOpenChange(!isOpen),
+    [isOpen, onOpenChange],
+  );
 
   const handleKeyDown = useCallback(
     (event) => {
@@ -107,6 +113,32 @@ const Sidebar = ({ className = "" }) => {
   };
 
   const sidebarId = "sidebar-navigation";
+  const renderMobileToggle = (id, className) => (
+    <button
+      type="button"
+      onClick={handleToggle}
+      id={id}
+      className={`${className} ${
+        isOpen
+          ? "pointer-events-none scale-75 opacity-0"
+          : "border-rain-mist/20 bg-[#10243A]/90 hover:border-rain-mist/40 hover:bg-[#18344C]/95"
+      }`}
+      aria-label={isOpen ? t("navigation.close") : t("navigation.open")}
+      aria-expanded={isOpen}
+      aria-controls={sidebarId}
+    >
+      <span className="relative flex h-6 w-6 items-center justify-center">
+        {isOpen ? (
+          <CloseIcon className="h-5 w-5" />
+        ) : (
+          <HamburgerIcon className="h-5 w-5" />
+        )}
+        {!isOpen && (
+          <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full border border-[#10243A] bg-rain-mist shadow-[0_0_10px_rgba(169,197,216,0.7)]" />
+        )}
+      </span>
+    </button>
+  );
 
   const renderNavigation = () => (
     <nav
@@ -270,7 +302,7 @@ const Sidebar = ({ className = "" }) => {
     <>
       {isMobile && isOpen && (
         <div
-          className="fixed inset-0 z-40 bg-storm-navy/50 backdrop-blur-sm"
+          className="app-sidebar-backdrop fixed inset-0 z-40 bg-storm-navy/50 backdrop-blur-sm"
           onClick={handleClose}
           aria-hidden="true"
         />
@@ -322,30 +354,12 @@ const Sidebar = ({ className = "" }) => {
       </aside>
 
       {isMobile && (
-        <button
-          type="button"
-          onClick={handleToggle}
-          id="sidebar-toggle"
-          className={`fixed top-4 start-4 z-[60] lg:hidden flex h-11 w-11 items-center justify-center rounded-2xl border text-fog-silver shadow-[0_14px_38px_rgba(4,15,28,0.38)] backdrop-blur-2xl transition-all duration-300 ${
-            isOpen
-              ? "pointer-events-none scale-75 opacity-0"
-              : "border-rain-mist/20 bg-[#10243A]/90 hover:border-rain-mist/40 hover:bg-[#18344C]/95"
-          }`}
-          aria-label={isOpen ? t("navigation.close") : t("navigation.open")}
-          aria-expanded={isOpen}
-          aria-controls={sidebarId}
-        >
-          <span className="relative flex h-6 w-6 items-center justify-center">
-            {isOpen ? (
-              <CloseIcon className="w-5 h-5" />
-            ) : (
-              <HamburgerIcon className="w-5 h-5" />
-            )}
-            {!isOpen && (
-              <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full border border-[#10243A] bg-rain-mist shadow-[0_0_10px_rgba(169,197,216,0.7)]" />
-            )}
-          </span>
-        </button>
+        <>
+          {renderMobileToggle(
+            "sidebar-toggle",
+            "fixed top-4 start-4 z-[60] lg:hidden flex h-11 w-11 items-center justify-center rounded-2xl border text-fog-silver shadow-[0_14px_38px_rgba(4,15,28,0.38)] backdrop-blur-2xl transition-all duration-300",
+          )}
+        </>
       )}
     </>
   );

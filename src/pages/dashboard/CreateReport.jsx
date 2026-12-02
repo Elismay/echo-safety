@@ -147,12 +147,12 @@ const CreateReport = () => {
   }
 
   // Don't render anything if not authenticated (redirect happens in useEffect)
-  if (!isAuthenticated) {
+  if (user?.role !== 'user') {
     return null;
   }
 
   return (
-    <div className="space-y-6 max-w-3xl mx-auto">
+    <div className="space-y-4 sm:space-y-6 max-w-3xl mx-auto">
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-fog-silver">
@@ -162,7 +162,7 @@ const CreateReport = () => {
             {t("reports:createSubtitle")}
           </p>
         </div>
-        <Button variant="secondary" onClick={handleCancel}>
+        <Button variant="secondary" onClick={handleCancel} className="hidden sm:inline-flex">
           {t("common:actions.cancel")}
         </Button>
       </header>
@@ -173,8 +173,8 @@ const CreateReport = () => {
         </Alert>
       )}
 
-      <Card className="glass-surface border border-rain-mist/30 p-6 space-y-6">
-        <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+      <Card className="glass-surface border border-rain-mist/30 !p-4 sm:!p-6">
+        <form onSubmit={handleSubmit} className="space-y-5 sm:space-y-6" noValidate>
           <div>
             <label htmlFor="title" className="label">
               {t("reports:titleField")} *
@@ -219,56 +219,59 @@ const CreateReport = () => {
             )}
           </div>
 
-          <div>
-            <label htmlFor="type" className="label">
-              {t("reports:typeField")} *
-            </label>
+          <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
+            <div>
+              <label htmlFor="type" className="label">
+                {t("reports:typeField")} *
+              </label>
 
-            <Select
-              id="type"
-              name="type"
-              value={formData.type}
-              onChange={(e) => handleInputChange("type", e.target.value)}
-              options={INCIDENT_TYPES.map(({ value }) => ({
-                value,
-                label: t(`reports:types.${value}`, { defaultValue: value }),
-              }))}
-              placeholder={t("reports:selectType")}
-              error={validationErrors.type}
-              disabled={isSubmitting}
-              aria-required="true"
-            />
+              <Select
+                id="type"
+                name="type"
+                value={formData.type}
+                onChange={(e) => handleInputChange("type", e.target.value)}
+                options={INCIDENT_TYPES.map(({ value }) => ({
+                  value,
+                  label: t(`reports:types.${value}`, { defaultValue: value }),
+                }))}
+                placeholder={t("reports:selectType")}
+                error={validationErrors.type}
+                disabled={isSubmitting}
+                aria-required="true"
+              />
 
           
-          </div>
+            </div>
 
-          <div>
-            <label htmlFor="severity" className="label">
-              {t("reports:severityField")} *
-            </label>
-            <Select
-              id="severity"
-              name="severity"
-              value={formData.severity}
-              onChange={(e) => handleInputChange("severity", e.target.value)}
-              options={INCIDENT_SEVERITIES.map(({ value }) => ({
-                value,
-                label: t(`common:severity.${value.toLowerCase()}`),
-              }))}
-              placeholder={t("reports:selectSeverity")}
-              error={validationErrors.severity}
-              disabled={isSubmitting}
-              aria-required="true"
-              required
-            />
-            <p className="mt-1 text-sm text-cloud-grey" aria-live="polite">
-              {formData.severity
-                ? t(`reports:impact${formData.severity}`, {
-                    defaultValue: INCIDENT_SEVERITIES.find(({ value }) => value === formData.severity)?.description,
-                  })
-                :
-                t("reports:severityGuide")}
-            </p>
+            <div>
+              <label htmlFor="severity" className="label">
+                {t("reports:severityField")} *
+              </label>
+              <Select
+                id="severity"
+                name="severity"
+                value={formData.severity}
+                onChange={(e) => handleInputChange("severity", e.target.value)}
+                options={INCIDENT_SEVERITIES.map(({ value }) => ({
+                  value,
+                  label: t(`common:severity.${value.toLowerCase()}`),
+                }))}
+                placeholder={t("reports:selectSeverity")}
+                error={validationErrors.severity}
+                disabled={isSubmitting}
+                aria-required="true"
+                required
+              />
+              <p className="mt-1 text-sm text-cloud-grey" aria-live="polite">
+                {formData.severity
+                  ? t(`reports:impact${formData.severity}`, {
+                      defaultValue: INCIDENT_SEVERITIES.find(({ value }) => value === formData.severity)?.description,
+                    })
+                  :
+                  t("reports:severityGuide")}
+              </p>
+            </div>
+
           </div>
 
           <div>
@@ -317,7 +320,7 @@ const CreateReport = () => {
             )}
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-rain-mist/20">
+          <div className="flex flex-col-reverse sm:flex-row gap-3 pt-4 border-t border-rain-mist/20">
             <Button
               type="button"
               variant="secondary"

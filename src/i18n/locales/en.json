@@ -208,6 +208,7 @@
       "selectedLocationMarker": "Selected report location",
       "fullscreen": "Fullscreen",
       "selectLocation": "Select location",
+      "addIncident": "Add incident",
       "mapStyle": "Map style",
       "street": "Street",
       "satellite": "Satellite",
@@ -228,7 +229,11 @@
       "clusterCount": "{{count}} incidents",
       "styleFallback": "The selected map style could not load. Switched back to Street.",
       "incidentLocationUnavailable": "This report does not have a valid location to show on the map.",
-      "selectLocationHint": "Click the map to select a report location"
+      "selectLocationHint": "Click the map to select a report location",
+      "gestureDesktop": "Use Ctrl + scroll to zoom the map",
+      "gestureMac": "Use ⌘ + scroll to zoom the map",
+      "gestureMobile": "Use two fingers to move the map",
+      "selectLocationHintTouch": "Tap the map to select a report location"
     },
     "weather": {
       "title": "Weather conditions",

@@ -3,35 +3,17 @@ import { useState, useMemo, useEffect } from "react";
 import { useIncidents } from "../../context/incidentsContext";
 import Spinner from "../../components/common/Spinner";
 import Alert from "../../components/common/Alert";
-import Card from "../../components/common/Card";
 import Badge from "../../components/common/Badge";
+import {
+  DEFAULT_INCIDENT_ICON,
+  INCIDENT_TYPE_ICONS,
+  SEVERITY_COLORS,
+} from "../../components/map/mapConstants";
 import Pagination from "../../components/common/Pagination";
 import EmptyState from "../../components/common/EmptyState";
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { formatLocalizedDateTime } from "../../utils/localeFormat";
-
-const typeColors = {
-  flood: { bg: "bg-blue-500" },
-  snowfall: { bg: "bg-indigo-500" },
-  landslide: { bg: "bg-amber-500" },
-  wildfire: { bg: "bg-red-500" },
-  "blocked-road": { bg: "bg-orange-500" },
-  infrastructure: { bg: "bg-purple-500" },
-  other: { bg: "bg-slate-500" },
-};
-
-const statusConfig = {
-  Pending: { ring: "ring-amber-400", bg: "bg-amber-500/20", label: "Pending" },
-  Verified: { ring: "ring-sky-400", bg: "bg-sky-500/20", label: "Verified" },
-  Processing: {
-    ring: "ring-blue-400",
-    bg: "bg-blue-500/20",
-    label: "Processing",
-  },
-  Resolved: { ring: "ring-cyan-400", bg: "bg-cyan-500/20", label: "Resolved" },
-  Rejected: { ring: "ring-red-400", bg: "bg-red-500/20", label: "Rejected" },
-};
 
 const ITEMS_PER_PAGE = 8;
 const SEVERITY_LEVELS = ["Low", "Moderate", "High", "Critical"];
@@ -61,25 +43,6 @@ function LocationIcon({ className }) {
         strokeLinejoin="round"
         strokeWidth={2}
         d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
-      />
-    </svg>
-  );
-}
-
-function CalendarIcon({ className }) {
-  return (
-    <svg
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2-2v12a2 2 0 002 2z"
       />
     </svg>
   );
@@ -296,8 +259,8 @@ const filteredIncidents = useMemo(() => {
         </div>
       </header>
 
-      <div className="glass-surface rounded-xl border border-rain-mist/30 p-4">
-        <div className="flex flex-col sm:flex-row gap-4 mb-6">
+      <div className="reports-panel glass-surface rounded-xl border border-rain-mist/30 p-3 sm:p-4">
+        <div className="reports-filters mb-4 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:gap-4">
           <div className="flex-1">
             <label htmlFor="search" className="label">
               {t("common:actions.search")}
@@ -316,8 +279,8 @@ const filteredIncidents = useMemo(() => {
             />
           </div>
 
-          <div className="flex gap-2 sm:flex-row flex-col">
-            <div className="flex-1">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-2">
+            <div className="min-w-0 flex-1">
               <label htmlFor="typeFilter" className="label">
                 {t("reports:type")}
               </label>
@@ -341,7 +304,7 @@ const filteredIncidents = useMemo(() => {
               </select>
             </div>
 
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <label htmlFor="statusFilter" className="label">
                 {t("reports:status")}
               </label>
@@ -369,112 +332,23 @@ const filteredIncidents = useMemo(() => {
 
         {filteredIncidents.length > 0 ? (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {paginatedIncidents.map((incident) => (
-                <Card
-                  key={incident.id}
-                  className="flex flex-col h-full bg-[#182B40]/95 border-[#A9C5D8]/30 backdrop-blur-2xl"
-                >
-                  {incident.images &&
-                  incident.images.length > 0 &&
-                  imageUrls[incident.images[0]] ? (
-                    <div className="relative h-40 mb-3 rounded-t-xl overflow-hidden">
-                      <img
-                        src={imageUrls[incident.images[0]]}
-                        alt={incident.title}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  ) : (
-                    <div className="relative h-40 mb-3 rounded-t-xl flex items-center justify-center bg-rain-blue/20">
-                      <div className="w-12 h-12 rounded-full bg-rain-blue/30 flex items-center justify-center">
-                        <span className="text-2xl">📷</span>
-                      </div>
-                    </div>
-                  )}
+            <ul className="report-list">
+              {paginatedIncidents.map((incident) => {
+                const severityColor =
+                  SEVERITY_COLORS[incident.severity] ??
+                  SEVERITY_COLORS["Not Classified"];
+                const statusKey = String(incident.status ?? "pending").toLowerCase();
+                const typeLabel = incident.type
+                  ? t(`reports:types.${incident.type}`, { defaultValue: incident.type })
+                  : t("common:state.unknown");
+                const TypeIcon =
+                  INCIDENT_TYPE_ICONS[incident.type] ?? DEFAULT_INCIDENT_ICON;
+                const imageUrl = incident.images?.length
+                  ? imageUrls[incident.images[0]]
+                  : null;
 
-                  <div className="flex flex-col flex-1 p-4">
-                    <div className="flex items-start justify-between gap-2 mb-3">
-                      <Badge
-                        variant={incident.status?.toLowerCase() ?? "pending"}
-                        className="shrink-0"
-                      >
-                        {t(`common:status.${String(incident.status ?? "pending").toLowerCase()}`, {
-                          defaultValue: incident.status,
-                        })}
-                      </Badge>
-
-                      <span className="text-xs text-cloud-grey font-mono">
-                        #{incident.id}
-                      </span>
-                    </div>
-
-                    <h3 className="text-lg font-semibold text-fog-silver mb-2 line-clamp-2">
-                      {incident.title ?? t("reports:untitledIncident")}
-                    </h3>
-
-                    <div className="flex items-center gap-2 mb-2">
-                      <span
-                        className={`w-3 h-3 rounded-full ${
-                          typeColors[incident.type]?.bg ?? "bg-gray-500"
-                        }`}
-                        aria-label={`${t("reports:type")}: ${t(`reports:types.${incident.type}`, {
-                          defaultValue: incident.type,
-                        })}`}
-                      />
-
-                      <span className="text-sm text-cloud-grey capitalize">
-                        {incident.type
-                          ? t(`reports:types.${incident.type}`, {
-                              defaultValue: incident.type,
-                            })
-                          : t("common:state.unknown")}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2 mb-2">
-                      <span
-                        className={`w-2 h-2 rounded-full ring-2 ring-offset-1 ring-offset-storm-navy ${
-                          statusConfig[incident.status]?.ring ?? "ring-gray-400"
-                        } ${
-                          statusConfig[incident.status]?.bg ?? "bg-gray-500/20"
-                        }`}
-                        aria-hidden="true"
-                      />
-
-                      <span className="text-sm text-cloud-grey">
-                        {t(`common:status.${String(incident.status ?? "pending").toLowerCase()}`, {
-                          defaultValue: incident.status,
-                        })}
-                      </span>
-                    </div>
-
-                    <div className="mb-2">
-                      <span className="inline-flex items-center rounded-full border border-rain-mist/25 bg-rain-blue/10 px-2.5 py-1 text-xs font-medium text-fog-silver">
-                        {t("reports:severityLabel", {
-                          severity: getSeverityLabel(incident.severity, t),
-                        })}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2 text-sm text-cloud-grey mb-2">
-                      <LocationIcon className="w-4 h-4 flex-shrink-0" />
-                      <span className="truncate">
-                        {incident.location ?? t("reports:locationMissing")}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2 text-sm text-cloud-grey mt-auto pt-2 border-t border-rain-mist/30">
-                      <CalendarIcon className="w-4 h-4 flex-shrink-0" />
-                      <span className="font-mono text-fog-silver">
-                        {formatLocalizedDateTime(
-                          incident.createdAt,
-                          i18n.language,
-                          { dateStyle: "medium" },
-                        ) ?? t("common:actions.unknownDate")}
-                      </span>
-                    </div>
-
+                return (
+                  <li key={incident.id}>
                     <Link
                       to={`/reports/${incident.id}`}
                       state={{
@@ -490,14 +364,51 @@ const filteredIncidents = useMemo(() => {
                           currentPage,
                         },
                       }}
-                      className="btn btn-secondary w-full mt-3 text-center"
+                      className="report-row"
+                      style={{ "--severity": severityColor }}
                     >
-                      {t("common:actions.viewDetails")}
+                      <div className="report-row-body">
+                        <h3 className="report-row-title">
+                          {incident.title ?? t("reports:untitledIncident")}
+                        </h3>
+                        <p className="report-row-place">
+                          <LocationIcon className="h-4 w-4 shrink-0" />
+                          <span className="truncate">
+                            {incident.location ?? t("reports:locationMissing")}
+                          </span>
+                        </p>
+                        <p className="report-row-meta">
+                          <span className="report-row-severity">
+                            {getSeverityLabel(incident.severity, t)}
+                          </span>
+                          <span>{typeLabel}</span>
+                          <Badge variant={statusKey}>
+                            {t(`common:status.${statusKey}`, {
+                              defaultValue: incident.status,
+                            })}
+                          </Badge>
+                          <span>
+                            {formatLocalizedDateTime(
+                              incident.createdAt,
+                              i18n.language,
+                              { dateStyle: "medium" },
+                            ) ?? t("common:actions.unknownDate")}
+                          </span>
+                        </p>
+                      </div>
+
+                      <div className="report-row-thumb">
+                        {imageUrl ? (
+                          <img src={imageUrl} alt="" loading="lazy" />
+                        ) : (
+                          <TypeIcon size={26} aria-hidden="true" />
+                        )}
+                      </div>
                     </Link>
-                  </div>
-                </Card>
-              ))}
-            </div>
+                  </li>
+                );
+              })}
+            </ul>
 
             {totalPages > 1 && (
               <div className="mt-6 flex justify-center">

@@ -20,8 +20,8 @@ const MapControls = ({
   selectionMode,
   mapStyle,
   onMapStyle,
-  isAuthenticated,
   isAdmin,
+  isAuthenticated,
   isFiltersOpen,
   isLocating,
 }) => (
@@ -54,7 +54,7 @@ const MapControls = ({
       <button
         type="button"
         onClick={onReset}
-        className="map-control"
+        className="map-control map-reset-control"
         aria-label={t('dashboard:map.resetView')}
         title={t('dashboard:map.resetView')}
       >
@@ -62,12 +62,12 @@ const MapControls = ({
       </button>
     </div>
 
-    <div className="flex flex-col gap-1.5">
+    <div className="map-primary-actions flex flex-col gap-1.5">
       <button
         type="button"
         onClick={onLocate}
         disabled={isLocating}
-        className="map-action"
+        className="map-action map-action--locate"
         aria-label={t('dashboard:map.locateMe')}
         title={t('dashboard:map.locateMe')}
       >
@@ -76,7 +76,7 @@ const MapControls = ({
       <button
         type="button"
         onClick={onFullscreen}
-        className="map-action"
+        className="map-action map-action--fullscreen"
         aria-label={t('dashboard:map.fullscreen')}
         title={t('dashboard:map.fullscreen')}
       >
@@ -85,7 +85,7 @@ const MapControls = ({
       <button
         type="button"
         onClick={onFilters}
-        className={`map-action ${isFiltersOpen ? 'map-action--active' : ''}`}
+        className={`map-action map-action--filters ${isFiltersOpen ? 'map-action--active' : ''}`}
         aria-label={t('dashboard:map.filters')}
         title={t('dashboard:map.filters')}
         aria-expanded={isFiltersOpen}
@@ -93,18 +93,21 @@ const MapControls = ({
       >
         <SlidersHorizontal size={17} />
       </button>
-      {isAuthenticated && !isAdmin && (
+      {!isAdmin && (
         <button
           type="button"
           onClick={onSelectLocation}
-          className={`map-action ${selectionMode ? 'map-action--active' : ''}`}
-          aria-label={t('dashboard:map.selectLocation')}
-          title={t('dashboard:map.selectLocation')}
+          className={`map-action map-action--add-incident ${!isAuthenticated ? 'map-action--guest' : ''} ${selectionMode ? 'map-action--active' : ''}`}
+          aria-label={t(selectionMode ? 'dashboard:map.selectLocation' : 'dashboard:map.addIncident')}
+          title={t(selectionMode ? 'dashboard:map.selectLocation' : 'dashboard:map.addIncident')}
           aria-pressed={selectionMode}
         >
           <MapPin size={17} />
-          <span className="hidden text-xs font-medium sm:inline">
+          <span className="map-action--desktop-label text-xs font-medium">
             {t('dashboard:map.selectLocation')}
+          </span>
+          <span className="map-action--mobile-label text-xs font-medium">
+            {t(selectionMode ? 'dashboard:map.selectLocation' : 'dashboard:map.addIncident')}
           </span>
         </button>
       )}

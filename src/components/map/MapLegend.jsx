@@ -4,7 +4,7 @@ const MapLegend = ({ t }) => (
   <div
     role="group"
     aria-label={t('dashboard:map.legend')}
-    className="map-overlay-panel absolute bottom-3 start-3 z-20 max-w-[220px] rounded-lg border p-3 shadow-xl backdrop-blur-xl"
+    className="map-legend map-overlay-panel absolute bottom-3 start-3 z-20 max-w-[220px] rounded-lg border p-3 shadow-xl backdrop-blur-xl"
   >
     <p className="mb-2 text-sm font-semibold text-fog-silver">
       {t('reports:severity')}
