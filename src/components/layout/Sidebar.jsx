@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import { useNotifications } from "../../context/notificationsContext";
 import { useTranslation } from "react-i18next";
+import { CloudSun } from "lucide-react";
 import Logo from "../common/Logo";
 import {
   DashboardIcon,
@@ -35,6 +36,7 @@ const navigation = [
   },
   { path: "/reports", labelKey: "reports", icon: ReportsIcon, public: true },
   { path: "/map", labelKey: "map", icon: MapIcon, public: true },
+  { path: "/weather", labelKey: "weather", icon: CloudSun, public: true },
   {
     path: "/assistance",
     labelKey: "assistance",

@@ -21,6 +21,7 @@ import { useAuth } from "./hooks/useAuth";
 import Preloader from "./components/common/Preloader";
 import Settings from "./pages/dashboard/Settings";
 import MapOverview from "./pages/dashboard/MapOverview";
+import Weather from "./pages/dashboard/Weather";
 
 const Volunteers = lazy(() => import("./pages/dashboard/Volunteers"));
 const Assistance = lazy(() => import("./pages/dashboard/Assistance"));
@@ -154,6 +155,7 @@ function App() {
               path="map"
               element={<MapOverview />}
             />
+            <Route path="weather" element={<Weather />} />
             <Route
               path="assistance"
               element={

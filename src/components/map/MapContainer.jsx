@@ -10,7 +10,6 @@ import IncidentPopup from './IncidentPopup';
 import {
   getSavedMapView,
   getValidCoordinates,
-  hasSavedMapView,
   MAP_STYLES,
   MOROCCO_VIEW,
   saveMapView,
@@ -69,7 +68,7 @@ const MapContainer = ({
   const onStyleFallbackRef = useRef(onStyleFallback);
   const mapStyleRef = useRef(mapStyle);
   const currentStyleRef = useRef(mapStyle);
-  const initialFitDoneRef = useRef(Boolean(focusedIncident) || hasSavedMapView());
+  const initialFitDoneRef = useRef(true);
   const initialFocusedCoordinatesRef = useRef(
     getValidCoordinates(focusedIncident),
   );
@@ -732,7 +731,7 @@ const MapContainer = ({
       map.easeTo({ center: MOROCCO_VIEW.center, zoom: MOROCCO_VIEW.zoom, duration: 700 });
       return;
     }
-    if (Array.isArray(fitRequest) && fitRequest.length >= 2) {
+    if (Array.isArray(fitRequest) && fitRequest.length >= 1) {
       if (fitRequest.length === 1) {
         map.easeTo({
           center: fitRequest[0],

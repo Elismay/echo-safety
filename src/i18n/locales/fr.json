@@ -1,11 +1,13 @@
 {
   "common": {
+    "brandName": "Echo Safety",
     "navigation": {
       "home": "Accueil",
       "adminDashboard": "Tableau de bord admin",
       "volunteerManagement": "Gestion des bénévoles",
       "reports": "Signalements",
       "map": "Carte",
+      "weather": "Météo",
       "assistance": "Assistance",
       "volunteers": "Bénévoles",
       "notifications": "Notifications",
@@ -195,7 +197,7 @@
       "custom": "Période personnalisée",
       "clearFilters": "Effacer les filtres",
       "matchingCount": "{{count}} incidents correspondants",
-      "searchPlaceholder": "Rechercher un lieu au Maroc...",
+      "searchPlaceholder": "Rechercher un lieu...",
       "searchLocation": "Rechercher un lieu",
       "noLocation": "Aucun lieu trouvé",
       "searchUnavailable": "La recherche de lieux est indisponible",
@@ -241,7 +243,56 @@
       "unavailable": "Les informations météo sont actuellement indisponibles.",
       "humidity": "Humidité",
       "windSpeed": "Vitesse du vent",
-      "integrationComingSoon": "L’intégration du service météo arrive bientôt."
+      "pageTitle": "Météo",
+      "pageDescription": "Suivez les conditions actuelles et les prévisions au Maroc.",
+      "openWeather": "Ouvrir la météo",
+      "searchPlaceholder": "Rechercher des lieux au Maroc...",
+      "searching": "Recherche des lieux...",
+      "noLocations": "Aucun lieu marocain trouvé.",
+      "useLocation": "Utiliser ma position",
+      "refresh": "Actualiser",
+      "lastUpdated": "Dernière mise à jour",
+      "feelsLike": "Ressenti",
+      "rainChance": "Risque de pluie",
+      "pressure": "Pression",
+      "overview": "Vue actuelle",
+      "details": "Détails météo",
+      "uvIndex": "Indice UV",
+      "windDirection": "Direction du vent",
+      "precipitation": "Précipitations",
+      "todayRange": "Plage du jour",
+      "sunrise": "Lever",
+      "sunset": "Coucher",
+      "hourly": "Prochaines 24 heures",
+      "daily": "Prévisions sur 7 jours",
+      "temperatureChart": "Température horaire",
+      "precipitationChart": "Probabilité de précipitations",
+      "noDataTitle": "Données météo indisponibles",
+      "noDataDescription": "Les dernières prévisions n’ont pas pu être récupérées.",
+      "offlineNoCache": "Vous êtes hors ligne et aucune prévision en cache n’est disponible.",
+      "offlineCached": "Mode hors ligne : affichage de la dernière prévision en cache.",
+      "expiredCached": "Données en cache : cette prévision dépasse la période de 72 heures.",
+      "status": {"live": "En direct", "offline": "Hors ligne", "cached": "En cache"},
+      "locationErrors": {
+        "locationDenied": "La permission de localisation a été refusée. Vous pouvez rechercher une ville marocaine.",
+        "locationUnavailable": "Votre position est indisponible. Vous pouvez rechercher une ville."
+      },
+      "conditions": {
+        "clear": "Ciel dégagé", "partlyCloudy": "Partiellement nuageux", "overcast": "Couvert",
+        "fog": "Brouillard", "drizzle": "Bruine", "rain": "Pluie", "snow": "Neige",
+        "thunderstorm": "Orage", "variable": "Conditions variables"
+      },
+      "directions": {"N": "Nord", "NE": "Nord-est", "E": "Est", "SE": "Sud-est", "S": "Sud", "SW": "Sud-ouest", "W": "Ouest", "NW": "Nord-ouest"},
+      "advisories": {
+        "title": "Conseils météo",
+        "none": "Aucun conseil applicatif pertinent détecté.",
+        "disclaimer": "Conseils générés par l’application, pas une alerte météo officielle. Seuils : vent 50 km/h ou plus, précipitations 5 mm ou plus, chaleur 40 °C ou plus, gel 0 °C ou moins.",
+        "highWind": "Le vent atteint 50 km/h ou plus. Sécurisez les objets extérieurs.",
+        "heavyPrecipitation": "Les précipitations atteignent 5 mm ou plus. Soyez prudent près des zones inondables.",
+        "extremeHeat": "La température atteint 40 °C ou plus. Limitez l’exposition extérieure.",
+        "freezing": "La température est de 0 °C ou moins. Prenez des précautions contre le froid.",
+        "snow": "De la neige est prévue. Adaptez vos déplacements."
+      }
     }
   },
   "reports": {

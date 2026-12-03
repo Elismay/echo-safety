@@ -9,6 +9,14 @@ const MapSearch = ({ t, onSelect, onFocus }) => {
   const [error, setError] = useState('');
   const controllerRef = useRef(null);
 
+  const selectResult = (result) => {
+    onSelect(result);
+    setQuery('');
+    setResults([]);
+    setError('');
+    setIsSearching(false);
+  };
+
   useEffect(() => {
     controllerRef.current?.abort();
     if (query.trim().length < 2) {
@@ -49,6 +57,12 @@ const MapSearch = ({ t, onSelect, onFocus }) => {
             setError('');
             setIsSearching(false);
           }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && results.length > 0) {
+              event.preventDefault();
+              selectResult(results[0]);
+            }
+          }}
           placeholder={t('dashboard:map.searchPlaceholder')}
           className="map-search-input w-full bg-transparent px-3 py-2.5 text-sm text-fog-silver outline-none"
           aria-label={t('dashboard:map.searchLocation')}
@@ -82,11 +96,7 @@ const MapSearch = ({ t, onSelect, onFocus }) => {
               <button
                 key={result.id}
                 type="button"
-                onClick={() => {
-                  onSelect(result);
-                  setQuery(result.name);
-                  setResults([]);
-                }}
+                onClick={() => selectResult(result)}
                 className="block w-full border-b border-rain-mist/10 px-3 py-2 text-start text-xs text-fog-silver last:border-0 hover:bg-white/5"
               >
                 {result.name}

@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { useTranslation } from 'react-i18next';
 
 const Logo = ({
   className = '',
@@ -8,7 +9,10 @@ const Logo = ({
   highlightOpacity = 0.9,
   animateHighlight = true,
 }) => {
+  const { t, i18n } = useTranslation('common');
   const id = useId().replaceAll(':', '');
+  const brandName = t('brandName');
+  const isArabic = i18n.resolvedLanguage === 'ar';
   const glassBodyId = `${id}-glass-body`;
   const glassRimId = `${id}-glass-rim`;
   const highlightSweepId = `${id}-highlight-sweep`;
@@ -22,7 +26,7 @@ const Logo = ({
       viewBox={compact ? '0 0 48 48' : '0 0 232 48'}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      aria-label="Echo Safety"
+      aria-label={brandName}
       role="img"
       dir="ltr"
       style={{
@@ -147,11 +151,7 @@ const Logo = ({
       </defs>
 
       <g
-        transform={
-          compact
-            ? `translate(24 24) scale(${iconScale}) translate(-24 -24)`
-            : `translate(24 24) scale(${iconScale}) translate(-24 -24)`
-        }
+        transform={`translate(${!compact && isArabic ? 184 : 0} 0) translate(24 24) scale(${iconScale}) translate(-24 -24)`}
       >
         <g>
           <path
@@ -189,7 +189,7 @@ const Logo = ({
 
       {!compact && (
         <text
-          x="64"
+          x={isArabic ? '176' : '64'}
           y="31.5"
           fill={`url(#${textGradientId})`}
           filter={`url(#${textGlowId})`}
@@ -197,8 +197,10 @@ const Logo = ({
           fontSize="22.5"
           fontWeight="750"
           letterSpacing="-0.3"
+          direction={isArabic ? 'rtl' : 'ltr'}
+          textAnchor="start"
         >
-          Echo Safety
+          {brandName}
         </text>
       )}
     </svg>

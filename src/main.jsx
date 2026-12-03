@@ -5,6 +5,7 @@ import './i18n/index.js'
 import { AuthProvider } from './context/AuthContext.jsx'
 import { NotificationsProvider } from './context/NotificationsContext.jsx'
 import { VolunteersProvider } from './context/VolunteersContext.jsx'
+import { WeatherProvider } from './context/WeatherContext.jsx'
 import './styles/globals.css'
 
 createRoot(document.getElementById('root')).render(
@@ -12,7 +13,9 @@ createRoot(document.getElementById('root')).render(
     <AuthProvider>
       <NotificationsProvider>
         <VolunteersProvider>
-          <App />
+          <WeatherProvider>
+            <App />
+          </WeatherProvider>
         </VolunteersProvider>
       </NotificationsProvider>
     </AuthProvider>

@@ -1,11 +1,13 @@
 {
   "common": {
+    "brandName": "Echo Safety",
     "navigation": {
       "home": "Home",
       "adminDashboard": "Admin Dashboard",
       "volunteerManagement": "Volunteer Management",
       "reports": "Reports",
       "map": "Map",
+      "weather": "Weather",
       "assistance": "Assistance",
       "volunteers": "Volunteers",
       "notifications": "Notifications",
@@ -195,7 +197,7 @@
       "custom": "Custom range",
       "clearFilters": "Clear filters",
       "matchingCount": "{{count}} matching incidents",
-      "searchPlaceholder": "Search Moroccan locations...",
+      "searchPlaceholder": "Search any location...",
       "searchLocation": "Search location",
       "noLocation": "No location found",
       "searchUnavailable": "Location search is unavailable",
@@ -241,7 +243,75 @@
       "unavailable": "Weather information is currently unavailable.",
       "humidity": "Humidity",
       "windSpeed": "Wind speed",
-      "integrationComingSoon": "Weather service integration is coming soon."
+      "pageTitle": "Weather",
+      "pageDescription": "Monitor current conditions and forecasts across Morocco.",
+      "openWeather": "Open weather",
+      "searchPlaceholder": "Search Moroccan locations...",
+      "searching": "Searching locations...",
+      "noLocations": "No Moroccan locations found.",
+      "useLocation": "Use current location",
+      "refresh": "Refresh",
+      "lastUpdated": "Last updated",
+      "feelsLike": "Feels like",
+      "rainChance": "Rain chance",
+      "pressure": "Pressure",
+      "overview": "Current weather overview",
+      "details": "Weather details",
+      "uvIndex": "UV index",
+      "windDirection": "Wind direction",
+      "precipitation": "Precipitation",
+      "todayRange": "Today's range",
+      "sunrise": "Sunrise",
+      "sunset": "Sunset",
+      "hourly": "Next 24 hours",
+      "daily": "7-day forecast",
+      "temperatureChart": "Hourly temperature",
+      "precipitationChart": "Precipitation probability",
+      "noDataTitle": "Weather data unavailable",
+      "noDataDescription": "The latest forecast could not be retrieved.",
+      "offlineNoCache": "You are offline and no cached forecast is available.",
+      "offlineCached": "Offline mode: displaying the most recent cached forecast.",
+      "expiredCached": "Cached data: this forecast is outside the 72-hour cache period.",
+      "status": {
+        "live": "Live",
+        "offline": "Offline",
+        "cached": "Cached"
+      },
+      "locationErrors": {
+        "locationDenied": "Location permission was denied. You can search for a Moroccan city instead.",
+        "locationUnavailable": "Your current location is unavailable. You can search for a city instead."
+      },
+      "conditions": {
+        "clear": "Clear",
+        "partlyCloudy": "Partly cloudy",
+        "overcast": "Overcast",
+        "fog": "Fog",
+        "drizzle": "Drizzle",
+        "rain": "Rain",
+        "snow": "Snow",
+        "thunderstorm": "Thunderstorm",
+        "variable": "Variable conditions"
+      },
+      "directions": {
+        "N": "North",
+        "NE": "Northeast",
+        "E": "East",
+        "SE": "Southeast",
+        "S": "South",
+        "SW": "Southwest",
+        "W": "West",
+        "NW": "Northwest"
+      },
+      "advisories": {
+        "title": "Weather advisories",
+        "none": "No relevant application advisory is detected.",
+        "disclaimer": "Application-generated guidance, not an official weather alert. Thresholds: wind 50 km/h or more, precipitation 5 mm or more, heat 40°C or more, freezing 0°C or less.",
+        "highWind": "Sustained wind reaches 50 km/h or more. Secure loose outdoor objects.",
+        "heavyPrecipitation": "Precipitation reaches 5 mm or more. Be cautious around flooded areas.",
+        "extremeHeat": "Temperature reaches 40°C or more. Limit outdoor exposure and stay hydrated.",
+        "freezing": "Temperature is 0°C or lower. Take precautions for ice and cold exposure.",
+        "snow": "Snow or mixed winter precipitation is forecast. Adjust travel plans."
+      }
     }
   },
   "reports": {

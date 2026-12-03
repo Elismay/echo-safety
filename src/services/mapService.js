@@ -1,6 +1,6 @@
 export const MOROCCO_VIEW = {
-  center: [-6.8498, 31.7917],
-  zoom: 5.4,
+  center: [-5.53278, 31.51472],
+  zoom: 9,
 };
 
 let savedMapView = null;
@@ -153,7 +153,6 @@ export const searchMoroccoLocations = async (query, signal) => {
   const params = new URLSearchParams({
     format: 'jsonv2',
     q: normalized,
-    countrycodes: 'ma',
     addressdetails: '1',
     limit: '8',
     'accept-language': 'ar,en,fr',

@@ -3,18 +3,25 @@ import { useAuth } from '../../hooks/useAuth';
 import Button from '../../components/common/Button';
 import MapOverview from './MapOverview';
 import WeatherWidget from './WeatherWidget';
+import { Activity, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 const Dashboard = () => {
   const navigate = useNavigate();
-  const { t } = useTranslation('dashboard');
+  const { t } = useTranslation(['dashboard', 'common']);
   const { isAuthenticated, isAdmin } = useAuth();
 
   return (
     <div className="dashboard-page space-y-6">
       <header className="dashboard-heading flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-fog-silver">{t('title')}</h1>
+          <div className="dashboard-title-row">
+            <h1 className="text-2xl font-semibold text-fog-silver">{t('title')}</h1>
+            <span className="dashboard-brand-badge">
+              <Activity aria-hidden="true" size={14} />
+              {t('common:brandName')}
+            </span>
+          </div>
           <p className="mt-1 text-cloud-grey">
             {t('subtitle')}
           </p>
@@ -31,6 +38,7 @@ const Dashboard = () => {
               }
             }}
           >
+            <Plus aria-hidden="true" size={18} />
             {t('createReport')}
           </Button>
         )}
