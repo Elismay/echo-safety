@@ -25,6 +25,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useVolunteers } from '../../context/volunteersContext';
 import { downloadPrivateEvidence } from '../../utils/privateEvidence';
 import { useTranslation } from 'react-i18next';
+import AnimatedNumber from '../../components/common/AnimatedNumber';
 
 const TABS = [
   { id: 'applications', labelKey: 'applications' },
@@ -1066,7 +1067,7 @@ const AdminVolunteers = () => {
                   <div>
                     <p className="text-sm text-cloud-grey">{label}</p>
                     <p className="mt-2 text-3xl font-semibold text-fog-silver">
-                      {value}
+                      <AnimatedNumber value={value} locale={i18n.language} />
                     </p>
                   </div>
                   <Icon className="h-5 w-5 text-rain-mist" aria-hidden="true" />
@@ -1083,7 +1084,11 @@ const AdminVolunteers = () => {
                 </p>
               </div>
               <p className="text-3xl font-semibold text-rain-mist">
-                {Math.round((metrics?.completionRate ?? 0) * 100)}%
+                <AnimatedNumber
+                  value={Math.round((metrics?.completionRate ?? 0) * 100)}
+                  locale={i18n.language}
+                  suffix="%"
+                />
               </p>
             </div>
             <p className="mt-3 text-xs text-cloud-grey">

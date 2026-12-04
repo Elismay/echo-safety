@@ -7,7 +7,9 @@ import { useNotifications } from "../../context/notificationsContext";
 import { useVolunteers } from "../../context/volunteersContext";
 import Spinner from "../../components/common/Spinner";
 import Alert from "../../components/common/Alert";
+import AnimatedNumber from "../../components/common/AnimatedNumber";
 import Card from "../../components/common/Card";
+import ChartViewport from "../../components/common/ChartViewport";
 import Badge from "../../components/common/Badge";
 import Button from "../../components/common/Button";
 import Input from "../../components/common/Input";
@@ -62,7 +64,6 @@ const typeColors = {
   other: "bg-slate-500",
 };
 
-const STAT_ANIMATION_DURATION_MS = 1000;
 const SAVE_SUCCESS_TIMEOUT_MS = 3000;
 
 const CustomTooltip = ({ active, payload, label }) => {
@@ -85,94 +86,6 @@ const CustomTooltip = ({ active, payload, label }) => {
       ))}
     </div>
   );
-};
-
-const CountUpNumber = ({
-  targetValue,
-  isVisible,
-  prefersReducedMotion,
-  duration = STAT_ANIMATION_DURATION_MS,
-  delay = 0,
-}) => {
-  const { i18n } = useTranslation();
-  const safeTarget = Number.isFinite(targetValue) ? targetValue : 0;
-  const [displayValue, setDisplayValue] = useState(0);
-  const currentValueRef = useRef(0);
-  const rafIdRef = useRef(null);
-  const delayTimeoutRef = useRef(null);
-
-  useEffect(() => {
-    if (rafIdRef.current !== null) {
-      cancelAnimationFrame(rafIdRef.current);
-      rafIdRef.current = null;
-    }
-
-    if (delayTimeoutRef.current !== null) {
-      clearTimeout(delayTimeoutRef.current);
-      delayTimeoutRef.current = null;
-    }
-
-    if (prefersReducedMotion || !isVisible) {
-      currentValueRef.current = safeTarget;
-      // Avoid synchronous setState in effect; rely on the early return
-      // The component will re-render with the correct value via the conditional render below
-      return;
-    }
-
-    const startAnimation = () => {
-      const startValue = currentValueRef.current;
-
-      if (startValue === safeTarget) {
-        return;
-      }
-
-      const startTime = performance.now();
-
-      const step = (now) => {
-        const elapsed = now - startTime;
-        const rawProgress = Math.min(Math.max(elapsed / duration, 0), 1);
-        const easedProgress = 1 - Math.pow(1 - rawProgress, 3);
-        const nextValue = Math.round(
-          startValue + (safeTarget - startValue) * easedProgress
-        );
-
-        currentValueRef.current = nextValue;
-        setDisplayValue(nextValue);
-
-        if (rawProgress < 1) {
-          rafIdRef.current = requestAnimationFrame(step);
-        } else {
-          currentValueRef.current = safeTarget;
-          rafIdRef.current = null;
-        }
-      };
-
-      rafIdRef.current = requestAnimationFrame(step);
-    };
-
-    if (delay > 0) {
-      delayTimeoutRef.current = setTimeout(startAnimation, delay);
-    } else {
-      startAnimation();
-    }
-
-    return () => {
-      if (rafIdRef.current !== null) {
-        cancelAnimationFrame(rafIdRef.current);
-        rafIdRef.current = null;
-      }
-      if (delayTimeoutRef.current !== null) {
-        clearTimeout(delayTimeoutRef.current);
-        delayTimeoutRef.current = null;
-      }
-    };
-  }, [safeTarget, isVisible, prefersReducedMotion, duration, delay]);
-
-  if (prefersReducedMotion) {
-    return <>{safeTarget.toLocaleString(i18n.resolvedLanguage)}</>;
-  }
-
-  return <>{(isVisible ? displayValue : 0).toLocaleString(i18n.resolvedLanguage)}</>;
 };
 
 const ProfileOverview = () => {
@@ -205,7 +118,6 @@ const ProfileOverview = () => {
     applications,
     offers,
     assignments,
-    isLoading: volunteersLoading,
   } = useVolunteers();
 
   const [isEditing, setIsEditing] = useState(false);
@@ -265,14 +177,6 @@ const ProfileOverview = () => {
       clearSaveSuccessTimeout();
     };
   }, [clearSaveSuccessTimeout]);
-
-  const isProfileReady =
-    !authLoading &&
-    !incidentsLoading &&
-    Boolean(isAuthenticated && user) &&
-    !incidentsError;
-
-  const isStatsVisible = isProfileReady;
 
   const userIncidents = useMemo(() => {
     if (!user) {
@@ -929,7 +833,7 @@ const ProfileOverview = () => {
 
         {/* Statistics Strip - KPI Row */}
         <div
-          className="grid grid-cols-3 gap-4"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4"
           role="region"
           aria-label={t("common:profile.profileStatistics")}
         >
@@ -940,7 +844,6 @@ const ProfileOverview = () => {
             accentColor="text-sky-200"
             iconStyle="border-sky-200/25 bg-sky-300/10 text-sky-200 shadow-[0_0_20px_rgba(56,189,248,0.14)]"
             glowStyle="bg-sky-300/10"
-            isVisible={isStatsVisible}
             prefersReducedMotion={prefersReducedMotion}
             delay={0}
           />
@@ -951,7 +854,6 @@ const ProfileOverview = () => {
             accentColor="text-amber-200"
             iconStyle="border-amber-200/25 bg-amber-300/10 text-amber-200 shadow-[0_0_20px_rgba(252,211,77,0.12)]"
             glowStyle="bg-amber-300/10"
-            isVisible={isStatsVisible}
             prefersReducedMotion={prefersReducedMotion}
             delay={100}
           />
@@ -962,7 +864,6 @@ const ProfileOverview = () => {
             accentColor="text-cyan-200"
             iconStyle="border-cyan-200/25 bg-cyan-300/10 text-cyan-200 shadow-[0_0_20px_rgba(103,232,249,0.14)]"
             glowStyle="bg-cyan-300/10"
-            isVisible={isStatsVisible}
             prefersReducedMotion={prefersReducedMotion}
             delay={200}
           />
@@ -992,7 +893,6 @@ const ProfileOverview = () => {
                   accentColor="text-sky-200"
                   iconStyle="border-sky-200/25 bg-sky-300/10 text-sky-200"
                   glowStyle="bg-sky-300/10"
-                  isVisible={isStatsVisible && !volunteersLoading}
                   prefersReducedMotion={prefersReducedMotion}
                   delay={index * 70}
                 />
@@ -1016,7 +916,7 @@ const ProfileOverview = () => {
                   {t("common:profile.statusDistribution")}
                 </h3>
 
-                <div className="h-72" style={{ minHeight: "280px" }}>
+                <ChartViewport className="h-72" style={{ minHeight: "280px" }}>
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
@@ -1056,7 +956,7 @@ const ProfileOverview = () => {
                       />
                     </PieChart>
                   </ResponsiveContainer>
-                </div>
+                  </ChartViewport>
               </div>
 
               {/* Reports Per Month - Vertical Bar Chart */}
@@ -1068,7 +968,7 @@ const ProfileOverview = () => {
                   {t("common:profile.reportsPerMonth")}
                 </h3>
 
-                <div className="h-72" style={{ minHeight: "280px" }}>
+                <ChartViewport className="h-72" style={{ minHeight: "280px" }}>
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={reportsPerMonth}>
                       <CartesianGrid
@@ -1123,7 +1023,7 @@ const ProfileOverview = () => {
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
-                </div>
+                  </ChartViewport>
               </div>
             </div>
           </div>
@@ -1394,11 +1294,13 @@ const StatCard = ({
   accentColor,
   iconStyle,
   glowStyle,
-  isVisible,
   prefersReducedMotion,
   delay,
-}) => (
-  <motion.div
+}) => {
+  const { i18n } = useTranslation();
+
+  return (
+    <motion.div
     initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
     animate={{ opacity: 1, y: 0 }}
     whileHover={prefersReducedMotion ? undefined : { y: -3 }}
@@ -1437,10 +1339,10 @@ const StatCard = ({
         <Icon className="h-[18px] w-[18px] drop-shadow-[0_0_7px_currentColor]" />
       </span>
       <p className={`text-3xl font-semibold tabular-nums leading-none sm:text-4xl ${accentColor}`}>
-        <CountUpNumber
-          targetValue={value}
-          isVisible={isVisible}
-          prefersReducedMotion={prefersReducedMotion}
+        <AnimatedNumber
+          value={value}
+          locale={i18n.resolvedLanguage}
+          duration={1}
           delay={delay}
         />
       </p>
@@ -1448,8 +1350,9 @@ const StatCard = ({
     <p className="relative mt-3 text-[11px] font-medium leading-tight text-cloud-grey sm:text-xs">
       {label}
     </p>
-  </motion.div>
-);
+    </motion.div>
+  );
+};
 
 /* ===== ReportCard Component ===== */
 const ReportCard = ({

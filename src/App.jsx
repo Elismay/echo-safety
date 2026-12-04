@@ -1,28 +1,34 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { AnimatePresence, useReducedMotion } from "framer-motion";
 import MainLayout from "./components/layout/MainLayout";
-import Dashboard from "./pages/dashboard/Dashboard";
+import Preloader from "./components/common/Preloader";
+import { AnimatePresence } from "framer-motion";
 import { IncidentsProvider } from "./context/IncidentsContext.jsx";
-import Reports from "./pages/dashboard/Reports";
-import IncidentDetails from "./pages/dashboard/IncidentDetails";
-import CreateReport from "./pages/dashboard/CreateReport";
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import GuestRoute from "./routes/GuestRoute";
-import ProfileOverview from "./pages/dashboard/ProfileOverview";
-import EditReport from "./pages/dashboard/EditReport";
 import AdminRoute from "./routes/AdminRoute";
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import AdminReports from "./pages/admin/AdminReports";
-import Notifications from "./pages/dashboard/Notifications";
 import { useAuth } from "./hooks/useAuth";
-import Preloader from "./components/common/Preloader";
-import Settings from "./pages/dashboard/Settings";
-import MapOverview from "./pages/dashboard/MapOverview";
-import Weather from "./pages/dashboard/Weather";
+import {
+  hasSeenInitialSplash,
+  markInitialSplashSeen,
+} from "./services/appStartupService";
 
+const FIRST_LAUNCH_SPLASH_DURATION_MS = 1800;
+
+const Dashboard = lazy(() => import("./pages/dashboard/Dashboard"));
+const Reports = lazy(() => import("./pages/dashboard/Reports"));
+const IncidentDetails = lazy(() => import("./pages/dashboard/IncidentDetails"));
+const CreateReport = lazy(() => import("./pages/dashboard/CreateReport"));
+const EditReport = lazy(() => import("./pages/dashboard/EditReport"));
+const ProfileOverview = lazy(() => import("./pages/dashboard/ProfileOverview"));
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
+const AdminReports = lazy(() => import("./pages/admin/AdminReports"));
+const MapOverview = lazy(() => import("./pages/dashboard/MapOverview"));
+const Weather = lazy(() => import("./pages/dashboard/Weather"));
+const Notifications = lazy(() => import("./pages/dashboard/Notifications"));
+const Settings = lazy(() => import("./pages/dashboard/Settings"));
 const Volunteers = lazy(() => import("./pages/dashboard/Volunteers"));
 const Assistance = lazy(() => import("./pages/dashboard/Assistance"));
 const AdminVolunteers = lazy(() => import("./pages/admin/AdminVolunteers"));
@@ -48,35 +54,30 @@ const ReportCreationRoute = () => {
 };
 
 function App() {
-  const shouldReduceMotion = useReducedMotion();
-  const [isPreloading, setIsPreloading] = useState(true);
+  const { isLoading } = useAuth();
+  const [showFirstLaunchSplash, setShowFirstLaunchSplash] = useState(
+    () => !hasSeenInitialSplash(),
+  );
 
   useEffect(() => {
-    const timer = window.setTimeout(
-      () => setIsPreloading(false),
-      shouldReduceMotion ? 150 : 1800,
-    );
+    if (!showFirstLaunchSplash) return undefined;
 
-    return () => window.clearTimeout(timer);
-  }, [shouldReduceMotion]);
+    const timer = globalThis.setTimeout(() => {
+      markInitialSplashSeen();
+      setShowFirstLaunchSplash(false);
+    }, FIRST_LAUNCH_SPLASH_DURATION_MS);
+
+    return () => globalThis.clearTimeout(timer);
+  }, [showFirstLaunchSplash]);
 
   return (
     <>
-      <AnimatePresence mode="wait">
-        {isPreloading && <Preloader key="preloader" />}
+      <AnimatePresence>
+        {(isLoading || showFirstLaunchSplash) && (
+          <Preloader key="initial-preloader" />
+        )}
       </AnimatePresence>
-      <IncidentsProvider>
-        <BrowserRouter>
-          <Suspense
-            fallback={
-              <div
-                className="flex min-h-[50vh] items-center justify-center text-sm text-cloud-grey"
-                role="status"
-              >
-                Loading page...
-              </div>
-            }
-          >
+      <BrowserRouter>
           <Routes>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
@@ -103,7 +104,13 @@ function App() {
           />
 
           {/* Protected routes (inside MainLayout) */}
-          <Route element={<MainLayout />}>
+          <Route
+            element={
+              <IncidentsProvider>
+                <MainLayout />
+              </IncidentsProvider>
+            }
+          >
             <Route path="dashboard" element={<Dashboard />} />
             <Route
               path="admin"
@@ -187,9 +194,7 @@ function App() {
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
-          </Suspense>
-        </BrowserRouter>
-      </IncidentsProvider>
+      </BrowserRouter>
     </>
   );
 }

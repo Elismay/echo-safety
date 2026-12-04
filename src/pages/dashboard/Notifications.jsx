@@ -324,7 +324,7 @@ const Notifications = () => {
         />
       ) : (
         <div className="space-y-3">
-          <AnimatePresence initial={false}>
+          <AnimatePresence initial={false} mode="popLayout">
             {notifications.map((notification) => {
               const severityStyles = getSeverityStyles(
                 getNotificationSeverity(notification),
@@ -355,7 +355,7 @@ const Notifications = () => {
                     <button
                       type="button"
                       onClick={() => handleNotificationClick(notification)}
-                      className="flex min-w-0 flex-1 items-start gap-3 text-left"
+                      className="flex min-w-0 flex-1 items-start gap-3 rounded-xl text-left transition-[background-color,transform] duration-150 ease-out hover:bg-white/[0.03] active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-rain-mist motion-reduce:transform-none"
                     >
                       <div className="mt-1 shrink-0">
                         {notification.isRead ? (

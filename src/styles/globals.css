@@ -315,7 +315,7 @@
       background-color 0.2s ease-out,
       border-color 0.2s ease-out,
       box-shadow 0.2s ease-out,
-      transform 0.1s ease-out;
+      transform 0.16s cubic-bezier(0.23, 1, 0.32, 1);
     outline: none;
   }
 
@@ -330,7 +330,7 @@
   }
 
   .btn:active:not(:disabled) {
-    transform: scale(0.98);
+    transform: scale(0.97);
   }
 
   .btn-primary {
@@ -835,7 +835,19 @@ html[dir="rtl"] nav[aria-label="Reports pagination"] button:last-of-type svg {
   justify-content: center;
   border-radius: 0.5rem;
   color: #eaf4fa;
-  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.map-control,
+.map-action {
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.16s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.map-control:active,
+.map-action:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .map-control:hover,
@@ -884,6 +896,14 @@ html[dir="rtl"] nav[aria-label="Reports pagination"] button:last-of-type svg {
 .map-action:disabled {
   cursor: wait;
   opacity: 0.65;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn:active:not(:disabled),
+  .map-control:active,
+  .map-action:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 .map-style-control {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { VolunteersContext } from './volunteersContext';
 import { useAuth } from '../hooks/useAuth';
 import { useNotifications } from './notificationsContext';
@@ -39,6 +39,18 @@ import {
   rollbackIncidentVolunteerReview as serviceRollbackIncidentVolunteerReview,
 } from '../services/assistanceService';
 
+const EMPTY_WORKSPACE = {
+  applications: [],
+  profiles: [],
+  teams: [],
+  offers: [],
+  assignments: [],
+  completions: [],
+  incidentReviews: [],
+  incidentEvents: [],
+  users: [],
+};
+
 const createTeamMembershipEvent = (team, volunteerId, joinedAt) => {
   const memberId = Number(volunteerId);
   const areas = team.operatingAreas?.length
@@ -78,72 +90,103 @@ export const VolunteersProvider = ({ children }) => {
     announceTeamMessage,
     refresh: refreshNotifications,
   } = useNotifications();
-  const [workspace, setWorkspace] = useState({
-    applications: [],
-    profiles: [],
-    teams: [],
-    offers: [],
-    assignments: [],
-    completions: [],
-    incidentReviews: [],
-    incidentEvents: [],
-    users: [],
-  });
+  const [workspace, setWorkspace] = useState(EMPTY_WORKSPACE);
+  const [workspaceOwnerKey, setWorkspaceOwnerKey] = useState(null);
   const [metrics, setMetrics] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  const loadedUserKey = useRef(null);
+  const loadVersion = useRef(0);
+  const pendingLoad = useRef(null);
+  const currentUserKey =
+    isAuthenticated && user ? `${user.id}:${user.role}` : null;
+  const activeUserKey = useRef(currentUserKey);
+
+  useEffect(() => {
+    if (isAuthLoading || (isAuthenticated && user)) return;
+
+    activeUserKey.current = null;
+    loadVersion.current += 1;
+    loadedUserKey.current = null;
+    pendingLoad.current = null;
+  }, [isAuthLoading, isAuthenticated, user]);
 
   const refresh = useCallback(async () => {
     if (!isAuthenticated || !user) {
-      setWorkspace({
-        applications: [],
-        profiles: [],
-        teams: [],
-        offers: [],
-        assignments: [],
-        completions: [],
-        incidentReviews: [],
-        incidentEvents: [],
-        users: [],
-      });
+      activeUserKey.current = null;
+      loadVersion.current += 1;
+      loadedUserKey.current = null;
+      pendingLoad.current = null;
+      setWorkspace(EMPTY_WORKSPACE);
+      setWorkspaceOwnerKey(null);
       setMetrics(null);
       setIsLoading(false);
       return null;
     }
 
+    const version = ++loadVersion.current;
+    const userKey = `${user.id}:${user.role}`;
+    activeUserKey.current = userKey;
     setIsLoading(true);
     setError(null);
+    if (workspaceOwnerKey !== userKey) {
+      setWorkspace(EMPTY_WORKSPACE);
+      setWorkspaceOwnerKey(userKey);
+      setMetrics(null);
+    }
     try {
       await initializeVolunteerManagement();
       const [nextWorkspace, nextMetrics] = await Promise.all([
         getVolunteerWorkspace(user),
         isAdmin ? serviceGetVolunteerMetrics(user) : Promise.resolve(null),
       ]);
-      setWorkspace(nextWorkspace);
-      setMetrics(nextMetrics);
+      if (
+        version === loadVersion.current &&
+        activeUserKey.current === userKey
+      ) {
+        setWorkspace(nextWorkspace);
+        setMetrics(nextMetrics);
+        loadedUserKey.current = userKey;
+      }
       return nextWorkspace;
     } catch (err) {
-      setError(err.message ?? 'Failed to load volunteer information');
+      if (
+        version === loadVersion.current &&
+        activeUserKey.current === userKey
+      ) {
+        setError(err.message ?? 'Failed to load volunteer information');
+      }
       throw err;
     } finally {
-      setIsLoading(false);
+      if (
+        version === loadVersion.current &&
+        activeUserKey.current === userKey
+      ) {
+        setIsLoading(false);
+      }
     }
-  }, [isAdmin, isAuthenticated, user]);
+  }, [isAdmin, isAuthenticated, user, workspaceOwnerKey]);
 
-  useEffect(() => {
-    if (isAuthLoading) return;
-    let active = true;
-    Promise.resolve()
-      .then(() => (active ? refresh() : null))
-      .catch((err) => {
-        if (active) {
-          setError(err.message ?? 'Failed to load volunteer information');
+  const ensureLoaded = useCallback(() => {
+    if (isAuthLoading || !isAuthenticated || !user) return Promise.resolve(null);
+
+    const userKey = `${user.id}:${user.role}`;
+    if (loadedUserKey.current === userKey) return Promise.resolve(true);
+    if (pendingLoad.current?.userKey === userKey) {
+      return pendingLoad.current.promise;
+    }
+
+    const promise = refresh()
+      .then(() => true)
+      .catch(() => false)
+      .finally(() => {
+        if (pendingLoad.current?.promise === promise) {
+          pendingLoad.current = null;
         }
       });
-    return () => {
-      active = false;
-    };
-  }, [isAuthLoading, refresh]);
+    pendingLoad.current = { userKey, promise };
+    return promise;
+  }, [isAuthLoading, isAuthenticated, refresh, user]);
 
   const runMutation = useCallback(
     async (action, eventFactory, syncCurrentUser = false) => {
@@ -668,13 +711,27 @@ export const VolunteersProvider = ({ children }) => {
     [runMutation, user],
   );
 
+  const hasCurrentWorkspace =
+    currentUserKey !== null &&
+    workspaceOwnerKey === currentUserKey;
+  const hasCurrentWorkspaceAttempt =
+    currentUserKey !== null && workspaceOwnerKey === currentUserKey;
+  const visibleWorkspace = hasCurrentWorkspace ? workspace : EMPTY_WORKSPACE;
+  const visibleMetrics = hasCurrentWorkspace ? metrics : null;
+  const visibleError = hasCurrentWorkspaceAttempt ? error : null;
+  const visibleIsLoading =
+    isAuthLoading ||
+    (currentUserKey !== null &&
+      (isLoading || (!hasCurrentWorkspace && !visibleError)));
+
   const value = useMemo(
     () => ({
-      ...workspace,
-      metrics,
-      isLoading,
-      error,
+      ...visibleWorkspace,
+      metrics: visibleMetrics,
+      isLoading: visibleIsLoading,
+      error: visibleError,
       refresh,
+      ensureLoaded,
       submitApplication,
       reviewApplication,
       updateProfile,
@@ -707,11 +764,12 @@ export const VolunteersProvider = ({ children }) => {
       resolveIncidentReview,
     }),
     [
-      workspace,
-      metrics,
-      isLoading,
-      error,
+      visibleWorkspace,
+      visibleMetrics,
+      visibleIsLoading,
+      visibleError,
       refresh,
+      ensureLoaded,
       submitApplication,
       reviewApplication,
       updateProfile,

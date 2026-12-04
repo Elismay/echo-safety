@@ -602,8 +602,8 @@
     "missionDashboard": {
       "statisticsTitle": "Statistiques des missions",
       "statisticsDescription": "Suivi en temps réel de l’état de vos missions.",
-      "totalMissions_one": "{{count}} mission",
-      "totalMissions_other": "{{count}} missions",
+      "totalMissions_one": "<count></count> mission",
+      "totalMissions_other": "<count></count> missions",
       "chartLabel": "Missions par état",
       "noMissions": "Les statistiques apparaîtront lorsque vous recevrez une mission.",
       "completed": "Terminées",

@@ -17,6 +17,7 @@ import { useIncidents } from "../../context/incidentsContext";
 import { useAuth } from "../../hooks/useAuth";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
 import Pagination from "../../components/common/Pagination";
+import AnimatedNumber from "../../components/common/AnimatedNumber";
 import { useTranslation } from "react-i18next";
 import { formatLocalizedDateTime, formatLocalizedNumber } from "../../utils/localeFormat";
 
@@ -289,7 +290,7 @@ function AdminReports() {
               </div>
 
               <p className="mt-2 text-2xl font-bold text-fog-silver">
-                {formatNumber(stat.value)}
+                <AnimatedNumber value={stat.value} locale={i18n.language} />
               </p>
             </motion.div>
           );

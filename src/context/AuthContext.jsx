@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { AuthContext } from "./AuthContext";
 import {
   initializeAuth,
@@ -43,21 +43,18 @@ export const AuthProvider = ({ children }) => {
         if (restoredUser?.role === "admin") {
           setIsUsersLoading(true);
 
-          try {
-            const allUsers = await serviceGetAllUsers();
-
-            if (mounted) {
-              setUsers(allUsers);
-            }
-          } catch (err) {
-            if (mounted) {
-              setError(err.message ?? "Failed to load users");
-            }
-          } finally {
-            if (mounted) {
-              setIsUsersLoading(false);
-            }
-          }
+          void serviceGetAllUsers()
+            .then((allUsers) => {
+              if (mounted) setUsers(allUsers);
+            })
+            .catch((err) => {
+              if (mounted) {
+                setError(err.message ?? "Failed to load users");
+              }
+            })
+            .finally(() => {
+              if (mounted) setIsUsersLoading(false);
+            });
         }
       } catch (err) {
         if (!mounted) return;
@@ -204,7 +201,7 @@ export const AuthProvider = ({ children }) => {
   );
   const getAllUsers = refreshUsers;
 
-  const value = {
+  const value = useMemo(() => ({
     user,
     isLoading,
     error,
@@ -221,7 +218,24 @@ export const AuthProvider = ({ children }) => {
     isUsersLoading,
     refreshUsers,
     refreshCurrentUser,
-  };
+  }), [
+    user,
+    isLoading,
+    error,
+    isAuthenticated,
+    isAdmin,
+    canVolunteer,
+    login,
+    register,
+    logout,
+    applyVolunteer,
+    updateUser,
+    getAllUsers,
+    users,
+    isUsersLoading,
+    refreshUsers,
+    refreshCurrentUser,
+  ]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

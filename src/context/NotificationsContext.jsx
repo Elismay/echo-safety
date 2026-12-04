@@ -228,7 +228,7 @@ export const NotificationsProvider = ({ children }) => {
     [notifications],
   );
 
-  const value = {
+  const value = useMemo(() => ({
     notifications,
     unreadCount,
     isLoading,
@@ -244,7 +244,23 @@ export const NotificationsProvider = ({ children }) => {
     announceTeamMessage,
     prepareDeletionNotifications,
     rollbackDeletionNotifications,
-  };
+  }), [
+    notifications,
+    unreadCount,
+    isLoading,
+    error,
+    refresh,
+    markRead,
+    removeNotification,
+    markAllRead,
+    markTeamChatRead,
+    announceNewIncident,
+    announceStatusChange,
+    announceVolunteerEvent,
+    announceTeamMessage,
+    prepareDeletionNotifications,
+    rollbackDeletionNotifications,
+  ]);
 
   return (
     <NotificationsContext.Provider value={value}>

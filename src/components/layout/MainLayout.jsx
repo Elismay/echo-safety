@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Sidebar from "./Sidebar";
@@ -9,6 +9,10 @@ const MainLayout = ({ className = "" }) => {
   const isMapHome =
     location.pathname === "/dashboard" || location.pathname === "/map";
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const outletContext = useMemo(
+    () => ({ sidebarOpen, setSidebarOpen }),
+    [sidebarOpen],
+  );
 
   return (
     <div
@@ -37,9 +41,24 @@ const MainLayout = ({ className = "" }) => {
                 ? undefined
                 : { opacity: 0, y: -8, scale: 0.995 }
             }
-            transition={{ duration: shouldReduceMotion ? 0 : 0.28, ease: "easeOut" }}
+            transition={{
+              duration: shouldReduceMotion ? 0 : 0.28,
+              ease: "easeOut",
+            }}
           >
-            <Outlet context={{ sidebarOpen, setSidebarOpen }} />
+            <Suspense
+              fallback={
+                <div
+                  className="flex min-h-[50vh] items-center justify-center text-sm text-cloud-grey"
+                  role="status"
+                  aria-live="polite"
+                >
+                  Loading page...
+                </div>
+              }
+            >
+              <Outlet context={outletContext} />
+            </Suspense>
           </motion.div>
         </AnimatePresence>
       </main>

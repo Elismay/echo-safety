@@ -11,13 +11,12 @@ const Preloader = () => {
       exit={
         shouldReduceMotion
           ? { opacity: 0 }
-          : {
-              opacity: 0,
-              scale: 1.035,
-              filter: 'blur(10px)',
-            }
+          : { opacity: 0, scale: 1.02 }
       }
-      transition={{ duration: shouldReduceMotion ? 0.15 : 0.55, ease: 'easeInOut' }}
+      transition={{
+        duration: shouldReduceMotion ? 0.15 : 0.55,
+        ease: 'easeInOut',
+      }}
       className="preloader-background fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-[#091827]"
       role="status"
       aria-label="Loading Echo Safety"
@@ -51,21 +50,25 @@ const Preloader = () => {
         <motion.p
           initial={shouldReduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ delay: shouldReduceMotion ? 0 : 0.55, duration: 0.45 }}
+          transition={{ duration: 0.45 }}
           className="mt-2 text-sm text-rain-mist"
         >
           Emergency operations
         </motion.p>
 
-        <div className="relative mt-8 h-1 overflow-hidden rounded-full bg-rain-mist/10">
+        <div
+          aria-hidden="true"
+          className="relative mt-8 h-1 overflow-hidden rounded-full bg-rain-mist/10"
+        >
           <motion.div
-            initial={{ width: '8%' }}
-            animate={{ width: '100%' }}
+            initial={shouldReduceMotion ? false : { x: '-110%' }}
+            animate={shouldReduceMotion ? undefined : { x: ['-110%', '310%'] }}
             transition={{
-              duration: shouldReduceMotion ? 0.15 : 1.55,
+              duration: 1.4,
               ease: [0.22, 1, 0.36, 1],
+              repeat: Infinity,
             }}
-            className="absolute inset-y-0 left-0 rounded-full bg-rain-mist"
+            className="absolute inset-y-0 left-0 w-1/3 rounded-full bg-rain-mist"
           />
         </div>
       </motion.div>
@@ -74,7 +77,6 @@ const Preloader = () => {
         initial={shouldReduceMotion ? false : { x: '-140%' }}
         animate={{ x: '140%' }}
         transition={{
-          delay: shouldReduceMotion ? 0 : 0.65,
           duration: shouldReduceMotion ? 0 : 1.2,
           ease: 'easeInOut',
         }}

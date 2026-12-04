@@ -621,8 +621,8 @@
     "missionDashboard": {
       "statisticsTitle": "Mission statistics",
       "statisticsDescription": "A live view of your assignment status.",
-      "totalMissions_one": "{{count}} mission",
-      "totalMissions_other": "{{count}} missions",
+      "totalMissions_one": "<count></count> mission",
+      "totalMissions_other": "<count></count> missions",
       "chartLabel": "Missions grouped by status",
       "noMissions": "Mission statistics will appear here after you receive an assignment.",
       "completed": "Completed",

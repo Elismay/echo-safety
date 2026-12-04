@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import {
   Navigation,
@@ -11,21 +12,15 @@ import {
   TriangleAlert,
   MapPin,
 } from 'lucide-react';
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import Button from '../../components/common/Button';
+import AnimatedNumber from '../../components/common/AnimatedNumber';
+import ChartViewport from '../../components/common/ChartViewport';
+import Spinner from '../../components/common/Spinner';
 import WeatherIcon from '../../components/weather/WeatherIcon';
 import { getWeatherCodeInfo } from '../../utils/weatherCodes';
 import { useWeather } from '../../hooks/useWeather';
+
+const WeatherChart = lazy(() => import('./WeatherCharts'));
 
 const formatTime = (value, locale) => {
   if (!value) return '--';
@@ -49,6 +44,7 @@ const windDirection = (degrees, t) => {
 
 const Weather = () => {
   const { t, i18n } = useTranslation('dashboard');
+  const shouldReduceMotion = useReducedMotion();
   const {
     selectedLocation,
     weather,
@@ -99,11 +95,20 @@ const Weather = () => {
     return items;
   })();
 
-  const chartHourly = weather?.hourly.slice(0, 24).map((hour) => ({
-    time: formatTime(hour.time, locale),
-    temperature: hour.temperature,
-    precipitation: hour.precipitationProbability,
-  })) ?? [];
+  const chartHourly = useMemo(
+    () =>
+      weather?.hourly.slice(0, 24).map((hour) => ({
+        time: formatTime(hour.time, locale),
+        temperature: hour.temperature,
+        precipitation: hour.precipitationProbability,
+      })) ?? [],
+    [locale, weather?.hourly],
+  );
+  const chartLoadingFallback = (
+    <div className="flex h-full items-center justify-center">
+      <Spinner size="sm" label={t('common:actions.loading')} />
+    </div>
+  );
 
   const statusKey = !isOnline
     ? 'offline'
@@ -212,22 +217,35 @@ const Weather = () => {
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <p className="text-sm text-cloud-grey">{condition}</p>
-                  <div className="mt-1 text-6xl font-semibold tabular-nums text-fog-silver">{Math.round(weather.current.temperature)}°C</div>
-                  <p className="mt-2 text-sm text-cloud-grey">{t('weather.feelsLike')} {Math.round(weather.current.feelsLike)}°C</p>
+                  <div className="mt-1 text-6xl font-semibold tabular-nums text-fog-silver">
+                    <AnimatedNumber value={Math.round(weather.current.temperature)} locale={locale} suffix="°C" />
+                  </div>
+                  <p className="mt-2 text-sm text-cloud-grey">
+                    {t('weather.feelsLike')}{' '}
+                    <AnimatedNumber value={Math.round(weather.current.feelsLike)} locale={locale} suffix="°C" />
+                  </p>
                 </div>
                 <WeatherIcon code={currentCode} className="h-24 w-24 text-rain-mist" strokeWidth={1.25} />
               </div>
               <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {[
-                  [Droplets, t('weather.humidity'), `${weather.current.humidity ?? '--'}%`],
-                  [Wind, t('weather.windSpeed'), `${Math.round(weather.current.windSpeed ?? 0)} km/h`],
-                  [Umbrella, t('weather.rainChance'), `${weather.hourly[0]?.precipitationProbability ?? '--'}%`],
-                  [Gauge, t('weather.pressure'), `${Math.round(weather.current.pressure ?? 0)} hPa`],
-                ].map(([Icon, label, value]) => (
+                  [Droplets, t('weather.humidity'), weather.current.humidity, '%', '--%'],
+                  [Wind, t('weather.windSpeed'), Math.round(weather.current.windSpeed ?? 0), ' km/h'],
+                  [Umbrella, t('weather.rainChance'), weather.hourly[0]?.precipitationProbability, '%', '--%'],
+                  [Gauge, t('weather.pressure'), Math.round(weather.current.pressure ?? 0), ' hPa'],
+                ].map(([Icon, label, value, suffix, fallback = '—']) => (
                   <div key={label} className="rounded-xl border border-rain-mist/20 bg-white/5 p-3">
                     <Icon className="h-4 w-4 text-rain-mist" />
                     <p className="mt-2 text-xs text-cloud-grey">{label}</p>
-                    <p className="mt-1 font-semibold tabular-nums text-fog-silver">{value}</p>
+                    <p className="mt-1 font-semibold tabular-nums text-fog-silver">
+                      <AnimatedNumber
+                        value={value}
+                        locale={locale}
+                        suffix={suffix}
+                        fallback={fallback}
+                        maximumFractionDigits={2}
+                      />
+                    </p>
                   </div>
                 ))}
               </div>
@@ -236,17 +254,34 @@ const Weather = () => {
             <div className="weather-details glass-surface rounded-2xl p-5">
               <h2 className="text-lg font-semibold">{t('weather.details')}</h2>
               <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5">
-                {[
-                  [t('weather.uvIndex'), weather.daily[0]?.uvIndex ?? '--'],
-                  [t('weather.windDirection'), windDirection(weather.current.windDirection, t)],
-                  [t('weather.precipitation'), `${weather.current.precipitation ?? 0} mm`],
-                  [t('weather.todayRange'), `${Math.round(weather.daily[0]?.temperatureMin)}° / ${Math.round(weather.daily[0]?.temperatureMax)}°`],
-                  [t('weather.sunrise'), formatTime(weather.daily[0]?.sunrise, locale)],
-                  [t('weather.sunset'), formatTime(weather.daily[0]?.sunset, locale)],
-                ].map(([label, value]) => (
+                {                [
+                  { label: t('weather.uvIndex'), value: weather.daily[0]?.uvIndex, maximumFractionDigits: 1 },
+                  { label: t('weather.windDirection'), text: windDirection(weather.current.windDirection, t) },
+                  { label: t('weather.precipitation'), value: weather.current.precipitation ?? 0, suffix: ' mm', maximumFractionDigits: 2 },
+                  { label: t('weather.todayRange'), range: [weather.daily[0]?.temperatureMin, weather.daily[0]?.temperatureMax] },
+                  { label: t('weather.sunrise'), text: formatTime(weather.daily[0]?.sunrise, locale) },
+                  { label: t('weather.sunset'), text: formatTime(weather.daily[0]?.sunset, locale) },
+                ].map(({ label, value, text, suffix = '', range, maximumFractionDigits = 0 }) => (
                   <div key={label}>
                     <dt className="text-xs text-cloud-grey">{label}</dt>
-                    <dd className="mt-1 font-semibold tabular-nums text-fog-silver">{value}</dd>
+                    <dd className="mt-1 font-semibold tabular-nums text-fog-silver">
+                      {range ? (
+                        <>
+                          <AnimatedNumber value={Math.round(range[0])} locale={locale} suffix="°" fallback="--°" />
+                          {' / '}
+                          <AnimatedNumber value={Math.round(range[1])} locale={locale} suffix="°" fallback="--°" />
+                        </>
+                      ) : text !== undefined ? (
+                        text
+                      ) : (
+                        <AnimatedNumber
+                          value={value}
+                          locale={locale}
+                          suffix={suffix}
+                          maximumFractionDigits={maximumFractionDigits}
+                        />
+                      )}
+                    </dd>
                   </div>
                 ))}
               </dl>
@@ -260,8 +295,12 @@ const Weather = () => {
                 <div key={hour.time} className="min-w-24 rounded-xl border border-rain-mist/20 bg-white/5 px-3 py-3 text-center">
                   <p className="text-xs text-cloud-grey">{formatTime(hour.time, locale)}</p>
                   <WeatherIcon code={hour.weatherCode} className="mx-auto mt-2 h-8 w-8 text-rain-mist" />
-                  <p className="mt-2 font-semibold tabular-nums">{Math.round(hour.temperature)}°C</p>
-                  <p className="mt-1 text-xs text-cloud-grey">{hour.precipitationProbability ?? 0}%</p>
+                  <p className="mt-2 font-semibold tabular-nums">
+                    <AnimatedNumber value={Math.round(hour.temperature)} locale={locale} suffix="°C" />
+                  </p>
+                  <p className="mt-1 text-xs text-cloud-grey">
+                    <AnimatedNumber value={hour.precipitationProbability ?? 0} locale={locale} suffix="%" />
+                  </p>
                 </div>
               ))}
             </div>
@@ -270,32 +309,27 @@ const Weather = () => {
           <section className="grid gap-5 xl:grid-cols-2">
             <div className="glass-surface rounded-2xl p-5">
               <h2 className="text-lg font-semibold">{t('weather.temperatureChart')}</h2>
-              <div className="mt-4 h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartHourly}>
-                    <defs><linearGradient id="temperatureFill" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#a9c5d8" stopOpacity={0.5} /><stop offset="95%" stopColor="#a9c5d8" stopOpacity={0.02} /></linearGradient></defs>
-                    <CartesianGrid stroke="rgba(169,197,216,.16)" vertical={false} />
-                    <XAxis dataKey="time" stroke="#c1d0da" tick={{ fontSize: 11 }} interval={3} />
-                    <YAxis stroke="#c1d0da" tick={{ fontSize: 11 }} />
-                    <Tooltip />
-                    <Area type="monotone" dataKey="temperature" stroke="#dce8ef" fill="url(#temperatureFill)" />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
+              <ChartViewport className="mt-4 h-64">
+                <Suspense fallback={chartLoadingFallback}>
+                  <WeatherChart
+                    type="temperature"
+                    data={chartHourly}
+                    shouldReduceMotion={shouldReduceMotion}
+                  />
+                </Suspense>
+              </ChartViewport>
             </div>
             <div className="glass-surface rounded-2xl p-5">
               <h2 className="text-lg font-semibold">{t('weather.precipitationChart')}</h2>
-              <div className="mt-4 h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={chartHourly}>
-                    <CartesianGrid stroke="rgba(169,197,216,.16)" vertical={false} />
-                    <XAxis dataKey="time" stroke="#c1d0da" tick={{ fontSize: 11 }} interval={3} />
-                    <YAxis stroke="#c1d0da" tick={{ fontSize: 11 }} domain={[0, 100]} />
-                    <Tooltip />
-                    <Line type="monotone" dataKey="precipitation" stroke="#7dd3fc" strokeWidth={2} dot={false} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
+              <ChartViewport className="mt-4 h-64">
+                <Suspense fallback={chartLoadingFallback}>
+                  <WeatherChart
+                    type="precipitation"
+                    data={chartHourly}
+                    shouldReduceMotion={shouldReduceMotion}
+                  />
+                </Suspense>
+              </ChartViewport>
             </div>
           </section>
 
@@ -310,9 +344,15 @@ const Weather = () => {
                   </div>
                   <WeatherIcon code={day.weatherCode} className="h-8 w-8 text-rain-mist" />
                   <div className="text-end tabular-nums">
-                    <span className="font-semibold">{Math.round(day.temperatureMax)}°</span>{' '}
-                    <span className="text-cloud-grey">{Math.round(day.temperatureMin)}°</span>
-                    <p className="text-xs text-cloud-grey">{day.precipitationProbability ?? 0}%</p>
+                    <span className="font-semibold">
+                      <AnimatedNumber value={Math.round(day.temperatureMax)} locale={locale} suffix="°" />
+                    </span>{' '}
+                    <span className="text-cloud-grey">
+                      <AnimatedNumber value={Math.round(day.temperatureMin)} locale={locale} suffix="°" />
+                    </span>
+                    <p className="text-xs text-cloud-grey">
+                      <AnimatedNumber value={day.precipitationProbability ?? 0} locale={locale} suffix="%" />
+                    </p>
                   </div>
                 </div>
               ))}

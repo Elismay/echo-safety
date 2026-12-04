@@ -113,3 +113,6 @@ export const fetchWeatherForLocation = async (location) => {
 export const loadWeatherCache = async (location) =>
   getWeatherCache(createWeatherCacheKey(location));
 
+export const getWeatherLocationKey = (location) =>
+  createWeatherCacheKey(location);
+

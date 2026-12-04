@@ -1,11 +1,11 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useInView } from 'framer-motion';
 import { useIncidents } from '../../context/incidentsContext';
 import { useAuth } from '../../hooks/useAuth';
 import Spinner from '../../components/common/Spinner';
 import Alert from '../../components/common/Alert';
-import MapContainer from '../../components/map/MapContainer';
 import MapFilters from '../../components/map/MapFilters';
 import MapSearch from '../../components/map/MapSearch';
 import MapControls from '../../components/map/MapControls';
@@ -16,6 +16,8 @@ import {
   getSavedMapView,
   getValidCoordinates,
 } from '../../services/mapService';
+
+const MapContainer = lazy(() => import('../../components/map/MapContainer'));
 
 const MapOverview = ({ embedded = false }) => {
   const navigate = useNavigate();
@@ -30,6 +32,8 @@ const MapOverview = ({ embedded = false }) => {
     ? 'map-page map-page--embedded'
     : 'map-page';
   const mapContainerRef = useRef(null);
+  const mapFrameRef = useRef(null);
+  const shouldLoadMap = useInView(mapFrameRef, { once: true, amount: 0.1 });
   const mapActionsRef = useRef(null);
   const isLocatingRef = useRef(false);
   const locationDeniedRef = useRef(false);
@@ -83,6 +87,10 @@ const MapOverview = ({ embedded = false }) => {
   const handleSelectedIncident = useCallback(
     (incident) => setSelectedIncident(incident),
     [],
+  );
+  const handleViewIncident = useCallback(
+    (incident) => navigate(`/reports/${incident.id}`),
+    [navigate],
   );
 
   const handleSearchSelection = (result) => {
@@ -171,9 +179,9 @@ const MapOverview = ({ embedded = false }) => {
       .catch(requestLocation);
   };
 
-  const handleMapClick = (location) => {
+  const handleMapClick = useCallback((location) => {
     setSelectedLocation(location);
-  };
+  }, []);
 
   const confirmSelection = () => {
     if (!selectedLocation) return;
@@ -258,25 +266,42 @@ const MapOverview = ({ embedded = false }) => {
         ref={mapContainerRef}
         className="map-layout relative h-[min(76vh,700px)] min-h-[420px] sm:min-h-[520px]"
       >
-        <div className="map-frame glass-surface relative h-full min-h-[420px] overflow-hidden rounded-xl border border-rain-mist/40 sm:min-h-[520px]">
-          <MapContainer
-            incidents={filteredIncidents}
-            mapStyle={mapStyle}
-            onSelectIncident={handleSelectedIncident}
-            onViewIncident={(incident) => navigate(`/reports/${incident.id}`)}
-            onMapReady={handleMapReady}
-            getImageURLs={getImageURLs}
-            selectionMode={selectionMode}
-            selectedLocation={selectedLocation}
-            userLocation={userLocation}
-            focusedIncident={focusedCoordinates ? focusedIncident : null}
-            selectedIncidentId={selectedIncident?.id ?? focusedIncident?.id}
-            onMapClick={handleMapClick}
-            fitRequest={fitRequest}
-            onStyleFallback={setMapStyle}
-            cooperative={cooperativeGestures}
-            t={t}
-          />
+        <div
+          ref={mapFrameRef}
+          className="map-frame glass-surface relative h-full min-h-[420px] overflow-hidden rounded-xl border border-rain-mist/40 sm:min-h-[520px]"
+        >
+          <Suspense
+            fallback={
+              <div className="flex h-full min-h-[420px] items-center justify-center">
+                <Spinner size="lg" label={t('common:actions.loading')} />
+              </div>
+            }
+          >
+            {shouldLoadMap ? (
+              <MapContainer
+                incidents={filteredIncidents}
+                mapStyle={mapStyle}
+                onSelectIncident={handleSelectedIncident}
+                onViewIncident={handleViewIncident}
+                onMapReady={handleMapReady}
+                getImageURLs={getImageURLs}
+                selectionMode={selectionMode}
+                selectedLocation={selectedLocation}
+                userLocation={userLocation}
+                focusedIncident={focusedCoordinates ? focusedIncident : null}
+                selectedIncidentId={selectedIncident?.id ?? focusedIncident?.id}
+                onMapClick={handleMapClick}
+                fitRequest={fitRequest}
+                onStyleFallback={setMapStyle}
+                cooperative={cooperativeGestures}
+                t={t}
+              />
+            ) : (
+              <div className="flex h-full min-h-[420px] items-center justify-center">
+                <Spinner size="lg" label={t('common:actions.loading')} />
+              </div>
+            )}
+          </Suspense>
 
           <div className="map-search-region absolute start-3 end-3 top-3 z-30">
             <MapSearch

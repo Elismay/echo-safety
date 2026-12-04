@@ -27,6 +27,7 @@ import Badge from '../../components/common/Badge';
 import Button from '../../components/common/Button';
 import Card from '../../components/common/Card';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import AnimatedNumber from '../../components/common/AnimatedNumber';
 import Input from '../../components/common/Input';
 import Modal from '../../components/common/Modal';
 import Spinner from '../../components/common/Spinner';
@@ -987,7 +988,9 @@ const IncidentDetails = () => {
                 [t('reports:completedTasks'), responseCounts.completedTasks],
               ].map(([label, count]) => (
                 <div key={label} className="rounded-xl border border-rain-mist/20 bg-storm-navy/30 p-3">
-                  <p className="text-2xl font-semibold tabular-nums text-fog-silver">{formatNumber(count)}</p>
+                  <p className="text-2xl font-semibold tabular-nums text-fog-silver">
+                    <AnimatedNumber value={count} locale={i18n.language} />
+                  </p>
                   <p className="mt-1 text-xs text-cloud-grey">{label}</p>
                 </div>
               ))}

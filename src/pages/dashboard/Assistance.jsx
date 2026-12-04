@@ -24,11 +24,13 @@ import EmptyState from '../../components/common/EmptyState';
 import Input from '../../components/common/Input';
 import Modal from '../../components/common/Modal';
 import Spinner from '../../components/common/Spinner';
+import AnimatedNumber from '../../components/common/AnimatedNumber';
+import ChartViewport from '../../components/common/ChartViewport';
 import { useIncidents } from '../../context/incidentsContext';
 import { useNotifications } from '../../context/notificationsContext';
 import { useVolunteers } from '../../context/volunteersContext';
 import { useAuth } from '../../hooks/useAuth';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import {
   formatLocalizedDateTime,
   formatLocalizedNumber,
@@ -290,6 +292,10 @@ const Assistance = () => {
       },
     ];
   }, [ownAssignments, t]);
+  const nonZeroMissionStatusData = useMemo(
+    () => missionStatusData.filter((item) => item.value > 0),
+    [missionStatusData],
+  );
 
   const handleAction = async (
     action,
@@ -973,9 +979,18 @@ const Assistance = () => {
                 </p>
               </div>
               <p className="rounded-full border border-rain-mist/20 bg-rain-blue/15 px-3 py-1 text-sm text-fog-silver">
-                {t('volunteers:missionDashboard.totalMissions', {
-                  count: ownAssignments.length,
-                })}
+                <Trans
+                  i18nKey="volunteers:missionDashboard.totalMissions"
+                  count={ownAssignments.length}
+                  components={{
+                    count: (
+                      <AnimatedNumber
+                        value={ownAssignments.length}
+                        locale={i18n.language}
+                      />
+                    ),
+                  }}
+                />
               </p>
             </div>
             <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(220px,0.85fr)] lg:items-center">
@@ -985,31 +1000,32 @@ const Assistance = () => {
                     {t('volunteers:missionDashboard.noMissions')}
                   </div>
                 ) : (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <RechartsPieChart>
-                      <Pie
-                        data={missionStatusData.filter((item) => item.value > 0)}
-                        dataKey="value"
-                        nameKey="label"
-                        innerRadius="58%"
-                        outerRadius="84%"
-                        paddingAngle={3}
-                        isAnimationActive={!shouldReduceMotion}
-                      >
-                        {missionStatusData
-                          .filter((item) => item.value > 0)
-                          .map((item) => (
-                          <Cell key={item.key} fill={item.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        formatter={(value, name) => [
-                          formatLocalizedNumber(Number(value), i18n.language),
-                          name,
-                        ]}
-                      />
-                    </RechartsPieChart>
-                  </ResponsiveContainer>
+                  <ChartViewport className="h-full w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <RechartsPieChart>
+                        <Pie
+                          data={nonZeroMissionStatusData}
+                          dataKey="value"
+                          nameKey="label"
+                          innerRadius="58%"
+                          outerRadius="84%"
+                          paddingAngle={3}
+                          isAnimationActive={!shouldReduceMotion}
+                          animationDuration={700}
+                        >
+                          {nonZeroMissionStatusData.map((item) => (
+                            <Cell key={item.key} fill={item.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          formatter={(value, name) => [
+                            formatLocalizedNumber(Number(value), i18n.language),
+                            name,
+                          ]}
+                        />
+                      </RechartsPieChart>
+                    </ResponsiveContainer>
+                  </ChartViewport>
                 )}
               </div>
               <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
@@ -1027,7 +1043,11 @@ const Assistance = () => {
                       {item.label}
                     </span>
                     <span className="font-semibold tabular-nums text-fog-silver">
-                      {formatLocalizedNumber(item.value, i18n.language)}
+                      <AnimatedNumber
+                        value={item.value}
+                        locale={i18n.language}
+                        duration={0.7}
+                      />
                     </span>
                   </li>
                 ))}

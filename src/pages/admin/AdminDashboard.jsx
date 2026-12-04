@@ -1,11 +1,8 @@
 
-import { useEffect, useMemo, useCallback } from "react";
+import { useMemo, useCallback } from "react";
 import { Link } from "react-router-dom";
 import {
   motion,
-  animate,
-  useMotionValue,
-  useTransform,
   useReducedMotion,
 } from "framer-motion";
 
@@ -46,6 +43,8 @@ import {
 import { useIncidents } from "../../context/incidentsContext";
 import { useAuth } from "../../hooks/useAuth";
 import { useTranslation } from "react-i18next";
+import AnimatedNumber from "../../components/common/AnimatedNumber";
+import ChartViewport from "../../components/common/ChartViewport";
 
 // --------------------------------------------------
 // Configuration
@@ -97,14 +96,14 @@ const INCIDENT_TYPES = [
 const CARD_VARIANTS = {
   hidden: {
     opacity: 0,
-    y: 18,
+    y: 8,
   },
   visible: {
     opacity: 1,
     y: 0,
     transition: {
-      duration: 0.4,
-      ease: "easeOut",
+      duration: 0.2,
+      ease: [0.23, 1, 0.32, 1],
     },
   },
 };
@@ -116,7 +115,7 @@ const GRID_VARIANTS = {
   visible: {
     opacity: 1,
     transition: {
-      staggerChildren: 0.07,
+      staggerChildren: 0.04,
     },
   },
 };
@@ -167,39 +166,13 @@ const getStatusStyle = (status) => {
 // Animated Counter
 // --------------------------------------------------
 
-const AnimatedCounter = ({ value }) => {
-  const shouldReduceMotion = useReducedMotion();
-  const { i18n } = useTranslation();
-
-  const count = useMotionValue(shouldReduceMotion ? value : 0);
-
-  const roundedCount = useTransform(count, (latest) =>
-    Math.round(latest).toLocaleString(i18n.resolvedLanguage),
-  );
-
-  useEffect(() => {
-    if (shouldReduceMotion) {
-      count.set(value);
-      return;
-    }
-
-    const controls = animate(count, value, {
-      duration: 0.9,
-      ease: "easeOut",
-    });
-
-    return () => controls.stop();
-  }, [count, value, shouldReduceMotion]);
-
-  return <motion.span>{roundedCount}</motion.span>;
-};
-
 // --------------------------------------------------
 // Statistics Card
 // --------------------------------------------------
 
 const StatCard = ({ title, value, description, icon: Icon, iconStyle }) => {
   const shouldReduceMotion = useReducedMotion();
+  const { i18n } = useTranslation();
 
   return (
     <motion.div
@@ -208,8 +181,8 @@ const StatCard = ({ title, value, description, icon: Icon, iconStyle }) => {
         shouldReduceMotion
           ? undefined
           : {
-              y: -4,
-              transition: { duration: 0.2 },
+              y: -2,
+              transition: { duration: 0.16 },
             }
       }
       className="relative min-h-[150px] overflow-hidden rounded-[20px] border border-rain-mist/20 bg-[#1B334A]/80 backdrop-blur-2xl p-5 shadow-[0_18px_45px_rgba(6,20,35,0.18)]"
@@ -220,7 +193,11 @@ const StatCard = ({ title, value, description, icon: Icon, iconStyle }) => {
           <p className="text-[13px] font-medium tracking-wide text-cloud-grey">{title}</p>
 
           <h2 className="mt-4 text-[38px] font-semibold leading-none tracking-[-0.04em] text-fog-silver tabular-nums drop-shadow-[0_0_14px_rgba(169,197,216,0.22)]">
-            <AnimatedCounter value={value} />
+            <AnimatedNumber
+              value={value}
+              locale={i18n.resolvedLanguage}
+              duration={0.28}
+            />
           </h2>
 
           <p className="mt-3 text-xs leading-5 text-cloud-grey/90">{description}</p>
@@ -810,7 +787,7 @@ const AdminDashboard = () => {
             {statistics.totalIncidents === 0 ? (
               <EmptyChart message={t("admin:noStatusAnalysis")} />
             ) : (
-              <div className="h-[300px] w-full">
+              <ChartViewport className="h-[300px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -821,6 +798,9 @@ const AdminDashboard = () => {
                       outerRadius={100}
                       paddingAngle={3}
                       stroke="none"
+                      isAnimationActive={!shouldReduceMotion}
+                      animationBegin={0}
+                      animationDuration={700}
                     >
                       {statusChartData.map((entry) => (
                         <Cell
@@ -851,7 +831,7 @@ const AdminDashboard = () => {
                     />
                   </PieChart>
                 </ResponsiveContainer>
-              </div>
+              </ChartViewport>
             )}
           </ChartCard>
 
@@ -863,7 +843,7 @@ const AdminDashboard = () => {
             {statistics.totalIncidents === 0 ? (
               <EmptyChart message={t("admin:emptyTypeAnalysis")} />
             ) : (
-              <div className="h-[300px] w-full">
+              <ChartViewport className="h-[300px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={typeChartData}
@@ -920,11 +900,13 @@ const AdminDashboard = () => {
                       fill="#69B9E8"
                       radius={[7, 7, 0, 0]}
                       maxBarSize={48}
+                      isAnimationActive={!shouldReduceMotion}
+                      animationDuration={400}
                       style={{ filter: "drop-shadow(0 0 8px rgba(105,185,232,0.28))" }}
                     />
                   </BarChart>
                 </ResponsiveContainer>
-              </div>
+              </ChartViewport>
             )}
           </ChartCard>
         </motion.div>

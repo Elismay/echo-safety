@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   initializeIncidents,
   getAllIncidents,
@@ -32,7 +32,7 @@ export const IncidentsProvider = ({ children }) => {
     flagIncidentForReview,
     notifyIncidentReview,
     rollbackIncidentReview,
-  } = useVolunteers();
+  } = useVolunteers({ loadOnMount: false });
   const [incidents, setIncidents] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -63,7 +63,7 @@ export const IncidentsProvider = ({ children }) => {
     };
   }, []);
 
-  const create = async (incident) => {
+  const create = useCallback(async (incident) => {
     try {
       setError(null);
       const newIncident = await createIncident(incident, user);
@@ -74,9 +74,9 @@ export const IncidentsProvider = ({ children }) => {
       setError(err.message ?? 'Failed to create incident');
       throw err;
     }
-  };
+  }, [announceNewIncident, user]);
 
-  const createWithImages = async (incidentData, imageBlobs) => {
+  const createWithImages = useCallback(async (incidentData, imageBlobs) => {
     try {
       setError(null);
       const newIncident = await createIncidentWithImages(
@@ -91,10 +91,10 @@ export const IncidentsProvider = ({ children }) => {
       setError(err.message ?? 'Failed to create incident with images');
       throw err;
     }
-  };
+  }, [announceNewIncident, user]);
 
  
-  const update = async (id, updates, currentUser) => {
+  const update = useCallback(async (id, updates, currentUser) => {
     try {
       setError(null);
 
@@ -117,9 +117,9 @@ export const IncidentsProvider = ({ children }) => {
       setError(err.message ?? 'Failed to update incident');
       throw err;
     }
-  };
+  }, []);
 
-  const classifySeverity = async (id, severity, currentUser) => {
+  const classifySeverity = useCallback(async (id, severity, currentUser) => {
     try {
       setError(null);
       const updatedIncident = await updateIncidentSeverity(
@@ -141,9 +141,9 @@ export const IncidentsProvider = ({ children }) => {
       setError(err.message ?? 'Failed to classify incident severity');
       throw err;
     }
-  };
+  }, []);
 
-const updateStatus = async (
+const updateStatus = useCallback(async (
   id,
   status,
   currentUser,
@@ -215,9 +215,15 @@ const updateStatus = async (
     setError(err.message ?? 'Failed to update incident status');
     throw err;
   }
-};
+}, [
+  announceStatusChange,
+  flagIncidentForReview,
+  incidents,
+  notifyIncidentReview,
+  rollbackIncidentReview,
+]);
 
-  const remove = async (id, currentUser) => {
+  const remove = useCallback(async (id, currentUser) => {
   try {
     setError(null);
 
@@ -298,7 +304,14 @@ const updateStatus = async (
     setError(err.message ?? 'Failed to delete incident');
     throw err;
   }
-};
+}, [
+  flagIncidentForReview,
+  notifyIncidentReview,
+  prepareDeletionNotifications,
+  refreshNotifications,
+  rollbackDeletionNotifications,
+  rollbackIncidentReview,
+]);
 
   const getById = useCallback(async (id) => {
     try {
@@ -342,7 +355,7 @@ const updateStatus = async (
     }
   }, [user]);
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
@@ -354,9 +367,9 @@ const updateStatus = async (
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
-  const value = {
+  const value = useMemo(() => ({
     incidents,
     isLoading,
     error,
@@ -372,7 +385,22 @@ const updateStatus = async (
     getPublicReporterProfile,
     getAdminNotes,
     addAdminNote,
-  };
+  }), [
+    incidents,
+    isLoading,
+    error,
+    create,
+    createWithImages,
+    update,
+    classifySeverity,
+    remove,
+    getById,
+    refresh,
+    updateStatus,
+    getPublicReporterProfile,
+    getAdminNotes,
+    addAdminNote,
+  ]);
 
   return (
     <IncidentsContext.Provider value={value}>

@@ -2,11 +2,12 @@ import { Droplets, MapPin, Wind } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import WeatherIcon from '../../components/weather/WeatherIcon';
+import AnimatedNumber from '../../components/common/AnimatedNumber';
 import { getWeatherCodeInfo } from '../../utils/weatherCodes';
 import { useWeather } from '../../hooks/useWeather';
 
 const WeatherWidget = () => {
-  const { t } = useTranslation('dashboard');
+  const { t, i18n } = useTranslation('dashboard');
   const navigate = useNavigate();
   const { selectedLocation, weather, loading, isOnline, isStale, cacheRecord } = useWeather();
 
@@ -35,9 +36,14 @@ const WeatherWidget = () => {
             <WeatherIcon code={current.weatherCode} className="mx-auto h-16 w-16 text-rain-mist" />
           </div>
           <div className="weather-widget-readings text-center">
-            <div className="text-4xl font-bold text-fog-silver tabular-nums">{Math.round(current.temperature)}°C</div>
+            <div className="text-4xl font-bold text-fog-silver tabular-nums">
+              <AnimatedNumber value={Math.round(current.temperature)} locale={i18n.language} suffix="°C" />
+            </div>
             <div className="text-cloud-grey text-sm">{t(`weather.conditions.${codeInfo.labelKey}`)}</div>
-            <div className="text-xs text-cloud-grey mt-1">{t('weather.feelsLike')} {Math.round(current.feelsLike)}°C</div>
+            <div className="text-xs text-cloud-grey mt-1">
+              {t('weather.feelsLike')}{' '}
+              <AnimatedNumber value={Math.round(current.feelsLike)} locale={i18n.language} suffix="°C" />
+            </div>
           </div>
           <div className="weather-widget-metrics grid grid-cols-2 gap-2">
             <div className="glass-surface rounded-lg p-2 text-center border border-rain-mist/20">
@@ -45,14 +51,23 @@ const WeatherWidget = () => {
                 <Droplets aria-hidden="true" size={14} />
                 {t('weather.humidity')}
               </div>
-              <div className="text-sm font-semibold text-fog-silver tabular-nums">{current.humidity ?? '--'}%</div>
+              <div className="text-sm font-semibold text-fog-silver tabular-nums">
+                <AnimatedNumber
+                  value={current.humidity}
+                  locale={i18n.language}
+                  suffix="%"
+                  fallback="--%"
+                />
+              </div>
             </div>
             <div className="glass-surface rounded-lg p-2 text-center border border-rain-mist/20">
               <div className="weather-widget-metric-label text-xs text-cloud-grey mb-1">
                 <Wind aria-hidden="true" size={14} />
                 {t('weather.windSpeed')}
               </div>
-              <div className="text-sm font-semibold text-fog-silver tabular-nums">{Math.round(current.windSpeed ?? 0)} km/h</div>
+              <div className="text-sm font-semibold text-fog-silver tabular-nums">
+                <AnimatedNumber value={Math.round(current.windSpeed ?? 0)} locale={i18n.language} suffix=" km/h" />
+              </div>
             </div>
           </div>
           {weather.hourly?.length > 0 && (
@@ -60,7 +75,9 @@ const WeatherWidget = () => {
               {weather.hourly.slice(1, 4).map((hour) => (
                 <div key={hour.time} className="text-center">
                   <WeatherIcon code={hour.weatherCode} className="weather-widget-hourly-icon mx-auto h-6 w-6 text-rain-mist" />
-                  <div className="mt-1 text-xs tabular-nums">{Math.round(hour.temperature)}°</div>
+                  <div className="mt-1 text-xs tabular-nums">
+                    <AnimatedNumber value={Math.round(hour.temperature)} locale={i18n.language} suffix="°" />
+                  </div>
                 </div>
               ))}
             </div>

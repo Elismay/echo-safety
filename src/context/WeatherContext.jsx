@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_LOCATION,
   fetchWeatherForLocation,
+  getWeatherLocationKey,
   loadWeatherCache,
   searchMoroccanLocations,
 } from '../services/weatherService';
@@ -28,8 +29,11 @@ export const WeatherProvider = ({ children }) => {
   const [isOnline, setIsOnline] = useState(() => globalThis.navigator?.onLine !== false);
   const [isStale, setIsStale] = useState(false);
   const requestVersion = useRef(0);
+  const activeConsumers = useRef(0);
+  const loadedLocationKey = useRef(null);
+  const pendingRequest = useRef(null);
 
-  const loadLocation = useCallback(async (location, refresh = true) => {
+  const loadLocation = useCallback(async (location, forceRefresh = false) => {
     const version = ++requestVersion.current;
     setLoading(true);
     setError('');
@@ -40,15 +44,19 @@ export const WeatherProvider = ({ children }) => {
       if (version === requestVersion.current && cached) {
         setWeather(cached.data);
         setCacheRecord(cached);
-        setIsStale(cached.expiresAt < Date.now());
+        setIsStale(cached.expiresAt <= Date.now());
       }
 
-      if (!refresh || !globalThis.navigator?.onLine) {
+      if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
+        return true;
+      }
+
+      if (globalThis.navigator?.onLine === false) {
         if (version === requestVersion.current && !cached) {
           setWeather(null);
           setCacheRecord(null);
         }
-        return;
+        return true;
       }
 
       const result = await fetchWeatherForLocation(location);
@@ -57,13 +65,41 @@ export const WeatherProvider = ({ children }) => {
         setCacheRecord(result.record);
         setIsStale(false);
       }
+      return version === requestVersion.current;
     } catch (requestError) {
       if (version === requestVersion.current) {
         setError(requestError.message || 'Weather information is unavailable');
       }
+      return false;
     } finally {
       if (version === requestVersion.current) setLoading(false);
     }
+  }, []);
+
+  const ensureLoaded = useCallback((location) => {
+    const key = getWeatherLocationKey(location);
+    if (loadedLocationKey.current === key) return Promise.resolve(true);
+    if (pendingRequest.current?.key === key) {
+      return pendingRequest.current.promise;
+    }
+
+    const promise = loadLocation(location).then((success) => {
+      if (success) loadedLocationKey.current = key;
+      return success;
+    }).finally(() => {
+      if (pendingRequest.current?.promise === promise) {
+        pendingRequest.current = null;
+      }
+    });
+    pendingRequest.current = { key, promise };
+    return promise;
+  }, [loadLocation]);
+
+  const registerConsumer = useCallback(() => {
+    activeConsumers.current += 1;
+    return () => {
+      activeConsumers.current = Math.max(0, activeConsumers.current - 1);
+    };
   }, []);
 
   const selectLocation = useCallback((location) => {
@@ -76,16 +112,12 @@ export const WeatherProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
-    const timer = globalThis.setTimeout(() => {
-      void loadLocation(selectedLocation, true);
-    }, 0);
-    return () => globalThis.clearTimeout(timer);
-  }, [loadLocation, selectedLocation]);
-
-  useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
-      void loadLocation(selectedLocation, true);
+      if (activeConsumers.current > 0) {
+        loadedLocationKey.current = null;
+        void ensureLoaded(selectedLocation);
+      }
     };
     const handleOffline = () => setIsOnline(false);
 
@@ -95,7 +127,7 @@ export const WeatherProvider = ({ children }) => {
       globalThis.removeEventListener?.('online', handleOnline);
       globalThis.removeEventListener?.('offline', handleOffline);
     };
-  }, [selectedLocation, loadLocation]);
+  }, [ensureLoaded, selectedLocation]);
 
   const useCurrentLocation = useCallback(() =>
     new Promise((resolve) => {
@@ -130,7 +162,10 @@ export const WeatherProvider = ({ children }) => {
       );
     }), [selectLocation]);
 
-  const refresh = useCallback(() => loadLocation(selectedLocation, true), [loadLocation, selectedLocation]);
+  const refresh = useCallback(
+    () => loadLocation(selectedLocation, true),
+    [loadLocation, selectedLocation],
+  );
   const searchLocations = useCallback((query) => searchMoroccanLocations(query), []);
 
   const value = useMemo(() => ({
@@ -145,6 +180,8 @@ export const WeatherProvider = ({ children }) => {
     selectLocation,
     useCurrentLocation,
     refresh,
+    ensureLoaded,
+    registerConsumer,
     searchLocations,
   }), [
     selectedLocation,
@@ -158,6 +195,8 @@ export const WeatherProvider = ({ children }) => {
     selectLocation,
     useCurrentLocation,
     refresh,
+    ensureLoaded,
+    registerConsumer,
     searchLocations,
   ]);
 
