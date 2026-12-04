@@ -402,6 +402,10 @@
     border-color: rgba(169, 197, 216, 0.6);
   }
 
+  select.input:hover:not(:disabled) {
+    cursor: pointer;
+  }
+
   .input::placeholder {
     color: var(--color-text-muted);
   }
@@ -418,6 +422,51 @@
     font-weight: 500;
     color: var(--color-text-muted);
     margin-bottom: 0.5rem;
+  }
+
+  .user-management-dialog {
+    background-color: #1b344c;
+    background-image: linear-gradient(
+      145deg,
+      rgba(64, 93, 120, 0.78),
+      rgba(24, 43, 64, 0.98) 72%
+    );
+    border-color: rgba(169, 197, 216, 0.48);
+    backdrop-filter: blur(16px) saturate(135%);
+    -webkit-backdrop-filter: blur(16px) saturate(135%);
+  }
+
+  .user-management-dialog > div:first-child {
+    background-color: rgba(24, 43, 64, 0.5);
+  }
+
+  .user-management-dialog__footer {
+    background-color: rgba(18, 36, 53, 0.98);
+  }
+
+  .user-editor-form .label {
+    color: var(--color-fog-silver);
+    margin-bottom: 0.55rem;
+  }
+
+  .user-editor-form .input {
+    min-height: 3rem;
+    background-color: rgba(14, 32, 49, 0.72);
+    border-color: rgba(169, 197, 216, 0.48);
+  }
+
+  .user-editor-form .input:hover:not(:disabled) {
+    background-color: rgba(14, 32, 49, 0.88);
+    border-color: rgba(169, 197, 216, 0.78);
+  }
+
+  .user-editor-form .input:focus {
+    background-color: rgba(14, 32, 49, 0.96);
+  }
+
+  .user-editor-form .input::placeholder {
+    color: #c1d0da;
+    opacity: 0.85;
   }
 
   /* ===== Badge Foundations ===== */

@@ -15,6 +15,7 @@ import {
   addAdminIncidentNote as serviceAddAdminIncidentNote,
 } from '../services/incidentsService';
 import { IncidentsContext } from './incidentsContext';
+import { hasPermission, PERMISSIONS } from '../utils/permissions';
 import { useNotifications } from './notificationsContext';
 import { useVolunteers } from './volunteersContext';
 import { useAuth } from '../hooks/useAuth';
@@ -228,11 +229,10 @@ const updateStatus = useCallback(async (
     setError(null);
 
     if (
-      !currentUser ||
-      currentUser.role !== 'admin' ||
-      currentUser.id == null
+      currentUser?.id == null ||
+      !hasPermission(currentUser, PERMISSIONS.INCIDENTS_MANAGE)
     ) {
-      throw new Error('Only administrators can delete incidents.');
+      throw new Error('You do not have permission to delete incident reports.');
     }
 
     const incident = await getIncidentById(id);

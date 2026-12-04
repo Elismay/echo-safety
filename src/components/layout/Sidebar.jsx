@@ -20,19 +20,32 @@ import {
   UserIcon,
   LogoutIcon,
 } from "../icons/SidebarIcons";
+import { PERMISSIONS, hasPermission } from "../../utils/permissions";
 const navigation = [
   { path: "/dashboard", labelKey: "home", icon: HomeIcon, public: true },
   {
     path: "/admin",
     labelKey: "adminDashboard",
     icon: DashboardIcon,
-    adminOnly: true,
+    permission: PERMISSIONS.USERS_VIEW,
+  },
+  {
+    path: "/admin/users",
+    labelKey: "userManagement",
+    icon: UserIcon,
+    permission: PERMISSIONS.USERS_VIEW,
+  },
+  {
+    path: "/admin/reports",
+    labelKey: "adminReports",
+    icon: ReportsIcon,
+    permission: PERMISSIONS.INCIDENTS_MANAGE,
   },
   {
     path: "/admin/volunteers",
     labelKey: "volunteerManagement",
     icon: VolunteersIcon,
-    adminOnly: true,
+    permission: PERMISSIONS.VOLUNTEERS_VIEW,
   },
   { path: "/reports", labelKey: "reports", icon: ReportsIcon, public: true },
   { path: "/map", labelKey: "map", icon: MapIcon, public: true },
@@ -150,7 +163,7 @@ const Sidebar = ({
       <ul className="space-y-1" role="list">
         {navigation
           .filter((item) => {
-            if (item.adminOnly) return user?.role === "admin";
+            if (item.permission) return hasPermission(user, item.permission);
             if (item.userOnly) {
               return isAuthenticated && user?.role === "user";
             }
@@ -201,6 +214,7 @@ const Sidebar = ({
   const getUserRoleLabel = () => {
     if (!user) return "";
     if (user.role === "admin") return t("role.admin");
+    if (user.role === "operations_manager") return t("role.operationsManager");
     if (user.volunteerStatus === "approved") return t("role.volunteer");
     return t("role.user");
   };
@@ -251,6 +265,15 @@ const Sidebar = ({
           >
             <UserIcon className="w-5 h-5 text-rain-mist flex-shrink-0" />
             <span>{t("role.admin")}</span>
+          </NavLink>
+        ) : user?.role === "operations_manager" ? (
+          <NavLink
+            to="/admin/reports"
+            onClick={handleClose}
+            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-fog-silver hover:text-rain-mist hover:bg-white/5 transition-colors"
+          >
+            <UserIcon className="w-5 h-5 text-rain-mist flex-shrink-0" />
+            <span>{t("role.operationsManager")}</span>
           </NavLink>
         ) : (
           <div className="flex items-center gap-3">

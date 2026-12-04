@@ -6,6 +6,7 @@ const Modal = ({
   onClose,
   title,
   children,
+  footer,
   className = '',
   showCloseButton = true,
   ...props
@@ -131,11 +132,11 @@ const Modal = ({
       <div
         ref={modalRef}
         tabIndex={-1}
-        className={`relative w-full max-w-lg max-h-[90vh] overflow-hidden glass-surface-strong rounded-2xl shadow-2xl ${className}`.trim()}
+        className={`relative w-full max-w-lg max-h-[90vh] overflow-hidden glass-surface-strong rounded-2xl shadow-2xl ${footer ? 'flex flex-col' : ''} ${className}`.trim()}
         role="document"
       >
         {(title || showCloseButton) && (
-          <div className="flex items-center justify-between p-4 border-b border-rain-mist/30">
+          <div className="flex shrink-0 items-center justify-between p-4 border-b border-rain-mist/30">
             {title && (
               <h2 id={titleId} className="text-lg font-semibold text-fog-silver">
                 {title}
@@ -154,9 +155,14 @@ const Modal = ({
             )}
           </div>
         )}
-        <div className="scroll-area p-4 overflow-y-auto max-h-[calc(90vh-80px)]">
+        <div className={`scroll-area p-4 overflow-y-auto ${footer ? 'min-h-0 flex-1 max-h-[calc(90vh-144px)]' : 'max-h-[calc(90vh-80px)]'}`}>
           {children}
         </div>
+        {footer && (
+          <div className="shrink-0 border-t border-rain-mist/25">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );

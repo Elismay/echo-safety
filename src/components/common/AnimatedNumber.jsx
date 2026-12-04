@@ -17,11 +17,12 @@ const AnimatedNumber = ({
   maximumFractionDigits = minimumFractionDigits,
   duration = 0.7,
   delay = 0,
+  once = false,
   fallback = '—',
   className,
 }) => {
   const ref = useRef(null);
-  const isInView = useInView(ref, { once: false, amount: 0.2 });
+  const isInView = useInView(ref, { once, amount: 0.2 });
   const shouldReduceMotion = useReducedMotion();
   const number = Number(value);
   const normalizedNumber = Object.is(number, -0) ? 0 : number;
@@ -80,6 +81,7 @@ const AnimatedNumber = ({
     isInView,
     isValidNumber,
     normalizedNumber,
+    once,
     shouldReduceMotion,
   ]);
 

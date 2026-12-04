@@ -38,6 +38,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { canEditIncident } from '../../services/incidentsService';
 import { buildIncidentTimeline } from '../../utils/incidentTimeline';
 import { formatLocalizedDateTime, formatLocalizedNumber } from '../../utils/localeFormat';
+import { PERMISSIONS } from '../../utils/permissions';
 import { useTranslation } from 'react-i18next';
 
 const INCIDENT_STATUSES = [
@@ -169,7 +170,8 @@ const IncidentDetails = () => {
     isLoading: isVolunteerDataLoading,
     submitOffer,
   } = useVolunteers();
-  const { user, isAdmin, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, can } = useAuth();
+  const canManageIncidents = can(PERMISSIONS.INCIDENTS_MANAGE);
 
   const [incident, setIncident] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -303,7 +305,7 @@ const IncidentDetails = () => {
         }
       });
 
-    const notesRequest = isAdmin
+    const notesRequest = canManageIncidents
       ? Promise.resolve()
           .then(() => getAdminNotes(incident.id))
           .then((notes) => {
@@ -329,7 +331,7 @@ const IncidentDetails = () => {
     getAdminNotes,
     getPublicReporterProfile,
     incident,
-    isAdmin,
+    canManageIncidents,
   ]);
 
   useEffect(() => {
@@ -352,7 +354,8 @@ const IncidentDetails = () => {
     .filter((image) => image.url);
 
   const canViewVolunteerResponse =
-    isAdmin || (user?.role === 'user' && user?.volunteerStatus === 'approved');
+    canManageIncidents ||
+    (user?.role === 'user' && user?.volunteerStatus === 'approved');
   const relatedOffers = canViewVolunteerResponse
     ? offers.filter(
         (offer) => String(offer.incidentId) === String(incident?.id),
@@ -390,7 +393,7 @@ const IncidentDetails = () => {
       );
       return;
     }
-    navigate(isAdmin ? '/admin/reports' : '/reports');
+    navigate(canManageIncidents ? '/admin/reports' : '/reports');
   };
 
   const handleAdminStatusSave = async () => {
@@ -810,7 +813,7 @@ const IncidentDetails = () => {
             )}
           </div>
 
-          {!isAdmin && (
+          {!canManageIncidents && (
             <div className="border-t border-rain-mist/20 pt-4">
               {isApprovedVolunteer ? (
                 <div className="space-y-3">
@@ -1120,7 +1123,7 @@ const IncidentDetails = () => {
         )}
       </Card>
 
-      {isAdmin && (
+      {canManageIncidents && (
         <Card className="glass-surface space-y-5 border border-amber-200/20 p-5">
           <div>
             <h2 className="text-lg font-semibold text-fog-silver">{t('admin:actions')}</h2>

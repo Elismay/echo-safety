@@ -14,6 +14,7 @@ import {
   getAllUsers as adapterGetAllUsers,
   getUserById,
 } from '../data/adapters/usersAdapter';
+import { hasPermission, PERMISSIONS } from '../utils/permissions';
 
 const normalizeId = (value) => {
   if (value == null || value === '') return null;
@@ -86,7 +87,8 @@ export const createNewIncidentNotifications = async (incident) => {
   const users = await adapterGetAllUsers();
   const recipients = users.filter(
     (user) =>
-      (user?.role === 'user' || user?.role === 'admin') &&
+      (user?.role === 'user' ||
+        hasPermission(user, PERMISSIONS.INCIDENTS_VIEW)) &&
       user?.isActive !== false &&
       !user?.deletedAt &&
       normalizeId(user?.id) !== null,
@@ -198,7 +200,8 @@ export const createIncidentDeletedNotifications = async (incident) => {
   const users = await adapterGetAllUsers();
   const recipients = users.filter(
     (user) =>
-      (user?.role === 'user' || user?.role === 'admin') &&
+      (user?.role === 'user' ||
+        hasPermission(user, PERMISSIONS.INCIDENTS_VIEW)) &&
       user?.isActive !== false &&
       !user?.deletedAt &&
       normalizeId(user?.id) !== null,
@@ -318,7 +321,7 @@ export const createVolunteerEventNotifications = async (event) => {
   if (config.audience === 'admins') {
     recipients = users.filter(
       (user) =>
-        user?.role === 'admin' &&
+        hasPermission(user, PERMISSIONS.VOLUNTEERS_VIEW) &&
         user?.isActive !== false &&
         !user?.deletedAt &&
         normalizeId(user?.id) !== null,
@@ -393,7 +396,7 @@ export const createTeamMessageNotifications = async (message) => {
     (volunteerId) => Number(volunteerId) === senderId,
   );
   const senderCanAccess =
-    sender?.role === 'admin' ||
+    hasPermission(sender, PERMISSIONS.VOLUNTEERS_VIEW) ||
     (sender?.role === 'user' &&
       sender?.volunteerStatus === 'approved' &&
       senderIsMember);
@@ -417,7 +420,7 @@ export const createTeamMessageNotifications = async (message) => {
       return false;
     }
 
-    if (recipient.role === 'admin') return true;
+    if (hasPermission(recipient, PERMISSIONS.VOLUNTEERS_VIEW)) return true;
     return (
       recipient.role === 'user' &&
       recipient.volunteerStatus === 'approved' &&
@@ -486,7 +489,7 @@ export const markTeamChatNotificationsRead = async (user, teamId) => {
     (volunteerId) => Number(volunteerId) === recipientId,
   );
   if (
-    actor.role !== 'admin' &&
+    !hasPermission(actor, PERMISSIONS.VOLUNTEERS_VIEW) &&
     (actor.role !== 'user' ||
       actor.volunteerStatus !== 'approved' ||
       !isCurrentMember)
@@ -506,7 +509,7 @@ export const removeTeamNotifications = async (user, teamId) => {
     throw new Error('Invalid notification team ID');
   }
   const actor = await getUserById(recipientId);
-  if (!actor || actor.role !== 'admin' || actor.isActive === false || actor.deletedAt) {
+  if (!hasPermission(actor, PERMISSIONS.VOLUNTEERS_MANAGE)) {
     throw new Error('Only administrators can remove team notifications');
   }
 
@@ -548,4 +551,36 @@ export const markAllNotificationsRead = async (user) => {
     throw new Error('A valid authenticated user is required');
   }
   await adapterMarkAllNotificationsRead(recipientId);
+};
+
+export const createAccountManagementNotification = async ({
+  userId,
+  type,
+  reason,
+  blockedUntil,
+}) => {
+  const recipientId = normalizeId(userId);
+  if (recipientId === null) throw new Error('Invalid account notification recipient');
+  const recipient = await getUserById(recipientId);
+  if (!recipient || recipient.deletedAt) return [];
+  const blocked = type === 'account_blocked';
+  const createdAt = new Date().toISOString();
+  return createNotifications([{
+    id: createId(),
+    userId: recipientId,
+    type,
+    title: blocked ? 'Your account was temporarily blocked' : 'Your account was unblocked',
+    message: blocked
+      ? `Your account is temporarily blocked until ${blockedUntil}.${reason ? ` Reason: ${reason}` : ''}`
+      : 'Your account has been restored to active status.',
+    incidentId: null,
+    createdAt,
+    isRead: false,
+    eventKey: `${type}:${recipientId}:${createdAt}`,
+    metadata: {
+      route: '/dashboard',
+      blockedUntil: blockedUntil ?? null,
+      reason: reason ?? null,
+    },
+  }]);
 };

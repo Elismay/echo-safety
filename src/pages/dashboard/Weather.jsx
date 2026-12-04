@@ -309,26 +309,36 @@ const Weather = () => {
           <section className="grid gap-5 xl:grid-cols-2">
             <div className="glass-surface rounded-2xl p-5">
               <h2 className="text-lg font-semibold">{t('weather.temperatureChart')}</h2>
-              <ChartViewport className="mt-4 h-64">
-                <Suspense fallback={chartLoadingFallback}>
-                  <WeatherChart
-                    type="temperature"
-                    data={chartHourly}
-                    shouldReduceMotion={shouldReduceMotion}
-                  />
-                </Suspense>
+              <ChartViewport
+                className="mt-4 h-64"
+                shouldReduceMotion={shouldReduceMotion}
+              >
+                {(isAnimationActive) => (
+                  <Suspense fallback={chartLoadingFallback}>
+                    <WeatherChart
+                      type="temperature"
+                      data={chartHourly}
+                      isAnimationActive={isAnimationActive}
+                    />
+                  </Suspense>
+                )}
               </ChartViewport>
             </div>
             <div className="glass-surface rounded-2xl p-5">
               <h2 className="text-lg font-semibold">{t('weather.precipitationChart')}</h2>
-              <ChartViewport className="mt-4 h-64">
-                <Suspense fallback={chartLoadingFallback}>
-                  <WeatherChart
-                    type="precipitation"
-                    data={chartHourly}
-                    shouldReduceMotion={shouldReduceMotion}
-                  />
-                </Suspense>
+              <ChartViewport
+                className="mt-4 h-64"
+                shouldReduceMotion={shouldReduceMotion}
+              >
+                {(isAnimationActive) => (
+                  <Suspense fallback={chartLoadingFallback}>
+                    <WeatherChart
+                      type="precipitation"
+                      data={chartHourly}
+                      isAnimationActive={isAnimationActive}
+                    />
+                  </Suspense>
+                )}
               </ChartViewport>
             </div>
           </section>

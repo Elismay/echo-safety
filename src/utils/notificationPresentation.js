@@ -16,6 +16,7 @@ import {
   UserX,
   Users,
 } from 'lucide-react';
+import { hasPermission, PERMISSIONS } from './permissions';
 
 const SEVERITY_STYLES = {
   Low: {
@@ -307,12 +308,13 @@ export const getNotificationPresentation = (notification) => {
 export const getNotificationNavigationPath = (notification, user) => {
   const metadata = notification?.metadata ?? {};
   const type = notification?.type;
-  const isAdmin = user?.role === 'admin';
+  const canManageIncidents = hasPermission(user, PERMISSIONS.INCIDENTS_VIEW);
+  const canManageVolunteers = hasPermission(user, PERMISSIONS.VOLUNTEERS_VIEW);
   const incidentId = notification?.incidentId ?? metadata.incidentId;
 
   if (INCIDENT_REPORT_TYPES.has(type)) {
     if (type === 'report_deleted' || incidentId == null) return null;
-    return isAdmin
+    return canManageIncidents
       ? getQueryPath('/admin/reports', { incidentId })
       : `/reports/${encodeURIComponent(String(incidentId))}`;
   }
@@ -335,7 +337,7 @@ export const getNotificationNavigationPath = (notification, user) => {
     type === 'volunteer_application_rejected'
   ) {
     const applicationId = getEntityId(notification, 'applicationId');
-    return isAdmin
+    return canManageVolunteers
       ? getQueryPath('/admin/volunteers', {
           tab: 'applications',
           applicationId,
@@ -379,7 +381,7 @@ export const getNotificationNavigationPath = (notification, user) => {
   ) {
     const completionId = getEntityId(notification, 'completionId');
     const assignmentId = getEntityId(notification, 'assignmentId');
-    return isAdmin
+    return canManageVolunteers
       ? getQueryPath('/admin/volunteers', {
           tab: 'completions',
           completionId,
@@ -407,7 +409,7 @@ export const getNotificationNavigationPath = (notification, user) => {
     type === 'availability_changed'
   ) {
     const volunteerId = getEntityId(notification, 'volunteerId');
-    return isAdmin
+    return canManageVolunteers
       ? getQueryPath('/admin/volunteers', {
           tab: 'roster',
           volunteerId,
@@ -416,11 +418,11 @@ export const getNotificationNavigationPath = (notification, user) => {
   }
 
   if (!SAFE_NOTIFICATION_ROUTES.has(metadata.route)) return null;
-  if (metadata.route === '/admin/reports' && !isAdmin) return null;
-  if (metadata.route === '/admin/volunteers' && !isAdmin) {
+  if (metadata.route === '/admin/reports' && !canManageIncidents) return null;
+  if (metadata.route === '/admin/volunteers' && !canManageVolunteers) {
     return '/volunteers';
   }
-  if (metadata.route === '/volunteers' && isAdmin) {
+  if (metadata.route === '/volunteers' && canManageVolunteers) {
     return '/admin/volunteers';
   }
   return metadata.route;

@@ -1,8 +1,9 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
+import { hasPermission } from "../utils/permissions";
 
-const AdminRoute = ({ children }) => {
-  const { isAuthenticated, isAdmin, isLoading } = useAuth();
+const AdminRoute = ({ children, permission }) => {
+  const { user, isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
     return null;
@@ -12,7 +13,7 @@ const AdminRoute = ({ children }) => {
     return <Navigate to="/login" replace />;
   }
 
-  if (!isAdmin) {
+  if (!permission ? user?.role !== 'admin' : !hasPermission(user, permission)) {
     return <Navigate to="/dashboard" replace />;
   }
 

@@ -13,6 +13,7 @@ import {
   restoreIncidentAdminNotes as adapterRestoreIncidentAdminNotes,
 } from '../data/adapters/incidentAdminNotesAdapter';
 import { getUserById as adapterGetUserById } from '../data/adapters/usersAdapter';
+import { hasPermission, PERMISSIONS } from '../utils/permissions';
 import {
   uploadImages as saveImages,
   deleteImages,
@@ -48,8 +49,11 @@ const createActivityEvent = (
 });
 
 const requireAdmin = (currentUser) => {
-  if (!currentUser || currentUser.role !== 'admin' || currentUser.id == null) {
-    throw new Error('Only administrators can perform this action.');
+  if (
+    currentUser?.id == null ||
+    !hasPermission(currentUser, PERMISSIONS.INCIDENTS_MANAGE)
+  ) {
+    throw new Error('You do not have permission to manage incident reports.');
   }
 };
 
@@ -61,7 +65,7 @@ const requireReportCreator = (currentUser) => {
 
 export const canEditIncident = (incident, currentUser) => {
   if (!incident || currentUser?.id == null) return false;
-  if (currentUser.role === 'admin') return true;
+  if (hasPermission(currentUser, PERMISSIONS.INCIDENTS_MANAGE)) return true;
 
   return (
     currentUser.role === 'user' &&
@@ -256,7 +260,7 @@ export const updateIncident = async (id, updates, currentUser) => {
     }
   });
   const updatedAt = new Date().toISOString();
-  const isAdmin = currentUser.role === 'admin';
+  const isOperationsManager = currentUser.role === 'operations_manager';
   contentUpdates.updatedAt = updatedAt;
   contentUpdates.updatedBy = Number(currentUser.id);
   contentUpdates.activity = [
@@ -265,10 +269,10 @@ export const updateIncident = async (id, updates, currentUser) => {
       : []),
     createActivityEvent(
       existingIncident.id,
-      isAdmin ? 'admin_report_updated' : 'report_updated',
-      isAdmin ? 'Report updated by Admin' : 'Report updated by reporter',
-      isAdmin
-        ? 'Incident details were updated by an administrator.'
+      'admin_report_updated',
+      isOperationsManager ? 'Report updated by Operations Manager' : 'Report updated by Admin',
+      isOperationsManager
+        ? 'Incident details were updated by an Operations Manager.'
         : 'Incident details were updated by the report submitter.',
       currentUser,
       updatedAt,
@@ -349,13 +353,7 @@ export const updateIncidentStatus = async (
   currentUser,
   rejectionReason = ''
 ) => {
-  if (
-    !currentUser ||
-    currentUser.role !== 'admin' ||
-    currentUser.id == null
-  ) {
-    throw new Error('Only administrators can change incident status.');
-  }
+  requireAdmin(currentUser);
 
   if (typeof status !== 'string') {
     throw new Error('Invalid incident status.');
@@ -436,13 +434,7 @@ export const updateIncidentSeverity = async (
   severity,
   currentUser,
 ) => {
-  if (
-    !currentUser ||
-    currentUser.role !== 'admin' ||
-    currentUser.id == null
-  ) {
-    throw new Error('Only administrators can classify incident severity.');
-  }
+  requireAdmin(currentUser);
 
   if (!INCIDENT_SEVERITIES.includes(severity)) {
     throw new Error('Invalid incident severity.');
@@ -479,13 +471,7 @@ export const updateIncidentSeverity = async (
 };
 
 export const deleteIncident = async (id, currentUser) => {
-  if (
-    !currentUser ||
-    currentUser.role !== 'admin' ||
-    currentUser.id == null
-  ) {
-    throw new Error('Only administrators can delete incidents.');
-  }
+  requireAdmin(currentUser);
 
   const existingIncident = await adapterGetIncidentById(id);
 

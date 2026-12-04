@@ -10,7 +10,7 @@ import {
   YAxis,
 } from 'recharts';
 
-const WeatherCharts = ({ type, data, shouldReduceMotion }) => (
+const WeatherCharts = ({ type, data, isAnimationActive }) => (
   <ResponsiveContainer width="100%" height="100%">
     {type === 'temperature' ? (
       <AreaChart data={data}>
@@ -40,7 +40,7 @@ const WeatherCharts = ({ type, data, shouldReduceMotion }) => (
           dataKey="temperature"
           stroke="#dce8ef"
           fill="url(#temperatureFill)"
-          isAnimationActive={!shouldReduceMotion}
+          isAnimationActive={isAnimationActive}
           animationBegin={0}
           animationDuration={700}
         />
@@ -66,7 +66,7 @@ const WeatherCharts = ({ type, data, shouldReduceMotion }) => (
           stroke="#7dd3fc"
           strokeWidth={2}
           dot={false}
-          isAnimationActive={!shouldReduceMotion}
+          isAnimationActive={isAnimationActive}
           animationBegin={0}
           animationDuration={700}
         />

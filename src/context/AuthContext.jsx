@@ -9,7 +9,13 @@ import {
   applyVolunteer as serviceApplyVolunteer,
   updateUser as serviceUpdateUser,
   getAllUsers as serviceGetAllUsers,
+  createManagedUser as serviceCreateManagedUser,
+  updateManagedUser as serviceUpdateManagedUser,
+  blockManagedUser as serviceBlockManagedUser,
+  unblockManagedUser as serviceUnblockManagedUser,
+  deleteManagedUser as serviceDeleteManagedUser,
 } from "../services/authService";
+import { hasPermission, PERMISSIONS } from "../utils/permissions";
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -20,6 +26,11 @@ export const AuthProvider = ({ children }) => {
 
   const isAuthenticated = user !== null;
   const isAdmin = user?.role === "admin";
+  const isOperationsManager = user?.role === "operations_manager";
+  const can = useCallback(
+    (permission) => hasPermission(user, permission),
+    [user],
+  );
   const canVolunteer =
     user?.role === "user" && user?.volunteerStatus === "approved";
 
@@ -108,7 +119,7 @@ export const AuthProvider = ({ children }) => {
       const loggedInUser = await serviceLogin(email, password);
       if (loggedInUser) {
         setUser(loggedInUser);
-        return { success: true };
+        return { success: true, user: loggedInUser };
       } else {
         setError("Invalid email or password");
         return { success: false, error: "Invalid email or password" };
@@ -201,12 +212,45 @@ export const AuthProvider = ({ children }) => {
   );
   const getAllUsers = refreshUsers;
 
+  const createManagedUser = useCallback(async (data) => {
+    const created = await serviceCreateManagedUser(data);
+    await refreshUsers();
+    return { success: true, user: created };
+  }, [refreshUsers]);
+
+  const updateManagedUser = useCallback(async (targetId, updates) => {
+    const updated = await serviceUpdateManagedUser(targetId, updates);
+    if (updated) await refreshUsers();
+    if (user && user.id === updated?.id) setUser(updated);
+    return { success: true, user: updated };
+  }, [refreshUsers, user]);
+
+  const blockManagedUser = useCallback(async (targetId, blockData) => {
+    const blocked = await serviceBlockManagedUser(targetId, blockData);
+    await refreshUsers();
+    return { success: true, user: blocked };
+  }, [refreshUsers]);
+
+  const unblockManagedUser = useCallback(async (targetId) => {
+    const unblocked = await serviceUnblockManagedUser(targetId);
+    await refreshUsers();
+    return { success: true, user: unblocked };
+  }, [refreshUsers]);
+
+  const deleteManagedUser = useCallback(async (targetId) => {
+    await serviceDeleteManagedUser(targetId);
+    await refreshUsers();
+    return { success: true };
+  }, [refreshUsers]);
+
   const value = useMemo(() => ({
     user,
     isLoading,
     error,
     isAuthenticated,
     isAdmin,
+    isOperationsManager,
+    can,
     canVolunteer,
     login,
     register,
@@ -218,12 +262,20 @@ export const AuthProvider = ({ children }) => {
     isUsersLoading,
     refreshUsers,
     refreshCurrentUser,
+    createManagedUser,
+    updateManagedUser,
+    blockManagedUser,
+    unblockManagedUser,
+    deleteManagedUser,
+    PERMISSIONS,
   }), [
     user,
     isLoading,
     error,
     isAuthenticated,
     isAdmin,
+    isOperationsManager,
+    can,
     canVolunteer,
     login,
     register,
@@ -235,6 +287,11 @@ export const AuthProvider = ({ children }) => {
     isUsersLoading,
     refreshUsers,
     refreshCurrentUser,
+    createManagedUser,
+    updateManagedUser,
+    blockManagedUser,
+    unblockManagedUser,
+    deleteManagedUser,
   ]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

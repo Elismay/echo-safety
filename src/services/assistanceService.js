@@ -8,6 +8,7 @@ import {
   getAllUsers,
   getUserById,
 } from '../data/adapters/usersAdapter';
+import { hasPermission, PERMISSIONS } from '../utils/permissions';
 import {
   deletePrivateEvidence,
   savePrivateEvidence,
@@ -74,8 +75,8 @@ const requireActor = async (currentUser) => {
 
 const requireAdmin = async (currentUser) => {
   const actor = await requireActor(currentUser);
-  if (actor.role !== 'admin') {
-    throw new Error('Only administrators can perform this action');
+  if (!hasPermission(actor, PERMISSIONS.VOLUNTEERS_MANAGE)) {
+    throw new Error('You do not have permission to manage volunteer operations.');
   }
   return actor;
 };
@@ -970,7 +971,7 @@ const getAuthorizedTeam = async (currentUser, teamId) => {
     (volunteerId) => Number(volunteerId) === Number(actor.id),
   );
   if (
-    actor.role !== 'admin' &&
+    !hasPermission(actor, PERMISSIONS.VOLUNTEERS_VIEW) &&
     (actor.role !== 'user' ||
       actor.volunteerStatus !== 'approved' ||
       !isCurrentMember)

@@ -383,6 +383,12 @@ const QuickAccess = () => {
       icon: FileText,
     },
     {
+      title: t("manageUsers"),
+      description: t("manageUsersDescription"),
+      path: "/admin/users",
+      icon: UserPlus,
+    },
+    {
       title: t("publicReports"),
       description: t("publicReportsDescription"),
       path: "/reports",
@@ -787,9 +793,13 @@ const AdminDashboard = () => {
             {statistics.totalIncidents === 0 ? (
               <EmptyChart message={t("admin:noStatusAnalysis")} />
             ) : (
-              <ChartViewport className="h-[300px] w-full">
+              <ChartViewport
+                className="h-[300px] w-full"
+                shouldReduceMotion={shouldReduceMotion}
+              >
+                {(isAnimationActive) => (
                 <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
+                  <PieChart key={isAnimationActive ? "visible" : "hidden"}>
                     <Pie
                       data={statusChartData}
                       dataKey="value"
@@ -798,7 +808,7 @@ const AdminDashboard = () => {
                       outerRadius={100}
                       paddingAngle={3}
                       stroke="none"
-                      isAnimationActive={!shouldReduceMotion}
+                      isAnimationActive={isAnimationActive}
                       animationBegin={0}
                       animationDuration={700}
                     >
@@ -831,6 +841,7 @@ const AdminDashboard = () => {
                     />
                   </PieChart>
                 </ResponsiveContainer>
+                )}
               </ChartViewport>
             )}
           </ChartCard>
@@ -843,9 +854,14 @@ const AdminDashboard = () => {
             {statistics.totalIncidents === 0 ? (
               <EmptyChart message={t("admin:emptyTypeAnalysis")} />
             ) : (
-              <ChartViewport className="h-[300px] w-full">
+              <ChartViewport
+                className="h-[300px] w-full"
+                shouldReduceMotion={shouldReduceMotion}
+              >
+                {(isAnimationActive) => (
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
+                    key={isAnimationActive ? "visible" : "hidden"}
                     data={typeChartData}
                     margin={{
                       top: 10,
@@ -900,12 +916,13 @@ const AdminDashboard = () => {
                       fill="#69B9E8"
                       radius={[7, 7, 0, 0]}
                       maxBarSize={48}
-                      isAnimationActive={!shouldReduceMotion}
+                      isAnimationActive={isAnimationActive}
                       animationDuration={400}
                       style={{ filter: "drop-shadow(0 0 8px rgba(105,185,232,0.28))" }}
                     />
                   </BarChart>
                 </ResponsiveContainer>
+                )}
               </ChartViewport>
             )}
           </ChartCard>

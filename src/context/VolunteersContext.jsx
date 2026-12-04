@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { VolunteersContext } from './volunteersContext';
 import { useAuth } from '../hooks/useAuth';
 import { useNotifications } from './notificationsContext';
+import { hasPermission, PERMISSIONS } from '../utils/permissions';
 import {
   getVolunteerActivity as serviceGetVolunteerActivity,
   getAuthorizedVolunteerEvidence,
@@ -85,6 +86,10 @@ export const VolunteersProvider = ({ children }) => {
     refreshCurrentUser,
     refreshUsers,
   } = useAuth();
+  const canManageVolunteers = hasPermission(
+    user,
+    PERMISSIONS.VOLUNTEERS_MANAGE,
+  );
   const {
     announceVolunteerEvent,
     announceTeamMessage,
@@ -138,7 +143,7 @@ export const VolunteersProvider = ({ children }) => {
       await initializeVolunteerManagement();
       const [nextWorkspace, nextMetrics] = await Promise.all([
         getVolunteerWorkspace(user),
-        isAdmin ? serviceGetVolunteerMetrics(user) : Promise.resolve(null),
+        canManageVolunteers ? serviceGetVolunteerMetrics(user) : Promise.resolve(null),
       ]);
       if (
         version === loadVersion.current &&
@@ -165,7 +170,7 @@ export const VolunteersProvider = ({ children }) => {
         setIsLoading(false);
       }
     }
-  }, [isAdmin, isAuthenticated, user, workspaceOwnerKey]);
+  }, [canManageVolunteers, isAuthenticated, user, workspaceOwnerKey]);
 
   const ensureLoaded = useCallback(() => {
     if (isAuthLoading || !isAuthenticated || !user) return Promise.resolve(null);

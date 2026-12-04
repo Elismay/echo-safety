@@ -101,7 +101,8 @@ const Assistance = () => {
   const { t, i18n } = useTranslation(['volunteers', 'common', 'reports']);
   const formatMessageDate = (value) =>
     formatLocalizedDateTime(value, i18n.language) ?? t('common:actions.unknownTime');
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin: isSuperAdmin } = useAuth();
+  const isAdmin = isSuperAdmin || user?.role === 'operations_manager';
   const shouldReduceMotion = useReducedMotion();
   const { incidents } = useIncidents();
   const { markTeamChatRead } = useNotifications();
@@ -1000,7 +1001,11 @@ const Assistance = () => {
                     {t('volunteers:missionDashboard.noMissions')}
                   </div>
                 ) : (
-                  <ChartViewport className="h-full w-full">
+                  <ChartViewport
+                    className="h-full w-full"
+                    shouldReduceMotion={shouldReduceMotion}
+                  >
+                    {(isAnimationActive) => (
                     <ResponsiveContainer width="100%" height="100%">
                       <RechartsPieChart>
                         <Pie
@@ -1010,7 +1015,7 @@ const Assistance = () => {
                           innerRadius="58%"
                           outerRadius="84%"
                           paddingAngle={3}
-                          isAnimationActive={!shouldReduceMotion}
+                          isAnimationActive={isAnimationActive}
                           animationDuration={700}
                         >
                           {nonZeroMissionStatusData.map((item) => (
@@ -1025,6 +1030,7 @@ const Assistance = () => {
                         />
                       </RechartsPieChart>
                     </ResponsiveContainer>
+                    )}
                   </ChartViewport>
                 )}
               </div>

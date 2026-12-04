@@ -55,7 +55,7 @@ const requireActor = async (currentUser) => {
   if (!actor || actor.isActive === false || actor.deletedAt) {
     throw new Error('This account is inactive and cannot perform volunteer operations');
   }
-  if (!['user', 'admin'].includes(actor.role)) {
+  if (!['user', 'admin', 'operations_manager'].includes(actor.role)) {
     throw new Error('This account cannot perform volunteer operations');
   }
   return actor;
@@ -63,8 +63,8 @@ const requireActor = async (currentUser) => {
 
 const requireAdmin = async (currentUser) => {
   const actor = await requireActor(currentUser);
-  if (actor.role !== 'admin') {
-    throw new Error('Only administrators can perform this action');
+  if (!['admin', 'operations_manager'].includes(actor.role)) {
+    throw new Error('Only authorized administrators can perform this action');
   }
   return actor;
 };
@@ -204,7 +204,7 @@ export const getVolunteerWorkspace = async (currentUser) => {
     getVolunteerRecords('incidentEvents'),
   ]);
 
-  if (actor.role === 'admin') {
+  if (['admin', 'operations_manager'].includes(actor.role)) {
     const users = (await adapterGetAllUsers()).filter(
       (item) => item.role === 'user',
     );
@@ -648,7 +648,7 @@ export const getAuthorizedVolunteerEvidence = async (currentUser, evidenceId) =>
   const actor = await requireActor(currentUser);
   const record = await getPrivateEvidence(evidenceId);
   if (!record) return null;
-  if (actor.role !== 'admin' && Number(actor.id) !== Number(record.ownerId)) {
+  if (!['admin', 'operations_manager'].includes(actor.role) && Number(actor.id) !== Number(record.ownerId)) {
     throw new Error('You are not authorized to view this private evidence');
   }
   return record;
@@ -779,7 +779,7 @@ export const getVolunteerActivity = async (
 ) => {
   const actor = await requireActor(currentUser);
   const userId = normalizeUserId(volunteerId);
-  if (actor.role !== 'admin' && Number(actor.id) !== userId) {
+  if (!['admin', 'operations_manager'].includes(actor.role) && Number(actor.id) !== userId) {
     throw new Error('You are not authorized to view this volunteer history');
   }
   const target = await getUserById(userId);

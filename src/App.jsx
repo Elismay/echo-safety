@@ -14,6 +14,7 @@ import {
   hasSeenInitialSplash,
   markInitialSplashSeen,
 } from "./services/appStartupService";
+import { PERMISSIONS } from "./utils/permissions";
 
 const FIRST_LAUNCH_SPLASH_DURATION_MS = 1800;
 
@@ -32,13 +33,15 @@ const Settings = lazy(() => import("./pages/dashboard/Settings"));
 const Volunteers = lazy(() => import("./pages/dashboard/Volunteers"));
 const Assistance = lazy(() => import("./pages/dashboard/Assistance"));
 const AdminVolunteers = lazy(() => import("./pages/admin/AdminVolunteers"));
+const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
 
 const ProfileRoute = () => {
-  const { isAuthenticated, isAdmin, isLoading } = useAuth();
+  const { isAuthenticated, isAdmin, isOperationsManager, isLoading } = useAuth();
 
   if (isLoading) return null;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (isAdmin) return <Navigate to="/admin" replace />;
+  if (isOperationsManager) return <Navigate to="/admin/reports" replace />;
 
   return <ProfileOverview />;
 };
@@ -115,7 +118,7 @@ function App() {
             <Route
               path="admin"
               element={
-                <AdminRoute>
+                <AdminRoute permission={PERMISSIONS.USERS_VIEW}>
                   <AdminDashboard />
                 </AdminRoute>
               }
@@ -123,7 +126,7 @@ function App() {
             <Route
               path="admin/reports"
               element={
-                <AdminRoute>
+                <AdminRoute permission={PERMISSIONS.INCIDENTS_MANAGE}>
                   <AdminReports />
                 </AdminRoute>
               }
@@ -131,8 +134,16 @@ function App() {
             <Route
               path="admin/volunteers"
               element={
-                <AdminRoute>
+                <AdminRoute permission={PERMISSIONS.VOLUNTEERS_VIEW}>
                   <AdminVolunteers />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="admin/users"
+              element={
+                <AdminRoute permission={PERMISSIONS.USERS_VIEW}>
+                  <AdminUsers />
                 </AdminRoute>
               }
             />

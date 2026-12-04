@@ -916,7 +916,12 @@ const ProfileOverview = () => {
                   {t("common:profile.statusDistribution")}
                 </h3>
 
-                <ChartViewport className="h-72" style={{ minHeight: "280px" }}>
+                <ChartViewport
+                  className="h-72"
+                  style={{ minHeight: "280px" }}
+                  shouldReduceMotion={prefersReducedMotion}
+                >
+                  {(isAnimationActive) => (
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
@@ -932,7 +937,7 @@ const ProfileOverview = () => {
                           percent > 0.05 ? `${name} ${(percent * 100).toFixed(0)}%` : ""
                         }
                         labelLine={false}
-                        isAnimationActive={!prefersReducedMotion}
+                        isAnimationActive={isAnimationActive}
                         animationBegin={100}
                         animationDuration={750}
                         animationEasing="ease-out"
@@ -956,6 +961,7 @@ const ProfileOverview = () => {
                       />
                     </PieChart>
                   </ResponsiveContainer>
+                  )}
                   </ChartViewport>
               </div>
 
@@ -968,7 +974,12 @@ const ProfileOverview = () => {
                   {t("common:profile.reportsPerMonth")}
                 </h3>
 
-                <ChartViewport className="h-72" style={{ minHeight: "280px" }}>
+                <ChartViewport
+                  className="h-72"
+                  style={{ minHeight: "280px" }}
+                  shouldReduceMotion={prefersReducedMotion}
+                >
+                  {(isAnimationActive) => (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={reportsPerMonth}>
                       <CartesianGrid
@@ -1009,7 +1020,7 @@ const ProfileOverview = () => {
                         }
                         radius={[4, 4, 0, 0]}
                         maxBarSize={36}
-                        isAnimationActive={!prefersReducedMotion}
+                        isAnimationActive={isAnimationActive}
                         animationBegin={200}
                         animationDuration={750}
                         animationEasing="ease-out"
@@ -1023,6 +1034,7 @@ const ProfileOverview = () => {
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
+                  )}
                   </ChartViewport>
               </div>
             </div>

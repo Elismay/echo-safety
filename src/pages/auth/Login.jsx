@@ -47,6 +47,14 @@ const Login = () => {
       const result = await login(email.trim().toLowerCase(), password);
 
       if (result.success) {
+        if (result.user?.role === 'operations_manager') {
+          navigate('/admin/reports', { replace: true });
+          return;
+        }
+        if (result.user?.role === 'admin') {
+          navigate('/admin', { replace: true });
+          return;
+        }
         const destination = location.state?.from;
         const safeDestination =
           destination &&
@@ -61,7 +69,15 @@ const Login = () => {
             : '/dashboard';
         navigate(safeDestination, { replace: true });
       } else {
-        setError(result.error ?? t('auth.loginFailed'));
+        if (typeof result.error === 'string' && result.error.startsWith('ACCOUNT_BLOCKED|')) {
+          const [, reason, until] = result.error.split('|');
+          setError(t('auth.accountBlockedDetails', {
+            reason: reason || t('auth.accountBlockedNoReason'),
+            until: until ? new Date(until).toLocaleString() : t('auth.accountBlockedNoExpiration'),
+          }));
+        } else {
+          setError(result.error ?? t('auth.loginFailed'));
+        }
       }
     } catch (err) {
       setError(err.message ?? t('auth.loginFailed'));
