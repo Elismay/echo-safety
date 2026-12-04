@@ -14,7 +14,7 @@ const AdminRoute = ({ children, permission }) => {
   }
 
   if (!permission ? user?.role !== 'admin' : !hasPermission(user, permission)) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to="/home" replace />;
   }
 
   return children;

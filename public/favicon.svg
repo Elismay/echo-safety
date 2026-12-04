@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient id="glass-body" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity=".92"/>
+      <stop offset=".5" stop-color="#bae6fd" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#38bdf8" stop-opacity=".78"/>
+    </linearGradient>
+    <linearGradient id="glass-rim" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset=".5" stop-color="#e0f2fe" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".85"/>
+    </linearGradient>
+    <linearGradient id="highlight" x1="6" y1="0" x2="20" y2="0" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#fff"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="0" y="0" width="48" height="48" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="1.2" result="blur"/>
+      <feFlood flood-color="#0284c7" flood-opacity=".28" result="glow"/>
+      <feComposite in="glow" in2="blur" operator="in" result="shadow"/>
+      <feMerge>
+        <feMergeNode in="shadow"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <clipPath id="logo-mark">
+      <path d="M10 24a14 14 0 1 1 28 0 14 14 0 0 1-1.4 4.2l-2.2-1A11.8 11.8 0 1 0 12.2 24z"/>
+      <path d="M13.5 32.2A14 14 0 0 0 35.2 30l-1.8-1.2a11.8 11.8 0 0 1-18.2 2z"/>
+      <path d="M15 23.2q4.5-1.7 7.6-6.7 1.4-1.7 2.8 0l1.8 2.3 2-2q1.3-1.6 2.6.2 2.4 4 5.7 6.5-3.7-1.5-7.1-5.3L27.8 21q-2.3 1.8-4.6 2.4 2-1.8 3-3.6l-2-2q-3.2 4.2-9.2 5.4z"/>
+      <path d="M9 27.8q7.5-5.8 16.5-1.3 8 4 15-1-5.5 6.7-15.5 3.5-8.5-3-16 .2z"/>
+      <path d="M12 29.4q6.8-2.6 13.6 1 6.2 3 11.4.2-5 4.6-12.4 1.2-6.4-2.8-12.6-2.4z"/>
+    </clipPath>
+  </defs>
+  <rect width="48" height="48" rx="12" fill="#182b40"/>
+  <g fill="url(#glass-body)" stroke="url(#glass-rim)" stroke-width=".7" filter="url(#glow)">
+    <path d="M10 24a14 14 0 1 1 28 0 14 14 0 0 1-1.4 4.2l-2.2-1A11.8 11.8 0 1 0 12.2 24z"/>
+    <path d="M13.5 32.2A14 14 0 0 0 35.2 30l-1.8-1.2a11.8 11.8 0 0 1-18.2 2z"/>
+    <path d="M15 23.2q4.5-1.7 7.6-6.7 1.4-1.7 2.8 0l1.8 2.3 2-2q1.3-1.6 2.6.2 2.4 4 5.7 6.5-3.7-1.5-7.1-5.3L27.8 21q-2.3 1.8-4.6 2.4 2-1.8 3-3.6l-2-2q-3.2 4.2-9.2 5.4z"/>
+    <path d="M9 27.8q7.5-5.8 16.5-1.3 8 4 15-1-5.5 6.7-15.5 3.5-8.5-3-16 .2z"/>
+    <path d="M12 29.4q6.8-2.6 13.6 1 6.2 3 11.4.2-5 4.6-12.4 1.2-6.4-2.8-12.6-2.4z"/>
+  </g>
+  <g clip-path="url(#logo-mark)" opacity=".9">
+    <rect x="6" y="8" width="14" height="32" fill="url(#highlight)"/>
+  </g>
+</svg>

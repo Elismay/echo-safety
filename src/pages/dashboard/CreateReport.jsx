@@ -61,7 +61,7 @@ const CreateReport = () => {
   // Only regular users may open the report creation form.
   useEffect(() => {
     if (!isLoading && user?.role !== 'user') {
-      navigate(user ? '/dashboard' : '/login', { replace: true });
+      navigate(user ? '/home' : '/login', { replace: true });
     }
   }, [isLoading, navigate, user]);
 

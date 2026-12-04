@@ -22,7 +22,7 @@ import {
 } from "../icons/SidebarIcons";
 import { PERMISSIONS, hasPermission } from "../../utils/permissions";
 const navigation = [
-  { path: "/dashboard", labelKey: "home", icon: HomeIcon, public: true },
+  { path: "/home", labelKey: "home", icon: HomeIcon, public: true },
   {
     path: "/admin",
     labelKey: "adminDashboard",

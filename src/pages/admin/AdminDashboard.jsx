@@ -1,5 +1,5 @@
 
-import { useMemo, useCallback } from "react";
+import { useMemo, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   motion,
@@ -469,6 +469,11 @@ const QuickAccess = () => {
 
 const AdminDashboard = () => {
   const { t, i18n } = useTranslation(["admin", "common", "dashboard", "reports"]);
+  const [isMobileViewport, setIsMobileViewport] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(max-width: 640px)").matches,
+  );
   const {
     incidents,
     isLoading: incidentsLoading,
@@ -644,6 +649,17 @@ const AdminDashboard = () => {
 
   const shouldReduceMotion = useReducedMotion();
 
+  useEffect(() => {
+    const mobileViewport = window.matchMedia("(max-width: 640px)");
+    const handleViewportChange = (event) => {
+      setIsMobileViewport(event.matches);
+    };
+
+    mobileViewport.addEventListener("change", handleViewportChange);
+    return () =>
+      mobileViewport.removeEventListener("change", handleViewportChange);
+  }, []);
+
   const isPageLoading = incidentsLoading || isUsersLoading;
   const pageError = incidentsError;
 
@@ -804,8 +820,8 @@ const AdminDashboard = () => {
                       data={statusChartData}
                       dataKey="value"
                       nameKey="name"
-                      innerRadius={65}
-                      outerRadius={100}
+                      innerRadius={isMobileViewport ? 48 : 65}
+                      outerRadius={isMobileViewport ? 72 : 100}
                       paddingAngle={3}
                       stroke="none"
                       isAnimationActive={isAnimationActive}

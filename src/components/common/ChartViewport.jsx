@@ -35,7 +35,7 @@ const ChartViewport = ({
   return (
     <div
       ref={ref}
-      className={className}
+      className={`chart-viewport ${className}`.trim()}
       style={style}
     >
       {typeof children === 'function'

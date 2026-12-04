@@ -7,7 +7,7 @@ const MainLayout = ({ className = "" }) => {
   const location = useLocation();
   const shouldReduceMotion = useReducedMotion();
   const isMapHome =
-    location.pathname === "/dashboard" || location.pathname === "/map";
+    location.pathname === "/home" || location.pathname === "/map";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const outletContext = useMemo(
     () => ({ sidebarOpen, setSidebarOpen }),

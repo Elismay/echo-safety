@@ -51,7 +51,7 @@ const ReportCreationRoute = () => {
 
   if (isLoading) return null;
   if (!user) return <Navigate to="/login" replace />;
-  if (user.role !== 'user') return <Navigate to="/dashboard" replace />;
+  if (user.role !== 'user') return <Navigate to="/home" replace />;
 
   return <CreateReport />;
 };
@@ -82,7 +82,7 @@ function App() {
       </AnimatePresence>
       <BrowserRouter>
           <Routes>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/" element={<Navigate to="/home" replace />} />
 
           {/* Public routes (outside MainLayout) */}
           <Route
@@ -114,7 +114,11 @@ function App() {
               </IncidentsProvider>
             }
           >
-            <Route path="dashboard" element={<Dashboard />} />
+            <Route path="home" element={<Dashboard />} />
+            <Route
+              path="dashboard"
+              element={<Navigate to="/home" replace />}
+            />
             <Route
               path="admin"
               element={
@@ -203,7 +207,7 @@ function App() {
               element={<Settings />}
             />
           </Route>
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<Navigate to="/home" replace />} />
           </Routes>
       </BrowserRouter>
     </>

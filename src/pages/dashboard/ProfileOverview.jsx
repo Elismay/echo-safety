@@ -32,17 +32,16 @@ import {
   getSeverityStyles,
 } from "../../utils/notificationPresentation";
 import {
-  PieChart,
-  Pie,
-  Cell,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
+  RadarChart,
+  PolarGrid,
+  PolarAngleAxis,
+  PolarRadiusAxis,
+  Radar,
+  FunnelChart,
+  Funnel,
+  LabelList,
   Tooltip,
   ResponsiveContainer,
-  Legend,
 } from "recharts";
 import { useTranslation } from "react-i18next";
 
@@ -64,6 +63,16 @@ const typeColors = {
   other: "bg-slate-500",
 };
 
+const PROFILE_INCIDENT_TYPES = Object.keys(typeColors);
+const PROFILE_PIPELINE_STATUSES = ["Pending", "Processing", "Verified", "Resolved"];
+const PROFILE_PIPELINE_COLORS = {
+  total: "#326b8b",
+  Pending: "#287da2",
+  Processing: "#315f9a",
+  Verified: "#216f91",
+  Resolved: "#1d6675",
+};
+
 const SAVE_SUCCESS_TIMEOUT_MS = 3000;
 
 const CustomTooltip = ({ active, payload, label }) => {
@@ -72,18 +81,33 @@ const CustomTooltip = ({ active, payload, label }) => {
   }
 
   return (
-    <div className="glass-surface-strong p-3 rounded-lg border border-rain-mist/30 text-sm">
-      <p className="font-medium text-fog-silver">{label}</p>
+    <div className="min-w-36 rounded-xl border border-cyan-100/35 bg-[#081a2b]/95 p-3 text-sm shadow-[0_12px_30px_rgba(0,0,0,0.42),0_0_16px_rgba(34,211,238,0.18)] backdrop-blur-md">
+      {label && (
+        <p className="font-semibold text-fog-silver">{label}</p>
+      )}
 
-      {payload.map((entry, index) => (
-        <p
-          key={index}
-          className="text-cloud-grey"
-          style={{ color: entry.color }}
-        >
-          {entry.name}: {entry.value}
-        </p>
-      ))}
+      <div className={label ? "mt-2 space-y-1.5" : "space-y-1.5"}>
+        {payload.map((entry, index) => (
+          <div
+            key={`${entry.name}-${index}`}
+            className="flex items-center justify-between gap-4"
+          >
+            <span className="flex min-w-0 items-center gap-2 text-cloud-grey">
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-full ring-2 ring-white/15"
+                style={{
+                  backgroundColor: entry.color ?? "#67e8f9",
+                  boxShadow: `0 0 8px ${entry.color ?? "#67e8f9"}`,
+                }}
+              />
+              <span className="truncate">{entry.name}</span>
+            </span>
+            <strong className="shrink-0 tabular-nums text-fog-silver">
+              {entry.value}
+            </strong>
+          </div>
+        ))}
+      </div>
     </div>
   );
 };
@@ -326,45 +350,60 @@ const ProfileOverview = () => {
     }));
   }, [t, userIncidents]);
 
-  const reportsPerMonth = useMemo(() => {
-    const months = [];
-    const now = new Date();
-
-    for (let i = 5; i >= 0; i--) {
-      const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
-
-      months.push({
-        month: date.toLocaleDateString(i18n.resolvedLanguage, {
-          month: "short",
-          year: "2-digit",
-        }),
-        key: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`,
-        count: 0,
-      });
-    }
+  const incidentTypeDistribution = useMemo(() => {
+    const counts = new Map(PROFILE_INCIDENT_TYPES.map((type) => [type, 0]));
 
     userIncidents.forEach((incident) => {
-      if (!incident.createdAt) {
-        return;
-      }
+      const type = String(incident.type ?? "other")
+        .trim()
+        .toLowerCase()
+        .replace(/[\s_]+/g, "-");
 
-      const date = new Date(incident.createdAt);
-
-      if (Number.isNaN(date.getTime())) {
-        return;
-      }
-
-      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-
-      const found = months.find((month) => month.key === key);
-
-      if (found) {
-        found.count++;
-      }
+      counts.set(type, (counts.get(type) ?? 0) + 1);
     });
 
-    return months;
-  }, [i18n.resolvedLanguage, userIncidents]);
+    return Array.from(counts.entries()).map(([type, value]) => ({
+      category: t(`reports:types.${type}`, { defaultValue: type }),
+      value,
+    }));
+  }, [t, userIncidents]);
+
+  const reportPipeline = useMemo(() => {
+    const total = userIncidents.length;
+    if (total === 0) {
+      return [];
+    }
+
+    const counts = new Map(
+      statusDistribution.map(({ status, value }) => [status.toLowerCase(), value])
+    );
+    const stages = [
+      {
+        name: t("common:profile.totalReports"),
+        value: total,
+        fill: PROFILE_PIPELINE_COLORS.total,
+      },
+      ...PROFILE_PIPELINE_STATUSES.filter(
+        (status) => (counts.get(status.toLowerCase()) ?? 0) > 0
+      ).map((status) => ({
+        name: t(`common:status.${status.toLowerCase()}`),
+        value: counts.get(status.toLowerCase()),
+        fill: PROFILE_PIPELINE_COLORS[status],
+      })),
+    ];
+
+    return stages.map((stage) => ({
+      ...stage,
+      percentage: Math.round((stage.value / total) * 100),
+    }));
+  }, [statusDistribution, t, userIncidents.length]);
+
+  const rejectedCount =
+    statusDistribution.find(({ status }) => status.toLowerCase() === "rejected")
+      ?.value ?? 0;
+  const activeCategoryCount = incidentTypeDistribution.filter(
+    ({ value }) => value > 0
+  ).length;
 
   const sortedReports = useMemo(() => {
     return [...userIncidents].sort(
@@ -638,24 +677,17 @@ const ProfileOverview = () => {
   }
 
   return (
-    <div className="mx-auto max-w-[1680px] space-y-6">
-      <header className="flex flex-col gap-1">
-        <p className="text-sm font-medium text-rain-mist">{t("common:profile.accountSpace")}</p>
-        <h1 className="text-2xl font-semibold tracking-tight text-fog-silver">
-          {t("common:profile.yourProfile")}
-        </h1>
-      </header>
-
-      <div className="grid grid-cols-1 items-start gap-5 2xl:grid-cols-[minmax(260px,0.82fr)_minmax(440px,1.35fr)_minmax(270px,0.83fr)]">
+    <div className="mx-auto flex max-w-[1680px] flex-col gap-4">
+      <div className="grid min-w-0 grid-cols-1 items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_180px] xl:grid-cols-[minmax(0,1fr)_220px]">
       {/* Profile Header - Hero Section */}
-      <header className="relative min-w-0 overflow-hidden rounded-[24px] border border-rain-mist/25 bg-[#19354D]/80 shadow-[0_22px_55px_rgba(6,20,35,0.22)] backdrop-blur-2xl 2xl:sticky 2xl:top-6">
+      <header className="relative min-w-0 overflow-hidden rounded-2xl border border-rain-mist/25 bg-[#19354D]/80 shadow-[0_18px_42px_rgba(6,20,35,0.2)] backdrop-blur-2xl">
         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-rain-mist/70 via-sky-300/35 to-transparent" />
         <div className="absolute -right-20 -top-20 h-48 w-48 rounded-full bg-sky-300/8 blur-3xl" />
-        <div className="relative p-5 sm:p-7 2xl:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-6">
-            <div className="flex w-full flex-col items-center gap-5 sm:flex-row sm:items-center 2xl:flex-col">
+        <div className="relative p-4 sm:p-5">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+            <div className="flex w-full min-w-0 flex-col items-center gap-4 sm:flex-row">
               <div className="relative flex-shrink-0">
-                <div className="flex h-32 w-32 items-center justify-center rounded-full border-2 border-rain-mist/55 bg-[#294762]/70 shadow-[0_0_32px_rgba(125,211,252,0.18)] backdrop-blur-2xl">
+                <div className="flex h-16 w-16 items-center justify-center rounded-full border border-rain-mist/55 bg-[#294762]/70 shadow-[0_0_24px_rgba(125,211,252,0.16)] backdrop-blur-2xl sm:h-20 sm:w-20">
                   <span className="text-4xl font-bold text-gradient select-none">
                     {initial}
                   </span>
@@ -674,7 +706,7 @@ const ProfileOverview = () => {
                 )}
               </div>
 
-              <div className="min-w-0 flex-1 text-center sm:text-left 2xl:w-full 2xl:text-center">
+              <div className="min-w-0 flex-1 text-center sm:text-left">
                 {isEditing ? (
                   <form onSubmit={handleSaveProfile} className="space-y-4 w-full">
                     <div>
@@ -738,19 +770,19 @@ const ProfileOverview = () => {
                       </Badge>
                     </div>
 
-                    <p className="mt-3 flex items-center justify-center gap-2 truncate text-sm text-cloud-grey sm:justify-start 2xl:justify-center">
+                    <p className="mt-3 flex items-center justify-center gap-2 truncate text-sm text-cloud-grey sm:justify-start">
                       <Mail className="h-4 w-4 flex-shrink-0 text-rain-mist" />
                       {user.email}
                     </p>
                     {formattedJoinedDate && (
-                      <p className="mt-2 flex items-center justify-center gap-2 text-xs text-cloud-grey sm:justify-start 2xl:justify-center">
+                      <p className="mt-2 flex items-center justify-center gap-2 text-xs text-cloud-grey sm:justify-start">
                         <CalendarDays className="h-3.5 w-3.5 text-rain-mist" />
                         {t("common:profile.memberSince", { date: formattedJoinedDate })}
                       </p>
                     )}
 
-                    <div className="mt-4 rounded-2xl border border-rain-mist/20 bg-[#0F293F]/55 p-4 shadow-[inset_0_1px_0_rgba(220,232,239,0.06)]">
-                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between 2xl:flex-col 2xl:items-start">
+                    <div className="mt-4 rounded-xl border border-rain-mist/20 bg-[#0F293F]/55 p-3 shadow-[inset_0_1px_0_rgba(220,232,239,0.06)]">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-lg glass-surface-strong flex items-center justify-center flex-shrink-0">
                             <svg className="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -817,8 +849,62 @@ const ProfileOverview = () => {
         </div>
       </header>
 
-      {/* Main Content Card */}
-      <Card className="min-w-0 space-y-6 rounded-[24px] border border-rain-mist/20 bg-[#163047]/78 p-5 shadow-[0_22px_55px_rgba(6,20,35,0.18)] backdrop-blur-2xl sm:p-6">
+      <aside
+        className="grid grid-cols-1 gap-2 sm:grid-cols-3 md:grid-cols-1"
+        aria-label={t("common:profile.profileStatistics")}
+      >
+        {[
+          {
+            label: t("common:profile.totalReports"),
+            value: reportCount,
+            icon: FileText,
+            tone: "text-sky-200 border-sky-200/20 bg-sky-300/10",
+          },
+          {
+            label: t("common:profile.pendingReview"),
+            value: pendingCount,
+            icon: Clock3,
+            tone: "text-amber-200 border-amber-200/20 bg-amber-300/10",
+          },
+          {
+            label: t("common:status.resolved"),
+            value: resolvedCount,
+            icon: BadgeCheck,
+            tone: "text-cyan-200 border-cyan-200/20 bg-cyan-300/10",
+          },
+        ].map(({ label, value, icon: Icon, tone }, index) => (
+          <motion.div
+            key={label}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: prefersReducedMotion ? 0 : 0.3,
+              delay: prefersReducedMotion ? 0 : index * 0.06,
+              ease: "easeOut",
+            }}
+            className="flex min-w-0 items-center gap-3 rounded-xl border border-rain-mist/20 bg-[#1B3A52]/75 p-3 shadow-[inset_0_1px_0_rgba(220,232,239,0.06)]"
+          >
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${tone}`}>
+              <Icon className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1 truncate text-xs text-cloud-grey">
+              {label}
+            </span>
+            <span className="shrink-0 text-xl font-semibold tabular-nums text-fog-silver">
+              <AnimatedNumber
+                value={value}
+                locale={i18n.resolvedLanguage}
+                duration={1}
+                delay={index * 0.06}
+              />
+            </span>
+          </motion.div>
+        ))}
+      </aside>
+      </div>
+
+      {/* Profile activity and analytics */}
+      <section className="order-3 min-w-0 space-y-5 rounded-2xl border border-rain-mist/20 bg-[#163047]/78 p-4 shadow-[0_18px_42px_rgba(6,20,35,0.18)] backdrop-blur-2xl sm:p-5">
         {saveSuccess && (
           <Alert type="success" title={t("common:profile.profileUpdated")}>
             {t("common:profile.profileUpdatedDescription")}
@@ -831,44 +917,6 @@ const ProfileOverview = () => {
           </Alert>
         )}
 
-        {/* Statistics Strip - KPI Row */}
-        <div
-          className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4"
-          role="region"
-          aria-label={t("common:profile.profileStatistics")}
-        >
-          <StatCard
-            label={t("common:profile.totalReports")}
-            value={reportCount}
-            icon={FileText}
-            accentColor="text-sky-200"
-            iconStyle="border-sky-200/25 bg-sky-300/10 text-sky-200 shadow-[0_0_20px_rgba(56,189,248,0.14)]"
-            glowStyle="bg-sky-300/10"
-            prefersReducedMotion={prefersReducedMotion}
-            delay={0}
-          />
-          <StatCard
-            label={t("common:profile.pendingReview")}
-            value={pendingCount}
-            icon={Clock3}
-            accentColor="text-amber-200"
-            iconStyle="border-amber-200/25 bg-amber-300/10 text-amber-200 shadow-[0_0_20px_rgba(252,211,77,0.12)]"
-            glowStyle="bg-amber-300/10"
-            prefersReducedMotion={prefersReducedMotion}
-            delay={100}
-          />
-          <StatCard
-            label={t("common:status.resolved")}
-            value={resolvedCount}
-            icon={BadgeCheck}
-            accentColor="text-cyan-200"
-            iconStyle="border-cyan-200/25 bg-cyan-300/10 text-cyan-200 shadow-[0_0_20px_rgba(103,232,249,0.14)]"
-            glowStyle="bg-cyan-300/10"
-            prefersReducedMotion={prefersReducedMotion}
-            delay={200}
-          />
-        </div>
-
         {volunteerStatus === "approved" && (
           <section
             className="space-y-3"
@@ -877,7 +925,7 @@ const ProfileOverview = () => {
             <h2 className="text-lg font-semibold text-fog-silver">
               {t("common:profile.volunteerStatistics")}
             </h2>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {[
                 ["totalOffers", volunteerStats.offers, HeartHandshake],
                 ["acceptedOffers", volunteerStats.acceptedOffers, BadgeCheck],
@@ -901,149 +949,175 @@ const ProfileOverview = () => {
           </section>
         )}
 
-        {/* Charts Panel - Merged into single glass surface */}
-        {(statusDistribution.length > 0 ||
-          reportsPerMonth.some((month) => month.count > 0)) && (
-          <div className="glass-surface-strong space-y-5 rounded-2xl border border-rain-mist/30 p-4 sm:p-5">
-            <div className="grid grid-cols-1 gap-5">
-              {/* Status Distribution - Pie/Donut Chart */}
-              <div className="space-y-4 rounded-2xl border border-rain-mist/15 bg-[#102B42]/45 p-4">
-                <h3 className="text-lg font-medium text-fog-silver flex items-center gap-2">
-                  <svg className="w-5 h-5 text-rain-mist" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
-                  </svg>
-                  {t("common:profile.statusDistribution")}
-                </h3>
+        {/* Profile analytics charts */}
+        {reportCount > 0 && (
+          <section aria-label={t("common:profile.profileStatistics")} className="space-y-3">
+            <h2 className="text-lg font-semibold text-fog-silver">
+              {t("common:profile.profileStatistics")}
+            </h2>
+            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+            <article className="glass-surface-strong min-w-0 rounded-2xl border border-rain-mist/25 p-4 sm:p-5">
+              <header className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-base font-semibold text-fog-silver">
+                    {t("common:profile.incidentCategories")}
+                  </h3>
+                  <p className="mt-1 text-sm text-cloud-grey">
+                    {t("common:profile.incidentCategoriesDescription")}
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-lg border border-rain-mist/20 bg-rain-blue/20 px-2.5 py-1.5 text-xs font-medium text-rain-mist">
+                  {t("common:profile.activeIncidentTypes", {
+                    count: activeCategoryCount,
+                  })}
+                </span>
+              </header>
 
-                <ChartViewport
-                  className="h-72"
-                  style={{ minHeight: "280px" }}
-                  shouldReduceMotion={prefersReducedMotion}
-                >
-                  {(isAnimationActive) => (
+              <ChartViewport
+                className="mt-3 h-60"
+                shouldReduceMotion={prefersReducedMotion}
+              >
+                {(isAnimationActive) => (
                   <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={statusDistribution}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={60}
-                        outerRadius={95}
-                        paddingAngle={3}
+                    <RadarChart
+                      key={isAnimationActive ? "active" : "inactive"}
+                      data={incidentTypeDistribution}
+                      outerRadius="66%"
+                      margin={{ top: 8, right: 12, bottom: 8, left: 12 }}
+                    >
+                      <PolarGrid
+                        gridType="polygon"
+                        stroke="rgba(169, 197, 216, 0.28)"
+                      />
+                      <PolarAngleAxis
+                        dataKey="category"
+                        tick={{ fill: "#d0e0ea", fontSize: 11 }}
+                        tickLine={false}
+                      />
+                      <PolarRadiusAxis
+                        angle={90}
+                        domain={[0, "dataMax"]}
+                        tickCount={4}
+                        tick={{ fill: "#9bb5c7", fontSize: 10 }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <Tooltip content={<CustomTooltip />} />
+                      <Radar
+                        name={t("common:profile.reportsLabel")}
                         dataKey="value"
-                        nameKey="name"
-                        label={({ name, percent }) =>
-                          percent > 0.05 ? `${name} ${(percent * 100).toFixed(0)}%` : ""
-                        }
-                        labelLine={false}
+                        stroke="#67e8f9"
+                        strokeWidth={2.5}
+                        fill="#22d3ee"
+                        fillOpacity={0.32}
+                        dot={{
+                          r: 3.5,
+                          fill: "#22d3ee",
+                          stroke: "#f0fbff",
+                          strokeWidth: 1,
+                        }}
+                        activeDot={{
+                          r: 5,
+                          fill: "#f0fbff",
+                          stroke: "#22d3ee",
+                          strokeWidth: 2,
+                          filter: "drop-shadow(0 0 6px rgba(34, 211, 238, 0.95))",
+                        }}
                         isAnimationActive={isAnimationActive}
                         animationBegin={100}
-                        animationDuration={750}
+                        animationDuration={850}
                         animationEasing="ease-out"
-                      >
-                        {statusDistribution.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} />
-                        ))}
-                      </Pie>
-
-                      <Tooltip content={<CustomTooltip />} />
-
-                      <Legend
-                        layout="vertical"
-                        align="right"
-                        verticalAlign="middle"
-                        iconType="circle"
-                        iconSize={8}
-                        formatter={(value) => (
-                          <span className="text-cloud-grey text-sm">{value}</span>
-                        )}
                       />
-                    </PieChart>
+                    </RadarChart>
                   </ResponsiveContainer>
+                )}
+              </ChartViewport>
+            </article>
+
+            <article className="glass-surface-strong min-w-0 rounded-2xl border border-rain-mist/25 p-4 sm:p-5">
+              <header className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-base font-semibold text-fog-silver">
+                    {t("common:profile.reportPipeline")}
+                  </h3>
+                  <p className="mt-1 text-sm text-cloud-grey">
+                    {t("common:profile.reportPipelineDescription")}
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="rounded-lg border border-rain-mist/20 bg-rain-blue/20 px-2.5 py-1 text-xs text-rain-mist">
+                    <span className="font-semibold text-fog-silver">
+                      {reportCount}
+                    </span>{" "}
+                    {t("common:profile.reportsLabel")}
+                  </span>
+                  {rejectedCount > 0 && (
+                    <span className="text-xs text-cloud-grey">
+                      {t("common:status.rejected")}: {rejectedCount}
+                    </span>
                   )}
-                  </ChartViewport>
-              </div>
+                </div>
+              </header>
 
-              {/* Reports Per Month - Vertical Bar Chart */}
-              <div className="space-y-4 rounded-2xl border border-rain-mist/15 bg-[#102B42]/45 p-4">
-                <h3 className="text-lg font-medium text-fog-silver flex items-center gap-2">
-                  <svg className="w-5 h-5 text-rain-mist" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                  </svg>
-                  {t("common:profile.reportsPerMonth")}
-                </h3>
-
-                <ChartViewport
-                  className="h-72"
-                  style={{ minHeight: "280px" }}
-                  shouldReduceMotion={prefersReducedMotion}
-                >
-                  {(isAnimationActive) => (
+              <ChartViewport
+                className="mt-3 h-60"
+                shouldReduceMotion={prefersReducedMotion}
+              >
+                {(isAnimationActive) => (
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={reportsPerMonth}>
-                      <CartesianGrid
-                        strokeDasharray="3 3"
-                        stroke="rgba(169, 197, 216, 0.1)"
-                        horizontal={true}
-                        vertical={false}
-                      />
-
-                      <YAxis
-                        type="number"
-                        tick={{
-                          fill: "#c1d0da",
-                          fontSize: 11,
-                        }}
-                        axisLine={false}
-                        tickLine={false}
-                      />
-
-                      <XAxis
-                        dataKey="month"
-                        tick={{
-                          fill: "#c1d0da",
-                          fontSize: 10,
-                        }}
-                        axisLine={false}
-                        tickLine={false}
-                        interval="preserveStartEnd"
-                      />
-
+                    <FunnelChart
+                      key={isAnimationActive ? "active" : "inactive"}
+                      margin={{ top: 8, right: 54, bottom: 8, left: 90 }}
+                    >
                       <Tooltip content={<CustomTooltip />} />
-
-                      <Bar
-                        dataKey="count"
-                        name={t("common:profile.reportsLabel")}
-                        fill={
-                          `url(#barGradient)`
-                        }
-                        radius={[4, 4, 0, 0]}
-                        maxBarSize={36}
+                      <Funnel
+                        data={reportPipeline}
+                        dataKey="value"
+                        nameKey="name"
+                        lastShapeType="rectangle"
+                        activeShape={{
+                          stroke: "#f0fbff",
+                          strokeWidth: 2,
+                          filter:
+                            "drop-shadow(0 0 8px rgba(103, 232, 249, 0.9))",
+                        }}
                         isAnimationActive={isAnimationActive}
-                        animationBegin={200}
+                        animationBegin={120}
                         animationDuration={750}
                         animationEasing="ease-out"
                       >
-                        <defs>
-                          <linearGradient id="barGradient" x1="0" y1="1" x2="0" y2="0">
-                            <stop offset="0%" stopColor="#405d78" />
-                            <stop offset="100%" stopColor="#7dd3fc" />
-                          </linearGradient>
-                        </defs>
-                      </Bar>
-                    </BarChart>
+                        <LabelList
+                          dataKey="name"
+                          position="left"
+                          fill="#d0e0ea"
+                          fontSize={10}
+                        />
+                        <LabelList
+                          dataKey="value"
+                          position="center"
+                          fill="#f0fbff"
+                          fontSize={13}
+                          fontWeight={700}
+                        />
+                        <LabelList
+                          dataKey="percentage"
+                          position="right"
+                          fill="#b9d1df"
+                          fontSize={10}
+                          formatter={(value) => `${value}%`}
+                        />
+                      </Funnel>
+                    </FunnelChart>
                   </ResponsiveContainer>
-                  )}
-                  </ChartViewport>
-              </div>
+                )}
+              </ChartViewport>
+            </article>
             </div>
-          </div>
+          </section>
         )}
 
         {/* Empty Charts State */}
-        {(statusDistribution.length === 0 &&
-          !reportsPerMonth.some((month) => month.count > 0)) && (
+        {reportCount === 0 && (
           <div className="glass-surface-strong border border-rain-mist/30 rounded-2xl p-12 text-center">
             <svg
               className="w-16 h-16 text-rain-mist/50 mx-auto mb-4"
@@ -1065,9 +1139,9 @@ const ProfileOverview = () => {
             </p>
           </div>
         )}
-      </Card>
+      </section>
 
-      <aside className="min-w-0 overflow-hidden rounded-[24px] border border-rain-mist/20 bg-[#163047]/78 shadow-[0_22px_55px_rgba(6,20,35,0.18)] backdrop-blur-2xl 2xl:sticky 2xl:top-6">
+      <aside className="order-2 min-w-0 overflow-hidden rounded-2xl border border-rain-mist/20 bg-[#163047]/78 shadow-[0_18px_42px_rgba(6,20,35,0.18)] backdrop-blur-2xl">
         <div className="flex items-start justify-between gap-3 border-b border-rain-mist/15 p-5">
           <div className="flex items-start gap-3">
             <div className="rounded-xl border border-rain-mist/20 bg-rain-blue/20 p-2.5 text-rain-mist">
@@ -1098,14 +1172,14 @@ const ProfileOverview = () => {
           </Alert>
         )}
 
-        <div className="space-y-2 p-3">
+        <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2 xl:grid-cols-3">
           {notificationsLoading ? (
-            <div className="space-y-2 p-2" aria-label={t("common:profile.loadingNotifications")}>
+            <div className="col-span-full grid grid-cols-1 gap-2 p-2 sm:grid-cols-2 xl:grid-cols-3" aria-label={t("common:profile.loadingNotifications")}>
               <div className="h-20 animate-pulse rounded-2xl bg-rain-blue/15" />
               <div className="h-20 animate-pulse rounded-2xl bg-rain-blue/10" />
             </div>
           ) : notifications.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-rain-mist/20 px-4 py-10 text-center">
+            <div className="col-span-full rounded-2xl border border-dashed border-rain-mist/20 px-4 py-7 text-center">
               <Bell className="mx-auto h-7 w-7 text-rain-mist/70" />
               <p className="mt-3 text-sm font-medium text-fog-silver">
                 {t("common:profile.noNotifications")}
@@ -1191,10 +1265,9 @@ const ProfileOverview = () => {
           )}
         </div>
       </aside>
-      </div>
 
       {/* My Reports Section */}
-      <section aria-labelledby="my-reports-heading">
+      <section className="order-4 space-y-4" aria-labelledby="my-reports-heading">
         <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <h2
             id="my-reports-heading"
@@ -1258,7 +1331,7 @@ const ProfileOverview = () => {
             </Button>
           </Card>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
             {sortedReports.map((incident) => {
               const status = incident.status ?? "Pending";
 

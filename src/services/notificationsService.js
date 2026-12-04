@@ -578,7 +578,7 @@ export const createAccountManagementNotification = async ({
     isRead: false,
     eventKey: `${type}:${recipientId}:${createdAt}`,
     metadata: {
-      route: '/dashboard',
+      route: '/home',
       blockedUntil: blockedUntil ?? null,
       reason: reason ?? null,
     },

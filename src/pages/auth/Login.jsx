@@ -66,7 +66,7 @@ const Login = () => {
                 search: destination.search ?? '',
                 hash: destination.hash ?? '',
               }
-            : '/dashboard';
+            : '/home';
         navigate(safeDestination, { replace: true });
       } else {
         if (typeof result.error === 'string' && result.error.startsWith('ACCOUNT_BLOCKED|')) {
