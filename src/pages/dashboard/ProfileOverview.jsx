@@ -22,7 +22,9 @@ import {
   FileCheck2,
   FileText,
   HeartHandshake,
+  MapPin,
   Mail,
+  MoveUpRight,
 } from "lucide-react";
 import {
   isIncidentReportNotification,
@@ -44,6 +46,10 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { useTranslation } from "react-i18next";
+import {
+  DEFAULT_INCIDENT_ICON,
+  INCIDENT_TYPE_ICONS,
+} from "../../components/map/mapConstants";
 
 const statusConfig = {
   Pending: { label: "Pending", color: "#38bdf8" },
@@ -1337,8 +1343,6 @@ const ProfileOverview = () => {
 
               const config = statusConfig[status] ?? statusConfig.Pending;
 
-              const typeColorClass = typeColors[incident.type] ?? "bg-slate-500";
-
               const firstImageId = incident.images?.[0];
 
               const firstImageUrl = firstImageId
@@ -1350,7 +1354,6 @@ const ProfileOverview = () => {
                   key={incident.id}
                   incident={incident}
                   config={config}
-                  typeColorClass={typeColorClass}
                   firstImageUrl={firstImageUrl}
                   navigate={navigate}
                   prefersReducedMotion={prefersReducedMotion}
@@ -1443,109 +1446,114 @@ const StatCard = ({
 const ReportCard = ({
   incident,
   config,
-  typeColorClass,
   firstImageUrl,
   prefersReducedMotion,
   detailNavigationState,
 }) => {
   const { t, i18n } = useTranslation(["common", "reports"]);
+  const [imageFailed, setImageFailed] = useState(false);
   const status = incident.status ?? "Pending";
   const statusLabel = t(
     `common:status.${String(status).toLowerCase().replaceAll(" ", "_")}`,
     { defaultValue: statusConfig[status]?.label ?? status },
   );
-  const typeLabel = t(`reports:types.${incident.type}`, {
-    defaultValue: t("common:profile.unknownType"),
+  const incidentType = String(incident.type ?? "")
+    .trim()
+    .toLowerCase()
+    .replaceAll("_", "-");
+  const typeLabel = t(`reports:types.${incidentType}`, {
+    defaultValue: incidentType || t("common:profile.unknownType"),
   });
+  const TypeIcon =
+    INCIDENT_TYPE_ICONS[incidentType] ?? DEFAULT_INCIDENT_ICON;
+  const typeColorClass = typeColors[incidentType] ?? typeColors.other;
+  const hasImage = Boolean(firstImageUrl && !imageFailed);
+  const formattedDate = incident.createdAt
+    ? new Date(incident.createdAt).toLocaleDateString(i18n.resolvedLanguage, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      })
+    : t("common:profile.unknownDate");
 
   return (
     <Link
       to={`/reports/${incident.id}`}
       state={detailNavigationState}
-      className={`
-        group flex flex-col h-full rounded-xl overflow-hidden
-        glass-surface border border-rain-mist/30
-        transition-all duration-300
-        ${prefersReducedMotion ? "transition-none" : "hover:-translate-y-1 hover:border-rain-mist/50 hover:shadow-[0_12px_40px_rgba(24,43,64,0.4)]"}
-        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rain-mist focus-visible:ring-offset-2 focus-visible:ring-offset-storm-navy
-      `}
+      className={`group flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-rain-mist/25 bg-[#142e43]/85 shadow-[0_8px_24px_rgba(4,17,30,0.2)] transition-[transform,border-color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rain-mist focus-visible:ring-offset-2 focus-visible:ring-offset-storm-navy ${
+        prefersReducedMotion
+          ? ""
+          : "hover:-translate-y-1 hover:border-rain-mist/55 hover:shadow-[0_14px_30px_rgba(4,17,30,0.35)]"
+      }`}
       style={{
         borderLeft: `3px solid ${config.color}`,
       }}
     >
-      {/* Image Area */}
-      <div className="relative h-48 overflow-hidden">
-        {firstImageUrl ? (
+      <div className="relative h-32 shrink-0 overflow-hidden bg-[#10283b] sm:h-36">
+        {hasImage ? (
           <img
             src={firstImageUrl}
             alt={incident.title ?? t("common:profile.unknownIncident")}
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            className={`h-full w-full object-cover ${
+              prefersReducedMotion
+                ? ""
+                : "transition-transform duration-300 group-hover:scale-[1.03]"
+            }`}
             loading="lazy"
+            onError={() => setImageFailed(true)}
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center bg-rain-blue/20">
-            <div className="w-14 h-14 rounded-full glass-surface-strong flex items-center justify-center">
-              <span className="text-3xl">📷</span>
+          <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_110%,rgba(56,189,248,0.22),transparent_62%),linear-gradient(145deg,#193a54,#10283b)]">
+            <div
+              className="absolute -right-8 -top-12 h-36 w-36 rounded-full border border-rain-mist/10"
+              aria-hidden="true"
+            />
+            <div
+              className="absolute -bottom-20 -left-8 h-40 w-40 rounded-full border border-rain-mist/10"
+              aria-hidden="true"
+            />
+            <div className="relative flex h-14 w-14 items-center justify-center rounded-full border border-rain-mist/30 bg-[#0b2235]/70 text-rain-mist shadow-[0_0_24px_rgba(56,189,248,0.16)]">
+              <TypeIcon className="h-7 w-7" aria-hidden="true" />
             </div>
           </div>
         )}
 
-        {/* Type indicator overlay */}
-        <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full glass-surface-strong border border-rain-mist/30 text-xs font-medium text-fog-silver">
-          <span className={`w-2 h-2 rounded-full ${typeColorClass}`} aria-hidden="true" />
-          <span className="capitalize hidden sm:inline">
+        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2.5">
+          <span className="inline-flex max-w-[65%] items-center gap-1.5 truncate rounded-full border border-rain-mist/35 bg-[#0b2235]/85 px-2.5 py-1 text-[11px] font-medium text-fog-silver shadow-sm backdrop-blur-md">
+            <span className={`h-2 w-2 shrink-0 rounded-full ${typeColorClass}`} aria-hidden="true" />
             {typeLabel}
           </span>
-        </div>
-
-        {/* Status badge overlay */}
-        <div className="absolute top-3 right-3">
-          <Badge variant={status.toLowerCase()} className="text-xs">
+          <Badge variant={status.toLowerCase()} className="shrink-0 text-[11px]">
             {statusLabel}
           </Badge>
         </div>
-
-        {/* Gradient overlay bottom */}
-        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-storm-navy/80 to-transparent pointer-events-none" />
       </div>
 
-      {/* Content Area */}
-      <div className="flex flex-col flex-1 p-4">
-        <h3 className="text-lg font-semibold text-fog-silver mb-2 line-clamp-2 group-hover:text-rain-mist transition-colors">
+      <div className="flex min-h-0 flex-1 flex-col p-3 sm:p-3.5">
+        <h3 className="line-clamp-2 min-h-10 text-sm font-semibold leading-5 text-fog-silver transition-colors group-hover:text-rain-mist">
           {incident.title ?? t("common:profile.untitledIncident")}
         </h3>
 
-        <div className="flex items-center gap-2 mb-2 text-sm text-cloud-grey">
-          <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-          </svg>
+        <div className="mt-2 flex min-w-0 items-center gap-2 text-xs text-cloud-grey">
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-rain-mist" aria-hidden="true" />
           <span className="truncate">{incident.location ?? t("common:profile.unknownLocation")}</span>
         </div>
 
-        <div className="flex items-center gap-2 text-sm text-cloud-grey mt-auto pt-3 border-t border-rain-mist/20">
-          <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2-2v12a2 2 0 002 2z" />
-          </svg>
-          <span className="font-mono text-fog-silver">
-            {incident.createdAt
-              ? new Date(incident.createdAt).toLocaleDateString(i18n.resolvedLanguage, {
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                })
-              : t("common:profile.unknownDate")}
+        <div className="mt-auto flex items-center justify-between gap-2 border-t border-rain-mist/15 pt-2.5">
+          <span className="flex min-w-0 items-center gap-1.5 truncate text-[11px] text-cloud-grey">
+            <CalendarDays className="h-3.5 w-3.5 shrink-0 text-rain-mist" aria-hidden="true" />
+            <span className="truncate">{formattedDate}</span>
           </span>
-        </div>
-
-        {/* View Details indicator */}
-        <div className="mt-3 flex items-center justify-between text-xs text-cloud-grey opacity-0 group-hover:opacity-100 transition-opacity">
-          <span className="font-mono">#{incident.id}</span>
-          <span className="flex items-center gap-1 text-rain-mist font-medium">
+          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-rain-mist">
             {t("common:profile.viewDetails")}
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
+            <MoveUpRight
+              className={`h-3.5 w-3.5 ${
+                prefersReducedMotion
+                  ? ""
+                  : "transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+              }`}
+              aria-hidden="true"
+            />
           </span>
         </div>
       </div>
