@@ -13,6 +13,8 @@ import Modal from '../../components/common/Modal';
 import Pagination from '../../components/common/Pagination';
 import Spinner from '../../components/common/Spinner';
 import Select from '../../components/common/Select';
+import Textarea from '../../components/common/Textarea';
+import { useVolunteers } from '../../context/volunteersContext';
 import { useAuth } from '../../hooks/useAuth';
 
 const PAGE_SIZE = 8;
@@ -44,6 +46,9 @@ const AdminUsers = () => {
     unblockManagedUser,
     deleteManagedUser,
   } = useAuth();
+  const { refresh: refreshVolunteerWorkspace } = useVolunteers({
+    loadOnMount: false,
+  });
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -145,6 +150,9 @@ const AdminUsers = () => {
       password: '',
       role: 'user',
       volunteerStatus: null,
+      originalRole: 'user',
+      originalVolunteerStatus: null,
+      rejectionReason: '',
     });
   };
 
@@ -160,6 +168,9 @@ const AdminUsers = () => {
       password: '',
       role: account.role,
       volunteerStatus: account.volunteerStatus ?? null,
+      originalRole: account.role,
+      originalVolunteerStatus: account.volunteerStatus ?? null,
+      rejectionReason: '',
     });
   };
 
@@ -178,6 +189,16 @@ const AdminUsers = () => {
       editor.password.length < 6
     ) {
       nextFieldErrors.password = t('admin:userManagement.passwordLength');
+    }
+    const rejectingVolunteer =
+      editor.mode === 'edit' &&
+      editor.role === 'user' &&
+      editor.volunteerStatus === 'rejected' &&
+      editor.originalVolunteerStatus !== 'rejected';
+    if (rejectingVolunteer && !editor.rejectionReason.trim()) {
+      nextFieldErrors.rejectionReason = t(
+        'admin:userManagement.rejectionReasonRequired',
+      );
     }
     setFieldErrors(nextFieldErrors);
     if (Object.keys(nextFieldErrors).length > 0) {
@@ -199,8 +220,19 @@ const AdminUsers = () => {
           email: editor.email,
           role: editor.role,
           volunteerStatus: editor.role === 'user' ? editor.volunteerStatus : null,
+          ...(rejectingVolunteer
+            ? { rejectionReason: editor.rejectionReason.trim() }
+            : {}),
           ...(editor.password ? { password: editor.password } : {}),
         });
+        await refreshUsers();
+        if (
+          editor.role !== editor.originalRole ||
+          editor.volunteerStatus !== editor.originalVolunteerStatus ||
+          editor.volunteerStatus === 'rejected'
+        ) {
+          await refreshVolunteerWorkspace();
+        }
       }
       setEditor(null);
     }, editor.mode === 'create' ? 'createSuccess' : 'updateSuccess');
@@ -247,12 +279,12 @@ const AdminUsers = () => {
   };
 
   const statCards = [
-    ['total', 'totalUsers', Users],
-    ['active', 'activeUsers', Shield],
-    ['blocked', 'blockedUsers', Ban],
-    ['superAdmins', 'superAdmins', Shield],
-    ['operationsManagers', 'operationsManagers', Users],
-    ['volunteers', 'volunteers', Users],
+    ['total', 'totalUsers', Users, 'border-sky-300/25 bg-sky-400/10 text-sky-300'],
+    ['active', 'activeUsers', Shield, 'border-emerald-300/25 bg-emerald-400/10 text-emerald-300'],
+    ['blocked', 'blockedUsers', Ban, 'border-rose-300/25 bg-rose-400/10 text-rose-300'],
+    ['superAdmins', 'superAdmins', Shield, 'border-violet-300/25 bg-violet-400/10 text-violet-300'],
+    ['operationsManagers', 'operationsManagers', Users, 'border-cyan-300/25 bg-cyan-400/10 text-cyan-300'],
+    ['volunteers', 'volunteers', Users, 'border-amber-300/25 bg-amber-400/10 text-amber-300'],
   ];
 
   if (isUsersLoading && users.length === 0) {
@@ -277,7 +309,7 @@ const AdminUsers = () => {
             </p>
           </div>
           <Button onClick={openCreate}>
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 text-sky-300 dashboard-icon-glow" />
             {t('admin:userManagement.createUser')}
           </Button>
         </div>
@@ -287,7 +319,7 @@ const AdminUsers = () => {
       {success && <Alert type="success" title={t('common:actions.success')}>{success}</Alert>}
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {statCards.map(([key, labelKey, Icon], index) => (
+        {statCards.map(([key, labelKey, Icon, iconClass], index) => (
           <Card key={key} className="border border-rain-mist/20 p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -301,7 +333,9 @@ const AdminUsers = () => {
                   className="mt-2 block text-2xl font-semibold text-fog-silver"
                 />
               </div>
-              <Icon className="h-6 w-6 text-rain-mist" />
+              <div className={`rounded-xl border p-3 ${iconClass}`}>
+                <Icon className="h-6 w-6 dashboard-icon-glow" />
+              </div>
             </div>
           </Card>
         ))}
@@ -359,7 +393,7 @@ const AdminUsers = () => {
 
         {visibleUsers.length === 0 ? (
           <EmptyState
-            icon={<Users className="h-7 w-7" />}
+            icon={<Users className="h-7 w-7 text-sky-300 dashboard-icon-glow" />}
             title={t('admin:userManagement.noUsers')}
             description={t('admin:userManagement.noUsersDescription')}
           />
@@ -415,26 +449,26 @@ const AdminUsers = () => {
                       <td className="px-4 py-3">
                         <div className="flex gap-1">
                           <Button variant="ghost" onClick={() => setDetails(account)} title={t('admin:userManagement.viewDetails')}>
-                            <Users className="h-4 w-4" />
+                            <Users className="h-4 w-4 text-sky-300 dashboard-icon-glow" />
                           </Button>
                           {account.role !== 'admin' && (
                             <Button variant="ghost" onClick={() => openEdit(account)} title={t('admin:userManagement.editUser')}>
-                              <Pencil className="h-4 w-4" />
+                              <Pencil className="h-4 w-4 text-amber-300 dashboard-icon-glow" />
                             </Button>
                           )}
                           {account.role === 'user' && account.accountStatus === 'blocked' && (
                             <Button variant="ghost" onClick={() => void unblock(account)} title={t('admin:userManagement.unblockUser')}>
-                              <Unlock className="h-4 w-4" />
+                              <Unlock className="h-4 w-4 text-emerald-300 dashboard-icon-glow" />
                             </Button>
                           )}
                           {account.role === 'user' && account.accountStatus !== 'blocked' && (
                             <Button variant="ghost" onClick={() => setBlockTarget(account)} title={t('admin:userManagement.blockUser')}>
-                              <Ban className="h-4 w-4" />
+                              <Ban className="h-4 w-4 text-rose-300 dashboard-icon-glow" />
                             </Button>
                           )}
                           {account.id !== currentUser?.id && account.role !== 'admin' && (
                             <Button variant="ghost" onClick={() => setDeleteTarget(account)} title={t('admin:userManagement.deleteUser')}>
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 className="h-4 w-4 text-red-300 dashboard-icon-glow" />
                             </Button>
                           )}
                         </div>
@@ -588,6 +622,36 @@ const AdminUsers = () => {
                   <div className="hidden sm:block" aria-hidden="true" />
                 )}
               </div>
+              {editor.mode === 'edit' &&
+                editor.role === 'user' &&
+                editor.volunteerStatus === 'rejected' &&
+                editor.originalVolunteerStatus !== 'rejected' && (
+                  <Textarea
+                    id="managed-user-rejection-reason"
+                    name="rejectionReason"
+                    label={t('admin:userManagement.volunteerRejectionReason')}
+                    value={editor.rejectionReason}
+                    onChange={(event) => {
+                      setEditor((current) => ({
+                        ...current,
+                        rejectionReason: event.target.value,
+                      }));
+                      setFieldErrors((current) => ({
+                        ...current,
+                        rejectionReason: '',
+                      }));
+                    }}
+                    error={fieldErrors.rejectionReason}
+                    placeholder={t(
+                      'admin:userManagement.volunteerRejectionReasonPlaceholder',
+                    )}
+                    maxLength={1000}
+                    rows={3}
+                    required
+                    disabled={busy}
+                    className="mt-4"
+                  />
+                )}
             </section>
             <section className="space-y-2">
               <Input

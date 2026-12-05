@@ -15,7 +15,11 @@ import {
   unblockManagedUser as serviceUnblockManagedUser,
   deleteManagedUser as serviceDeleteManagedUser,
 } from "../services/authService";
-import { hasPermission, PERMISSIONS } from "../utils/permissions";
+import {
+  hasPermission,
+  isApprovedVolunteer,
+  PERMISSIONS,
+} from "../utils/permissions";
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -31,8 +35,7 @@ export const AuthProvider = ({ children }) => {
     (permission) => hasPermission(user, permission),
     [user],
   );
-  const canVolunteer =
-    user?.role === "user" && user?.volunteerStatus === "approved";
+  const canVolunteer = isApprovedVolunteer(user);
 
   // Initialization: initialize auth + restore session
   useEffect(() => {
@@ -112,6 +115,48 @@ export const AuthProvider = ({ children }) => {
       throw err;
     }
   }, []);
+  const syncVolunteerStatus = useCallback((userId, volunteerStatus) => {
+    if (
+      ![null, "pending", "approved", "rejected"].includes(volunteerStatus)
+    ) {
+      throw new Error("Invalid volunteer status synchronization");
+    }
+
+    setUser((currentUser) => {
+      if (
+        currentUser?.role !== "user" ||
+        Number(currentUser.id) !== Number(userId) ||
+        currentUser.volunteerStatus === volunteerStatus
+      ) {
+        return currentUser;
+      }
+
+      return { ...currentUser, volunteerStatus };
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!user || typeof window === "undefined") return undefined;
+
+    const handleUsersStorageChange = (event) => {
+      if (event.key !== "echo-safety-users") return;
+
+      void serviceRestoreSession()
+        .then(setUser)
+        .catch((refreshError) => {
+          setError(refreshError.message ?? "Failed to refresh account");
+        });
+
+      if (hasPermission(user, PERMISSIONS.USERS_VIEW)) {
+        void refreshUsers().catch((refreshError) => {
+          setError(refreshError.message ?? "Failed to load users");
+        });
+      }
+    };
+
+    window.addEventListener("storage", handleUsersStorageChange);
+    return () => window.removeEventListener("storage", handleUsersStorageChange);
+  }, [refreshUsers, user]);
 
   const login = useCallback(async (email, password) => {
     setError(null);
@@ -252,6 +297,7 @@ export const AuthProvider = ({ children }) => {
     isOperationsManager,
     can,
     canVolunteer,
+    syncVolunteerStatus,
     login,
     register,
     logout,
@@ -277,6 +323,7 @@ export const AuthProvider = ({ children }) => {
     isOperationsManager,
     can,
     canVolunteer,
+    syncVolunteerStatus,
     login,
     register,
     logout,

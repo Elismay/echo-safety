@@ -1,4 +1,5 @@
 import {
+  applyVolunteerRecordChanges,
   deleteVolunteerRecords,
   getVolunteerRecords,
   initializeVolunteerData,
@@ -33,6 +34,12 @@ const ACTIVE_ASSIGNMENT_STATUSES = [
   'assigned',
   'accepted',
   'in_progress',
+  'completion_pending',
+  'needs_review',
+];
+const ACTIVE_OFFER_STATUSES = [
+  'pending',
+  'accepted',
   'completion_pending',
   'needs_review',
 ];
@@ -282,6 +289,221 @@ export const getVolunteerWorkspace = async (currentUser) => {
   };
 };
 
+export const resetVolunteerMembership = async (
+  currentUser,
+  volunteerId,
+  rejectionReason,
+) => {
+  const admin = await requireAdmin(currentUser);
+  const userId = normalizeUserId(volunteerId);
+  const requestedReason =
+    typeof rejectionReason === 'string' ? rejectionReason.trim() : '';
+
+  const [applications, profiles, teams, assignments, offers, completions] =
+    await Promise.all([
+      getVolunteerRecords('applications'),
+      getVolunteerRecords('profiles'),
+      getVolunteerRecords('teams'),
+      getVolunteerRecords('assignments'),
+      getVolunteerRecords('offers'),
+      getVolunteerRecords('completions'),
+    ]);
+  const target = await getUserById(userId);
+  if (!target || target.role !== 'user') {
+    throw new Error('Only regular user accounts can have volunteer membership reset');
+  }
+  const previousRejectionReason = applications
+    .filter(
+      (application) =>
+        Number(application.userId) === userId &&
+        typeof application.rejectionReason === 'string' &&
+        application.rejectionReason.trim() &&
+        typeof application.status === 'string' &&
+        application.status.trim().toLowerCase() === 'rejected',
+    )
+    .sort(
+      (first, second) =>
+        new Date(second.reviewedAt ?? second.submittedAt ?? 0).getTime() -
+        new Date(first.reviewedAt ?? first.submittedAt ?? 0).getTime(),
+    )[0]?.rejectionReason.trim();
+  const reason = requestedReason || previousRejectionReason || '';
+  if (reason.length > 1000) {
+    throw new Error('Rejection reason must be at most 1000 characters');
+  }
+  if (!reason && target.volunteerStatus !== 'rejected') {
+    throw new Error('Rejection reason is required');
+  }
+  const now = new Date().toISOString();
+  const changedApplications = applications
+    .filter(
+      (application) =>
+        Number(application.userId) === userId &&
+        ['pending', 'approved'].includes(
+          typeof application.status === 'string'
+            ? application.status.trim().toLowerCase()
+            : '',
+        ),
+    )
+    .map((application) => ({
+      ...application,
+      status: 'rejected',
+      rejectionReason: reason || application.rejectionReason || null,
+      reviewedAt: now,
+      reviewedBy: Number(admin.id),
+    }));
+  const changedProfiles = profiles
+    .filter((profile) => Number(profile.userId) === userId)
+    .filter((profile) => profile.availability !== 'unavailable')
+    .map((profile) => ({
+      ...profile,
+      availability: 'unavailable',
+      updatedAt: now,
+    }));
+  const changedTeams = teams
+    .filter((team) =>
+      (Array.isArray(team.volunteerIds) ? team.volunteerIds : []).some(
+        (memberId) => Number(memberId) === userId,
+      ),
+    )
+    .map((team) => ({
+      ...team,
+      volunteerIds: team.volunteerIds.filter(
+        (memberId) => Number(memberId) !== userId,
+      ),
+      updatedAt: now,
+    }));
+  const activeAssignmentIds = new Set(
+    assignments
+      .filter(
+        (assignment) =>
+          Number(assignment.volunteerId) === userId &&
+          ACTIVE_ASSIGNMENT_STATUSES.includes(assignment.status),
+      )
+      .map((assignment) => assignment.id),
+  );
+  const changedAssignments = assignments
+    .filter((assignment) => Number(assignment.volunteerId) === userId)
+    .flatMap((assignment) => {
+      const shouldCancel = ACTIVE_ASSIGNMENT_STATUSES.includes(
+        assignment.status,
+      );
+      const hasTeam = assignment.teamId != null;
+      if (!shouldCancel && !hasTeam) return [];
+
+      const team = teams.find(
+        (item) => String(item.id) === String(assignment.teamId),
+      );
+      return [{
+        ...assignment,
+        ...(hasTeam && {
+          teamId: null,
+          teamSnapshot:
+            assignment.teamSnapshot ??
+            (team
+              ? {
+                  id: team.id,
+                  name: team.name,
+                  specialization: team.specialization ?? '',
+                }
+              : undefined),
+          teamMembershipRevokedAt: now,
+        }),
+        ...(shouldCancel && {
+          status: 'cancelled',
+          cancelledAt: now,
+          cancelledBy: Number(admin.id),
+          cancellationReason: reason,
+          updatedAt: now,
+        }),
+      }];
+    });
+  const cancelledAssignmentIds = new Set(
+    changedAssignments
+      .filter((assignment) => activeAssignmentIds.has(assignment.id))
+      .map((assignment) => assignment.id),
+  );
+  const changedOffers = offers
+    .filter(
+      (offer) =>
+        Number(offer.volunteerId) === userId &&
+        ACTIVE_OFFER_STATUSES.includes(offer.status),
+    )
+    .map((offer) => ({
+      ...offer,
+      status: 'cancelled',
+      cancellationReason: reason,
+      cancelledAt: now,
+      cancelledBy: Number(admin.id),
+      updatedAt: now,
+    }));
+  const changedCompletions = completions
+    .filter(
+      (completion) =>
+        cancelledAssignmentIds.has(completion.assignmentId) &&
+        completion.reviewStatus === 'pending',
+    )
+    .map((completion) => ({
+      ...completion,
+      reviewStatus: 'cancelled',
+      reviewedAt: now,
+      reviewedBy: Number(admin.id),
+      requestReason: reason,
+    }));
+
+  const previousRecords = {
+    ...(changedApplications.length && {
+      applications: applications.filter((application) =>
+        changedApplications.some((item) => item.id === application.id),
+      ),
+    }),
+    ...(changedProfiles.length && {
+      profiles: profiles.filter((profile) =>
+        changedProfiles.some((item) => item.id === profile.id),
+      ),
+    }),
+    ...(changedTeams.length && {
+      teams: teams.filter((team) =>
+        changedTeams.some((item) => item.id === team.id),
+      ),
+    }),
+    ...(changedAssignments.length && {
+      assignments: assignments.filter((assignment) =>
+        changedAssignments.some((item) => item.id === assignment.id),
+      ),
+    }),
+    ...(changedOffers.length && {
+      offers: offers.filter((offer) =>
+        changedOffers.some((item) => item.id === offer.id),
+      ),
+    }),
+    ...(changedCompletions.length && {
+      completions: completions.filter((completion) =>
+        changedCompletions.some((item) => item.id === completion.id),
+      ),
+    }),
+  };
+  const changedRecords = {
+    ...(changedApplications.length && { applications: changedApplications }),
+    ...(changedProfiles.length && { profiles: changedProfiles }),
+    ...(changedTeams.length && { teams: changedTeams }),
+    ...(changedAssignments.length && { assignments: changedAssignments }),
+    ...(changedOffers.length && { offers: changedOffers }),
+    ...(changedCompletions.length && { completions: changedCompletions }),
+  };
+
+  if (Object.keys(changedRecords).length > 0) {
+    await applyVolunteerRecordChanges({
+      upsert: changedRecords,
+    });
+  }
+
+  return async () => {
+    if (Object.keys(previousRecords).length > 0) {
+      await upsertVolunteerRecords(previousRecords);
+    }
+  };
+};
+
 export const submitVolunteerApplication = async (currentUser, data) => {
   const actor = await requireRegularUser(currentUser);
   const userId = Number(actor.id);
@@ -375,11 +597,18 @@ export const reviewVolunteerApplication = async (
   };
   const profile = await findProfile(applicantId);
   const nextProfile =
-    decision === 'approved' && !profile
-      ? defaultProfile(applicantId, {
+    decision === 'approved'
+      ? {
+          ...(profile ??
+            defaultProfile(applicantId, {
+              ...(application.profileSnapshot ?? {}),
+              evidenceIds: application.evidenceIds ?? [],
+            })),
           ...(application.profileSnapshot ?? {}),
-          evidenceIds: application.evidenceIds ?? [],
-        })
+          userId: applicantId,
+          availability: 'unavailable',
+          updatedAt: reviewedAt,
+        }
       : null;
 
   await upsertVolunteerRecords({
@@ -396,7 +625,11 @@ export const reviewVolunteerApplication = async (
   } catch (error) {
     await upsertVolunteerRecords({ applications: [application] });
     if (nextProfile) {
-      await deleteVolunteerRecords('profiles', [nextProfile.id]);
+      if (profile) {
+        await upsertVolunteerRecords({ profiles: [profile] });
+      } else {
+        await deleteVolunteerRecords('profiles', [nextProfile.id]);
+      }
     }
     throw error;
   }

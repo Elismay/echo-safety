@@ -29,7 +29,7 @@ const MapControls = ({
     <div
       role="group"
       aria-label={t('dashboard:map.mapControls')}
-      className="flex flex-col rounded-xl bg-storm-navy/95 p-1 shadow-xl backdrop-blur-xl"
+      className="flex flex-col rounded-xl p-1 shadow-xl backdrop-blur-xl"
     >
       <div className="map-zoom-controls">
         <button

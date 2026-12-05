@@ -14,6 +14,7 @@ import {
 } from '../data/adapters/incidentAdminNotesAdapter';
 import { getUserById as adapterGetUserById } from '../data/adapters/usersAdapter';
 import { hasPermission, PERMISSIONS } from '../utils/permissions';
+import { findPotentialDuplicateIncidents } from '../utils/incidentDuplicates';
 import {
   uploadImages as saveImages,
   deleteImages,
@@ -60,6 +61,29 @@ const requireAdmin = (currentUser) => {
 const requireReportCreator = (currentUser) => {
   if (!currentUser || currentUser.role !== 'user' || currentUser.id == null) {
     throw new Error('Only regular users can create incident reports.');
+  }
+};
+
+export class PotentialDuplicateIncidentError extends Error {
+  constructor(duplicates) {
+    super('Similar incident reports were found nearby.');
+    this.name = 'PotentialDuplicateIncidentError';
+    this.code = 'POTENTIAL_DUPLICATE_INCIDENT';
+    this.duplicates = duplicates;
+  }
+}
+
+const checkForDuplicateIncidents = async (incident, allowDuplicate) => {
+  if (allowDuplicate) return;
+
+  const existingIncidents = await adapterGetAllIncidents();
+  const duplicates = findPotentialDuplicateIncidents(
+    incident,
+    existingIncidents,
+  );
+
+  if (duplicates.length > 0) {
+    throw new PotentialDuplicateIncidentError(duplicates);
   }
 };
 
@@ -132,7 +156,11 @@ export const addAdminIncidentNote = async (
   });
 };
 
-export const createIncident = async (incident, currentUser) => {
+export const createIncident = async (
+  incident,
+  currentUser,
+  { allowDuplicate = false } = {},
+) => {
   requireReportCreator(currentUser);
 
   if (!incident || typeof incident !== 'object' || Array.isArray(incident)) {
@@ -140,6 +168,7 @@ export const createIncident = async (incident, currentUser) => {
   }
 
   validateIncidentSeverity(incident);
+  await checkForDuplicateIncidents(incident, allowDuplicate);
   return adapterCreateIncident(incident);
 };
 
@@ -541,6 +570,7 @@ export const createIncidentWithImages = async (
   incidentData,
   imageBlobs,
   currentUser,
+  { allowDuplicate = false } = {},
 ) => {
   requireReportCreator(currentUser);
 
@@ -553,6 +583,7 @@ export const createIncidentWithImages = async (
   }
 
   validateIncidentSeverity(incidentData);
+  await checkForDuplicateIncidents(incidentData, allowDuplicate);
 
   const savedImageIds = await saveImages(imageBlobs);
 

@@ -1,5 +1,5 @@
 const STORAGE_KEY = 'echo-safety-volunteers';
-const STORAGE_VERSION = 3;
+const STORAGE_VERSION = 4;
 const COLLECTIONS = [
   'applications',
   'profiles',
@@ -24,6 +24,14 @@ const createEmptyState = () => ({
   incidentReviews: [],
   incidentEvents: [],
 });
+
+const normalizeApplicationStatus = (status) => {
+  if (typeof status !== 'string') return status;
+  const normalized = status.trim().toLowerCase();
+  return ['pending', 'approved', 'rejected'].includes(normalized)
+    ? normalized
+    : status;
+};
 
 const getLocalStorage = () => {
   if (typeof globalThis === 'undefined' || !globalThis.localStorage) {
@@ -71,7 +79,18 @@ const readState = () => {
     }
   }
 
-  return { exists: true, state: migrated, originalVersion };
+  let applicationStatusesChanged = false;
+  migrated.applications = migrated.applications.map((application) => {
+    const status = normalizeApplicationStatus(application?.status);
+    if (status === application?.status) return application;
+    applicationStatusesChanged = true;
+    return { ...application, status };
+  });
+  if (originalVersion !== STORAGE_VERSION || applicationStatusesChanged) {
+    writeState(migrated);
+  }
+
+  return { exists: true, state: migrated, originalVersion: STORAGE_VERSION };
 };
 
 const writeState = (state) => {
@@ -221,11 +240,8 @@ const migrateLegacyUsers = (users) => {
 };
 
 export const initializeVolunteerData = async (users) => {
-  const { exists, state, originalVersion } = readState();
-  if (exists) {
-    if (originalVersion !== STORAGE_VERSION) writeState(state);
-    return;
-  }
+  const { exists } = readState();
+  if (exists) return;
 
   writeState(migrateLegacyUsers(users));
 };

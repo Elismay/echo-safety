@@ -13,7 +13,10 @@ import {
   unblockUser,
   deleteUser,
 } from '../data/adapters/usersAdapter';
-import { submitVolunteerApplication } from './volunteersService';
+import {
+  resetVolunteerMembership,
+  submitVolunteerApplication,
+} from './volunteersService';
 import { hasPermission, PERMISSIONS } from '../utils/permissions';
 import { createAccountManagementNotification } from './notificationsService';
 
@@ -237,7 +240,49 @@ export const updateManagedUser = async (targetId, updates) => {
   ) {
     throw new Error('You do not have permission to change roles.');
   }
-  return adminUpdateUser(numericTargetId, updates);
+
+  const isSettingRejectedStatus = updates.volunteerStatus === 'rejected';
+  const isRejectingVolunteer =
+    isSettingRejectedStatus && target.volunteerStatus !== 'rejected';
+  const { rejectionReason, ...userUpdates } = updates;
+  let rollbackVolunteerRecords = null;
+  if (isSettingRejectedStatus) {
+    if (
+      target.role !== 'user' ||
+      (userUpdates.role && userUpdates.role !== 'user')
+    ) {
+      throw new Error('Rejecting volunteer membership cannot change the user role.');
+    }
+    if (
+      isRejectingVolunteer &&
+      (typeof rejectionReason !== 'string' || !rejectionReason.trim())
+    ) {
+      throw new Error('A rejection reason is required.');
+    }
+    rollbackVolunteerRecords = await resetVolunteerMembership(
+      currentUser,
+      numericTargetId,
+      rejectionReason,
+    );
+  }
+
+  try {
+    const updatedUser = await adminUpdateUser(numericTargetId, userUpdates);
+    if (!updatedUser) throw new Error('User not found');
+    return updatedUser;
+  } catch (updateError) {
+    if (rollbackVolunteerRecords) {
+      try {
+        await rollbackVolunteerRecords();
+      } catch (rollbackError) {
+        throw new Error(
+          `User update failed (${updateError.message}) and volunteer reset could not be rolled back: ${rollbackError.message}`,
+          { cause: rollbackError },
+        );
+      }
+    }
+    throw updateError;
+  }
 };
 
 export const blockManagedUser = async (targetId, blockData) => {

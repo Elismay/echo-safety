@@ -942,7 +942,7 @@ test('migrates existing volunteer storage to include team messages and incident 
   const migrated = JSON.parse(
     globalThis.localStorage.getItem('echo-safety-volunteers'),
   );
-  assert.equal(migrated.version, 3);
+  assert.equal(migrated.version, 4);
   assert.deepEqual(migrated.teamMessages, []);
   assert.deepEqual(migrated.incidentEvents, []);
   assert.deepEqual(migrated.applications, applications);

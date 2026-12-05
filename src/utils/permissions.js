@@ -49,6 +49,20 @@ export const hasPermission = (user, permission) => {
   return ROLE_PERMISSIONS[normalizeRole(user.role)]?.has(permission) ?? false;
 };
 
+export const isApprovedVolunteer = (user) =>
+  Boolean(
+    user &&
+      user.role === 'user' &&
+      typeof user.volunteerStatus === 'string' &&
+      user.volunteerStatus.trim().toLowerCase() === 'approved' &&
+      user.isActive !== false &&
+      !user.deletedAt,
+  );
+
+export const canAccessVolunteerWorkspace = (user) =>
+  isApprovedVolunteer(user) ||
+  hasPermission(user, PERMISSIONS.VOLUNTEERS_VIEW);
+
 export const canManageVolunteer = (user) =>
   hasPermission(user, PERMISSIONS.VOLUNTEERS_MANAGE);
 

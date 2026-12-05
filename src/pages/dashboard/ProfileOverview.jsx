@@ -5,6 +5,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { useIncidents } from "../../context/incidentsContext";
 import { useNotifications } from "../../context/notificationsContext";
 import { useVolunteers } from "../../context/volunteersContext";
+import { resolveVolunteerStatus } from "../../utils/volunteerApplicationViewState";
 import Spinner from "../../components/common/Spinner";
 import Alert from "../../components/common/Alert";
 import AnimatedNumber from "../../components/common/AnimatedNumber";
@@ -228,8 +229,10 @@ const ProfileOverview = () => {
         )[0] ?? null,
     [applications, user?.id],
   );
-  const volunteerStatus =
-    latestVolunteerApplication?.status ?? user?.volunteerStatus ?? null;
+  const volunteerStatus = resolveVolunteerStatus(
+    user?.volunteerStatus,
+    latestVolunteerApplication?.status,
+  );
   const userOffers = useMemo(
     () => offers.filter((offer) => Number(offer.volunteerId) === Number(user?.id)),
     [offers, user?.id],

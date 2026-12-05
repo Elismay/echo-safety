@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useIncidents } from "../../context/incidentsContext";
 import { useAuth } from "../../hooks/useAuth";
 import FileUpload from "../../components/common/FileUpload";
@@ -9,6 +9,7 @@ import Select from "../../components/common/Select";
 import Button from "../../components/common/Button";
 import Alert from "../../components/common/Alert";
 import Card from "../../components/common/Card";
+import Modal from "../../components/common/Modal";
 import Spinner from "../../components/common/Spinner";
 import { useTranslation } from "react-i18next";
 import { LocateFixed } from "lucide-react";
@@ -30,8 +31,20 @@ const INCIDENT_SEVERITIES = [
   { value: "Critical", description: "An imminent threat to life or a widespread emergency." },
 ];
 
+const formatReportDate = (value, locale, fallback) => {
+  if (!value) return fallback;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? fallback
+    : date.toLocaleDateString(locale, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      });
+};
+
 const CreateReport = () => {
-  const { t } = useTranslation(["reports", "common", "dashboard"]);
+  const { t, i18n } = useTranslation(["reports", "common", "dashboard"]);
   const navigate = useNavigate();
   const routeLocation = useLocation();
   const { createWithImages, error: contextError } = useIncidents();
@@ -60,6 +73,7 @@ const CreateReport = () => {
   const [locationError, setLocationError] = useState("");
   const [submitError, setSubmitError] = useState(null);
   const [validationErrors, setValidationErrors] = useState({});
+  const [duplicateWarning, setDuplicateWarning] = useState(null);
 
   // Only regular users may open the report creation form.
   useEffect(() => {
@@ -156,26 +170,57 @@ const CreateReport = () => {
 
     if (!validateForm()) return;
 
+    const imageBlobs = images.map((item) => item.file);
+    const incidentData = {
+      title: formData.title.trim(),
+      description: formData.description.trim(),
+      type: formData.type,
+      severity: formData.severity,
+      location: formData.location.trim(),
+      latitude: formData.latitude,
+      longitude: formData.longitude,
+      reporterId: user.id,
+      reporterName: user.name ?? "Anonymous",
+    };
+
     setIsSubmitting(true);
     setSubmitError(null);
 
     try {
-      const imageBlobs = images.map((item) => item.file);
-      const incidentData = {
-        title: formData.title.trim(),
-        description: formData.description.trim(),
-        type: formData.type,
-        severity: formData.severity,
-        location: formData.location.trim(),
-        latitude: formData.latitude,
-        longitude: formData.longitude,
-        reporterId: user.id,
-        reporterName: user.name ?? 'Anonymous',
-};
-
       const newIncident = await createWithImages(incidentData, imageBlobs);
       navigate(`/reports/${newIncident.id}`);
     } catch (err) {
+      if (err.code === "POTENTIAL_DUPLICATE_INCIDENT") {
+        setDuplicateWarning({
+          incidentData,
+          imageBlobs,
+          matches: err.duplicates,
+        });
+      } else {
+        setSubmitError(
+          err.message ?? "Failed to submit report. Please try again.",
+        );
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleSubmitAnyway = async () => {
+    if (!duplicateWarning || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setSubmitError(null);
+    try {
+      const newIncident = await createWithImages(
+        duplicateWarning.incidentData,
+        duplicateWarning.imageBlobs,
+        { allowDuplicate: true },
+      );
+      setDuplicateWarning(null);
+      navigate(`/reports/${newIncident.id}`);
+    } catch (err) {
+      setDuplicateWarning(null);
       setSubmitError(
         err.message ?? "Failed to submit report. Please try again.",
       );
@@ -414,6 +459,113 @@ const CreateReport = () => {
           </div>
         </form>
       </Card>
+      <Modal
+        isOpen={Boolean(duplicateWarning)}
+        onClose={isSubmitting ? undefined : () => setDuplicateWarning(null)}
+        showCloseButton={!isSubmitting}
+        title={t("reports:duplicateDialogTitle")}
+        className="max-w-2xl"
+      >
+        {duplicateWarning && (
+          <div className="space-y-4">
+            <p className="text-sm leading-6 text-cloud-grey">
+              {t("reports:duplicateDialogMessage")}
+            </p>
+            <ul className="max-h-64 space-y-3 overflow-y-auto">
+              {duplicateWarning.matches.map(({ incident, distanceMeters }) => {
+                const status = String(incident.status ?? "").trim();
+                return (
+                  <li
+                    key={incident.id}
+                    className="rounded-xl border border-rain-mist/20 bg-storm-navy/35 p-3"
+                  >
+                    <p className="mb-2 text-sm font-semibold text-fog-silver">
+                      {incident.title || t("reports:duplicateExistingReport")}
+                    </p>
+                    <dl className="grid gap-x-4 gap-y-2 text-xs sm:grid-cols-2">
+                      <div>
+                        <dt className="text-cloud-grey">
+                          {t("reports:duplicateTypeLabel")}
+                        </dt>
+                        <dd className="mt-0.5 text-fog-silver">
+                          {t(`reports:types.${incident.type}`, {
+                            defaultValue: incident.type,
+                          })}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-cloud-grey">
+                          {t("reports:duplicateDistanceLabel")}
+                        </dt>
+                        <dd className="mt-0.5 text-fog-silver">
+                          {t("reports:duplicateDistance", {
+                            distance: Math.max(1, Math.round(distanceMeters)),
+                          })}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-cloud-grey">
+                          {t("reports:duplicateStatusLabel")}
+                        </dt>
+                        <dd className="mt-0.5 text-fog-silver">
+                          {t(`common:status.${status.toLowerCase()}`, {
+                            defaultValue: status || t("common:state.unknown"),
+                          })}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-cloud-grey">
+                          {t("reports:duplicateDateLabel")}
+                        </dt>
+                        <dd className="mt-0.5 text-fog-silver">
+                          {formatReportDate(
+                            incident.createdAt,
+                            i18n.resolvedLanguage,
+                            t("reports:duplicateUnknownDate"),
+                          )}
+                        </dd>
+                      </div>
+                    </dl>
+                    {incident.id != null && (
+                      <Link
+                        to={`/reports/${encodeURIComponent(incident.id)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-secondary mt-3 w-full justify-center text-sm sm:w-auto"
+                      >
+                        {t("reports:duplicateViewReport")}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="rounded-lg border border-amber-300/25 bg-amber-400/10 px-3 py-2 text-sm text-amber-100">
+              {t("reports:duplicateSubmitWarning")}
+            </p>
+            <div className="flex flex-col-reverse justify-end gap-3 sm:flex-row">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setDuplicateWarning(null)}
+                disabled={isSubmitting}
+              >
+                {t("common:actions.cancel")}
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                onClick={handleSubmitAnyway}
+                disabled={isSubmitting}
+              >
+                {isSubmitting
+                  ? t("common:actions.loading")
+                  : t("reports:duplicateSubmitAnyway")}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

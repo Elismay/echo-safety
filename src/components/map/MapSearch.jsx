@@ -45,9 +45,9 @@ const MapSearch = ({ t, onSelect, onFocus }) => {
   useEffect(() => () => controllerRef.current?.abort(), []);
 
   return (
-    <div className="relative w-full max-w-[420px]">
+    <div className="relative w-full max-w-[280px]">
       <div className="map-search-surface flex items-center rounded-lg border shadow-lg">
-        <Search size={17} className="map-search-icon ms-3 shrink-0" />
+        <Search size={16} className="map-search-icon ms-3 shrink-0" />
         <input
           value={query}
           onFocus={onFocus}
@@ -64,7 +64,7 @@ const MapSearch = ({ t, onSelect, onFocus }) => {
             }
           }}
           placeholder={t('dashboard:map.searchPlaceholder')}
-          className="map-search-input w-full bg-transparent px-3 py-2.5 text-sm text-fog-silver outline-none"
+          className="map-search-input w-full bg-transparent px-3 py-2 text-xs text-fog-silver outline-none"
           aria-label={t('dashboard:map.searchLocation')}
         />
         {query && (

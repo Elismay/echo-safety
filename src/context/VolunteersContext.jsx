@@ -3,6 +3,7 @@ import { VolunteersContext } from './volunteersContext';
 import { useAuth } from '../hooks/useAuth';
 import { useNotifications } from './notificationsContext';
 import { hasPermission, PERMISSIONS } from '../utils/permissions';
+import { resolveVolunteerStatus } from '../utils/volunteerApplicationViewState';
 import {
   getVolunteerActivity as serviceGetVolunteerActivity,
   getAuthorizedVolunteerEvidence,
@@ -85,6 +86,7 @@ export const VolunteersProvider = ({ children }) => {
     isLoading: isAuthLoading,
     refreshCurrentUser,
     refreshUsers,
+    syncVolunteerStatus,
   } = useAuth();
   const canManageVolunteers = hasPermission(
     user,
@@ -151,6 +153,26 @@ export const VolunteersProvider = ({ children }) => {
       ) {
         setWorkspace(nextWorkspace);
         setMetrics(nextMetrics);
+        if (user?.role === 'user') {
+          const currentApplication = nextWorkspace.applications
+            .filter(
+              (application) => Number(application.userId) === Number(user.id),
+            )
+            .sort(
+              (first, second) =>
+                new Date(second.submittedAt ?? 0).getTime() -
+                new Date(first.submittedAt ?? 0).getTime(),
+            )[0];
+          if (currentApplication) {
+            syncVolunteerStatus(
+              user.id,
+              resolveVolunteerStatus(
+                user.volunteerStatus,
+                currentApplication.status,
+              ),
+            );
+          }
+        }
         loadedUserKey.current = userKey;
       }
       return nextWorkspace;
@@ -170,7 +192,13 @@ export const VolunteersProvider = ({ children }) => {
         setIsLoading(false);
       }
     }
-  }, [canManageVolunteers, isAuthenticated, user, workspaceOwnerKey]);
+  }, [
+    canManageVolunteers,
+    isAuthenticated,
+    syncVolunteerStatus,
+    user,
+    workspaceOwnerKey,
+  ]);
 
   const ensureLoaded = useCallback(() => {
     if (isAuthLoading || !isAuthenticated || !user) return Promise.resolve(null);
@@ -192,6 +220,20 @@ export const VolunteersProvider = ({ children }) => {
     pendingLoad.current = { userKey, promise };
     return promise;
   }, [isAuthLoading, isAuthenticated, refresh, user]);
+
+  useEffect(() => {
+    if (!isAuthenticated || typeof window === 'undefined') return undefined;
+
+    const handleStorageChange = (event) => {
+      if (event.key !== 'echo-safety-volunteers') return;
+      void refresh().catch((err) => {
+        setError(err.message ?? 'Failed to load volunteer information');
+      });
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, [isAuthenticated, refresh]);
 
   const runMutation = useCallback(
     async (action, eventFactory, syncCurrentUser = false) => {

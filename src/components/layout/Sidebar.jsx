@@ -20,7 +20,12 @@ import {
   UserIcon,
   LogoutIcon,
 } from "../icons/SidebarIcons";
-import { PERMISSIONS, hasPermission } from "../../utils/permissions";
+import {
+  canAccessVolunteerWorkspace,
+  isApprovedVolunteer,
+  PERMISSIONS,
+  hasPermission,
+} from "../../utils/permissions";
 const navigation = [
   { path: "/home", labelKey: "home", icon: HomeIcon, public: true },
   {
@@ -164,8 +169,15 @@ const Sidebar = ({
         {navigation
           .filter((item) => {
             if (item.permission) return hasPermission(user, item.permission);
+            if (item.path === "/assistance") {
+              return isAuthenticated && canAccessVolunteerWorkspace(user);
+            }
             if (item.userOnly) {
-              return isAuthenticated && user?.role === "user";
+              return (
+                isAuthenticated &&
+                user?.role === "user" &&
+                !(item.path === "/volunteers" && isApprovedVolunteer(user))
+              );
             }
             return item.public || isAuthenticated;
           })

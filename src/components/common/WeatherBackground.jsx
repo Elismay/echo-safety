@@ -20,7 +20,7 @@ const WEATHER_BACKGROUND_IMAGES = {
   snowy: snowyImage,
   night: nightImage,
 };
-const DEFAULT_BACKGROUND = { src: cloudyImage, category: 'cloudy' };
+const DEFAULT_BACKGROUND = { src: nightImage, category: 'night' };
 const CROSSFADE_DURATION_MS = 700;
 
 const WeatherBackground = () => {

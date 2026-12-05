@@ -150,6 +150,14 @@ const normalizeUser = (user) => {
   );
 };
 
+const normalizeVolunteerStatus = (status) => {
+  if (typeof status !== 'string') return null;
+  const normalized = status.trim().toLowerCase();
+  return ['pending', 'approved', 'rejected'].includes(normalized)
+    ? normalized
+    : null;
+};
+
 const migrateUser = (user) => {
   if (!user || typeof user !== 'object') return null;
   const role = normalizeRole(user.role);
@@ -169,12 +177,9 @@ const migrateUser = (user) => {
     return {
       ...user,
       role,
-      volunteerStatus:
-        role === 'user' && ['pending', 'approved', 'rejected'].includes(user.volunteerStatus)
-          ? user.volunteerStatus
-          : role === 'user'
-            ? null
-            : null,
+      volunteerStatus: role === 'user'
+        ? normalizeVolunteerStatus(user.volunteerStatus)
+        : null,
       accountStatus: 'active',
       isActive: user.isActive !== false,
       avatar: typeof user.avatar === 'string' ? user.avatar : null,

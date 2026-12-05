@@ -16,7 +16,7 @@ import {
   UserX,
   Users,
 } from 'lucide-react';
-import { hasPermission, PERMISSIONS } from './permissions';
+import { hasPermission, PERMISSIONS } from './permissions.js';
 
 const SEVERITY_STYLES = {
   Low: {

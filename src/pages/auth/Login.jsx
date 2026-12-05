@@ -123,7 +123,6 @@ const Login = () => {
           <Input
             label={t('auth.password')}
             type="password"
-            showPasswordToggle={false}
             name="password"
             id="password"
             value={password}

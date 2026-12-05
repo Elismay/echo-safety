@@ -10,6 +10,7 @@ import Register from "./pages/auth/Register";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import GuestRoute from "./routes/GuestRoute";
 import AdminRoute from "./routes/AdminRoute";
+import VolunteerRoute from "./routes/VolunteerRoute";
 import { useAuth } from "./hooks/useAuth";
 import {
   hasSeenInitialSplash,
@@ -184,7 +185,19 @@ function App() {
               path="assistance"
               element={
                 <ProtectedRoute>
-                  <Assistance />
+                  <VolunteerRoute>
+                    <Assistance />
+                  </VolunteerRoute>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="teams"
+              element={
+                <ProtectedRoute>
+                  <VolunteerRoute>
+                    <Navigate to="/assistance" replace />
+                  </VolunteerRoute>
                 </ProtectedRoute>
               }
             />

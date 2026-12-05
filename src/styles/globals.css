@@ -111,7 +111,7 @@
         rgba(8, 24, 42, 0.24),
         rgba(8, 24, 42, 0.4)
       ),
-      url("../assets/claudy.webp");
+      url("../assets/night.webp");
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
@@ -751,8 +751,8 @@ select option:checked {
 }
 
 html[dir="rtl"] #sidebar-toggle {
-  right: 1rem;
-  left: auto;
+  inset-inline-start: 1rem;
+  inset-inline-end: auto;
 }
 
 html[dir="rtl"] nav[aria-label="Reports pagination"] button:first-of-type svg,
@@ -975,7 +975,7 @@ html[dir="rtl"] nav[aria-label="Reports pagination"] button:last-of-type svg {
       rgba(8, 24, 42, 0.34),
       rgba(8, 24, 42, 0.52)
     ),
-    url("../assets/claudy.webp");
+    url("../assets/night.webp");
   background-position: center;
   background-repeat: no-repeat;
   background-size: cover;
@@ -1026,6 +1026,27 @@ html[dir="rtl"] nav[aria-label="Reports pagination"] button:last-of-type svg {
   color: #eaf4fa;
 }
 
+.map-control-rail > [role="group"] {
+  border: 1px solid rgba(169, 197, 216, 0.3);
+  background-color: #182b40;
+  padding: 0.125rem;
+  box-shadow: 0 8px 24px rgba(3, 14, 28, 0.45);
+}
+
+.map-control-rail .map-control {
+  color: #eaf4fa;
+}
+
+.map-control-rail .map-control:hover {
+  background-color: #263f57;
+  color: #ffffff;
+}
+
+.map-control-rail .map-reset-control {
+  border-top: 1px solid rgba(169, 197, 216, 0.2);
+  border-radius: 0;
+}
+
 .map-control,
 .map-action {
   transition:
@@ -1059,6 +1080,33 @@ html[dir="rtl"] nav[aria-label="Reports pagination"] button:last-of-type svg {
   color: #eaf4fa;
   box-shadow: 0 8px 24px rgba(3, 14, 28, 0.45);
   backdrop-filter: blur(18px);
+}
+
+.map-primary-actions .map-action {
+  width: 7.3rem;
+  min-width: 7.3rem;
+  height: 2.5rem;
+  min-height: 2.5rem;
+  border: 1px solid rgba(206, 228, 242, 0.18);
+  border-radius: 0.55rem;
+  background-color: rgba(10, 24, 40, 0.97);
+  padding: 0.5rem;
+  box-shadow: 0 8px 20px rgba(3, 14, 28, 0.38);
+}
+
+.map-primary-actions .map-action:hover {
+  background-color: rgba(24, 48, 69, 0.98);
+  border-color: rgba(206, 228, 242, 0.38);
+}
+
+.map-primary-actions .map-action--add-incident {
+  border-color: rgba(125, 200, 232, 0.56);
+  background-color: rgba(34, 111, 145, 0.96);
+  color: #ffffff;
+}
+
+.map-primary-actions .map-action--add-incident:hover {
+  background-color: rgba(43, 132, 168, 0.98);
 }
 
 .map-action--guest,
@@ -1097,12 +1145,12 @@ html[dir="rtl"] nav[aria-label="Reports pagination"] button:last-of-type svg {
 
 .map-style-control {
   display: block;
-  width: 8.5rem;
+  width: 7.3rem;
 }
 
 .map-style-select {
   width: 100%;
-  min-height: 2.75rem;
+  min-height: 2.5rem;
   border: 1px solid rgba(169, 197, 216, 0.58);
   border-radius: 0.5rem;
   background-color: rgba(10, 24, 40, 0.97);
@@ -1115,6 +1163,38 @@ html[dir="rtl"] nav[aria-label="Reports pagination"] button:last-of-type svg {
 .map-style-select option {
   background: #0a1828;
   color: #eaf4fa;
+}
+
+.map-fit-incidents,
+.map-confirm-panel {
+  border-color: rgba(169, 197, 216, 0.38);
+  background-color: #182b40;
+  color: #eaf4fa;
+}
+
+.map-fit-incidents {
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.map-fit-incidents:hover {
+  border-color: rgba(169, 197, 216, 0.62);
+  background-color: #263f57;
+}
+
+.map-confirm-button {
+  border: 1px solid rgba(169, 197, 216, 0.42);
+  background-color: #182b40;
+  color: #eaf4fa;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.map-confirm-button:hover {
+  border-color: rgba(169, 197, 216, 0.68);
+  background-color: #263f57;
 }
 
 .map-incident-marker,
@@ -1576,9 +1656,7 @@ html[dir="rtl"] nav[aria-label="Reports pagination"] button:last-of-type svg {
   }
 
   .map-legend,
-  .map-filter-severities,
-  .map-fit-incidents,
-  .map-control-rail .map-action--fullscreen {
+  .map-filter-severities {
     display: none;
   }
 
@@ -1844,6 +1922,18 @@ html[dir="rtl"] nav[aria-label="Reports pagination"] button:last-of-type svg {
  
   .map-search-region {
     inset-inline: 0.625rem;
+  }
+
+  .map-fit-incidents {
+    bottom: 3.5rem;
+  }
+
+  .map-layout:has(.map-selection-hint) .map-fit-incidents {
+    bottom: 4.75rem;
+  }
+
+  .map-layout:has(.map-confirm-panel) .map-fit-incidents {
+    bottom: 6.25rem;
   }
 
   .map-control-rail {

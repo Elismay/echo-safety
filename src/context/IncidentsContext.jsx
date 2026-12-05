@@ -64,32 +64,41 @@ export const IncidentsProvider = ({ children }) => {
     };
   }, []);
 
-  const create = useCallback(async (incident) => {
+  const create = useCallback(async (incident, options) => {
     try {
       setError(null);
-      const newIncident = await createIncident(incident, user);
+      const newIncident = await createIncident(incident, user, options);
       setIncidents((prev) => [...prev, newIncident]);
       await announceNewIncident(newIncident);
       return newIncident;
     } catch (err) {
-      setError(err.message ?? 'Failed to create incident');
+      if (err.code !== 'POTENTIAL_DUPLICATE_INCIDENT') {
+        setError(err.message ?? 'Failed to create incident');
+      }
       throw err;
     }
   }, [announceNewIncident, user]);
 
-  const createWithImages = useCallback(async (incidentData, imageBlobs) => {
+  const createWithImages = useCallback(async (
+    incidentData,
+    imageBlobs,
+    options,
+  ) => {
     try {
       setError(null);
       const newIncident = await createIncidentWithImages(
         incidentData,
         imageBlobs,
         user,
+        options,
       );
       setIncidents((prev) => [...prev, newIncident]);
       await announceNewIncident(newIncident);
       return newIncident;
     } catch (err) {
-      setError(err.message ?? 'Failed to create incident with images');
+      if (err.code !== 'POTENTIAL_DUPLICATE_INCIDENT') {
+        setError(err.message ?? 'Failed to create incident with images');
+      }
       throw err;
     }
   }, [announceNewIncident, user]);

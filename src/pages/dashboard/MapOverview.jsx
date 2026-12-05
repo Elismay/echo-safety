@@ -10,7 +10,6 @@ import MapFilters from '../../components/map/MapFilters';
 import MapSearch from '../../components/map/MapSearch';
 import MapControls from '../../components/map/MapControls';
 import MapStatistics from '../../components/map/MapStatistics';
-import MapLegend from '../../components/map/MapLegend';
 import {
   filterIncidents,
   getSavedMapView,
@@ -311,8 +310,6 @@ const MapOverview = ({ embedded = false }) => {
             />
           </div>
 
-          <MapLegend t={t} />
-
           {selectionMode && !selectedLocation && (
             <div
               role="status"
@@ -323,14 +320,14 @@ const MapOverview = ({ embedded = false }) => {
           )}
 
           {selectionMode && selectedLocation && (
-            <div className="map-confirm-panel absolute bottom-3 start-3 end-3 z-40 flex items-center justify-between gap-2 rounded-lg border border-rain-mist/45 bg-storm-navy/98 p-3 shadow-xl sm:start-auto sm:justify-start">
+            <div className="map-confirm-panel absolute bottom-3 start-3 end-3 z-40 flex items-center justify-between gap-2 rounded-lg border border-rain-mist/45 p-3 shadow-xl sm:start-auto sm:justify-start">
               <div className="min-w-0 text-xs text-cloud-grey">
                 <p>{t('dashboard:map.selectedCoordinates')}</p>
                 <p className="font-mono text-fog-silver">
                   {selectedLocation.latitude.toFixed(5)}, {selectedLocation.longitude.toFixed(5)}
                 </p>
               </div>
-              <button type="button" onClick={confirmSelection} className="shrink-0 rounded-lg bg-rain-mist px-4 py-2.5 text-xs font-semibold text-storm-navy">
+              <button type="button" onClick={confirmSelection} className="map-confirm-button shrink-0 rounded-lg px-4 py-2.5 text-xs font-semibold">
                 {t('common:actions.confirm')}
               </button>
             </div>
@@ -379,7 +376,7 @@ const MapOverview = ({ embedded = false }) => {
           <button
             type="button"
             onClick={fitFiltered}
-            className="map-fit-incidents absolute bottom-3 start-1/2 z-20 -translate-x-1/2 rounded-lg border border-rain-mist/30 bg-storm-navy/95 px-3 py-2 text-xs text-fog-silver shadow-lg"
+            className="map-fit-incidents absolute bottom-3 start-1/2 z-20 -translate-x-1/2 rounded-lg border px-3 py-2 text-xs shadow-lg"
           >
             {t('dashboard:map.fitIncidents')}
           </button>

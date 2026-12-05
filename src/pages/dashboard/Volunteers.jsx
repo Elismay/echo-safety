@@ -26,6 +26,7 @@ import { useVolunteers } from '../../context/volunteersContext';
 import { downloadPrivateEvidence } from '../../utils/privateEvidence';
 import { useTranslation } from 'react-i18next';
 import { formatLocalizedDateTime } from '../../utils/localeFormat';
+import { getVolunteerApplicationViewState } from '../../utils/volunteerApplicationViewState';
 
 const SKILLS = [
   'First aid',
@@ -149,7 +150,9 @@ const VolunteerPage = () => {
   );
   const evidenceIds =
     profile?.verification?.evidenceIds ??
-    latestApplication?.evidenceIds ??
+    (latestApplication?.status === 'pending'
+      ? latestApplication.evidenceIds
+      : null) ??
     [];
 
   const handleTextChange = (field) => (event) => {
@@ -342,16 +345,17 @@ const VolunteerPage = () => {
     );
   }
 
-  const isApproved =
-    user?.volunteerStatus === 'approved' ||
-    latestApplication?.status === 'approved';
-  const isPending =
-    user?.volunteerStatus === 'pending' ||
-    latestApplication?.status === 'pending';
-  const isRejected =
-    user?.volunteerStatus === 'rejected' ||
-    latestApplication?.status === 'rejected';
-  const useApplicationWizard = !isApproved && !isPending;
+  const {
+    isApproved,
+    isPending,
+    isRejected,
+    showApplicationWizard: useApplicationWizard,
+  } = getVolunteerApplicationViewState(
+    user?.volunteerStatus,
+    latestApplication?.status,
+  );
+  if (isApproved) return <Navigate to="/assistance" replace />;
+
   const skillSuggestions = SKILLS.map((value) => ({
     value,
     label: t(`volunteers:skillOptions.${value.toLowerCase().replaceAll(' ', '_')}`, {
