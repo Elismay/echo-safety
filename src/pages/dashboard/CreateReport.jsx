@@ -11,6 +11,7 @@ import Alert from "../../components/common/Alert";
 import Card from "../../components/common/Card";
 import Spinner from "../../components/common/Spinner";
 import { useTranslation } from "react-i18next";
+import { LocateFixed } from "lucide-react";
 
 const INCIDENT_TYPES = [
   { value: "flood", label: "Floods / Heavy Rain" },
@@ -55,6 +56,8 @@ const CreateReport = () => {
   });
   const [images, setImages] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
+  const [locationError, setLocationError] = useState("");
   const [submitError, setSubmitError] = useState(null);
   const [validationErrors, setValidationErrors] = useState({});
 
@@ -85,6 +88,56 @@ const CreateReport = () => {
     if (validationErrors[field]) {
       setValidationErrors((prev) => ({ ...prev, [field]: null }));
     }
+  };
+
+  const handleLocationChange = (value) => {
+    setFormData((prev) => ({
+      ...prev,
+      location: value,
+      latitude: null,
+      longitude: null,
+    }));
+    setLocationError("");
+    if (validationErrors.location) {
+      setValidationErrors((prev) => ({ ...prev, location: null }));
+    }
+  };
+
+  const handleGetCurrentLocation = () => {
+    setLocationError("");
+
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setLocationError(t("dashboard:map.locationUnavailable"));
+      return;
+    }
+
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const latitude = coords.latitude;
+        const longitude = coords.longitude;
+
+        setFormData((prev) => ({
+          ...prev,
+          location: `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`,
+          latitude,
+          longitude,
+        }));
+        setValidationErrors((prev) => ({ ...prev, location: null }));
+        setIsLocating(false);
+      },
+      (error) => {
+        setLocationError(
+          t(
+            error.code === error.PERMISSION_DENIED
+              ? "dashboard:map.locationDenied"
+              : "dashboard:map.locationUnavailable",
+          ),
+        );
+        setIsLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    );
   };
 
   const handleImagesChange = (newImages) => {
@@ -278,20 +331,40 @@ const CreateReport = () => {
             <label htmlFor="location" className="label">
               {t("reports:locationField")} *
             </label>
-            <Input
-              id="location"
-              type="text"
-              placeholder={t("reports:locationPlaceholder")}
-              value={formData.location}
-              onChange={(e) => handleInputChange("location", e.target.value)}
-              error={validationErrors.location}
-              disabled={isSubmitting}
-              maxLength={200}
-              aria-required="true"
-            />
-            {validationErrors.location && (
-              <p className="mt-1 text-sm text-red-400" role="alert">
-                {validationErrors.location}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+              <Input
+                id="location"
+                type="text"
+                placeholder={t("reports:locationPlaceholder")}
+                value={formData.location}
+                onChange={(e) => handleLocationChange(e.target.value)}
+                error={validationErrors.location}
+                disabled={isSubmitting}
+                maxLength={200}
+                aria-required="true"
+                className="min-w-0 flex-1"
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handleGetCurrentLocation}
+                disabled={isSubmitting || isLocating}
+                aria-label={t("dashboard:map.locateMe")}
+                aria-busy={isLocating}
+                className="w-full shrink-0 whitespace-nowrap sm:mt-0 sm:w-auto"
+              >
+                <LocateFixed
+                  className={`mr-2 h-4 w-4 ${isLocating ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+                {isLocating
+                  ? t("common:actions.loading")
+                  : t("dashboard:map.locateMe")}
+              </Button>
+            </div>
+            {locationError && (
+              <p className="mt-2 text-sm text-red-300" role="alert">
+                {locationError}
               </p>
             )}
             {formData.latitude != null && formData.longitude != null && (

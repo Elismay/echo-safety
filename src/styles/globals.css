@@ -111,13 +111,68 @@
         rgba(8, 24, 42, 0.24),
         rgba(8, 24, 42, 0.4)
       ),
-      url("../assets/safety-map-background.webp");
+      url("../assets/claudy.webp");
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
     color: #eaf4fa;
     min-height: 100vh;
     background-attachment: fixed;
+  }
+
+  .weather-background {
+    position: fixed;
+    z-index: 0;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .weather-background__layer {
+    position: absolute;
+    inset: 0;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+  }
+
+  .weather-background__layer::before {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgba(8, 24, 42, 0.24),
+      rgba(8, 24, 42, 0.4)
+    );
+    content: "";
+  }
+
+  .weather-background__layer--incoming {
+    opacity: 0;
+    transition: opacity 700ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .weather-background__layer--visible {
+    opacity: 1;
+  }
+
+  .weather-background__layer--foggy {
+    filter: grayscale(0.45) brightness(1.08);
+  }
+
+  .weather-background__layer--foggy::after {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(180deg, rgba(203, 213, 225, 0.1), rgba(148, 163, 184, 0.22)),
+      radial-gradient(ellipse at 50% 72%, rgba(226, 232, 239, 0.28), transparent 60%);
+    content: "";
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .weather-background__layer--incoming {
+      transition-duration: 0.01ms;
+    }
   }
 
   /* Reduced motion support */
@@ -200,6 +255,70 @@
 
   .sidebar-glass {
     background-color: rgba(255, 255, 255, 0.04);
+  }
+
+  .sidebar-nav-link--active {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+
+  .sidebar-nav-link--active::after {
+    position: absolute;
+    z-index: 0;
+    inset: -55% auto -55% -45%;
+    width: 42%;
+    border-radius: 999px;
+    background: linear-gradient(
+      110deg,
+      transparent 0%,
+      rgba(220, 232, 239, 0.04) 20%,
+      rgba(220, 232, 239, 0.24) 46%,
+      rgba(169, 197, 216, 0.32) 54%,
+      rgba(220, 232, 239, 0.12) 70%,
+      transparent 100%
+    );
+    box-shadow: 0 0 18px rgba(169, 197, 216, 0.14);
+    opacity: 0;
+    transform: translateX(-150%) skewX(-18deg);
+    animation: sidebar-active-wave 4.8s linear infinite;
+    pointer-events: none;
+    content: "";
+  }
+
+  .sidebar-nav-link--active > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  @keyframes sidebar-active-wave {
+    0%,
+    15% {
+      opacity: 0;
+      transform: translateX(-150%) skewX(-18deg);
+    }
+
+    21% {
+      opacity: 0.72;
+    }
+
+    68% {
+      opacity: 0.32;
+      transform: translateX(425%) skewX(-18deg);
+    }
+
+    77%,
+    100% {
+      opacity: 0;
+      transform: translateX(425%) skewX(-18deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sidebar-nav-link--active::after {
+      animation: none;
+      opacity: 0;
+    }
   }
 
   .app-shell {
@@ -856,7 +975,7 @@ html[dir="rtl"] nav[aria-label="Reports pagination"] button:last-of-type svg {
       rgba(8, 24, 42, 0.34),
       rgba(8, 24, 42, 0.52)
     ),
-    url("../assets/safety-map-background.webp");
+    url("../assets/claudy.webp");
   background-position: center;
   background-repeat: no-repeat;
   background-size: cover;

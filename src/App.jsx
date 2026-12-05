@@ -2,6 +2,7 @@ import { lazy, useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import MainLayout from "./components/layout/MainLayout";
 import Preloader from "./components/common/Preloader";
+import WeatherBackground from "./components/common/WeatherBackground";
 import { AnimatePresence } from "framer-motion";
 import { IncidentsProvider } from "./context/IncidentsContext.jsx";
 import Login from "./pages/auth/Login";
@@ -75,6 +76,7 @@ function App() {
 
   return (
     <>
+      <WeatherBackground />
       <AnimatePresence>
         {(isLoading || showFirstLaunchSplash) && (
           <Preloader key="initial-preloader" />

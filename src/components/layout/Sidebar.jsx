@@ -185,7 +185,7 @@ const Sidebar = ({
                       ${isVisitorSettings ? "-ml-1" : ""}
                       ${
                         isActive
-                          ? "bg-white/10 text-fog-silver border border-white/30 backdrop-blur-xl shadow-[inset_3px_0_0_#A9C5D8,inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(4,15,28,0.22)]"
+                        ? "sidebar-nav-link--active bg-white/10 text-fog-silver border border-white/30 backdrop-blur-xl shadow-[inset_3px_0_0_#A9C5D8,inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(4,15,28,0.22)]"
                           : "text-cloud-grey border border-transparent hover:text-fog-silver hover:bg-white/5 hover:border-white/15"
                       }
                     `.trim()
@@ -241,14 +241,14 @@ const Sidebar = ({
                 text-sm font-medium transition-colors
                 ${
                   isActive
-                    ? "bg-white/10 text-fog-silver border border-white/30 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(4,15,28,0.22)]"
+                    ? "sidebar-nav-link--active bg-white/10 text-fog-silver border border-white/30 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(4,15,28,0.22)]"
                     : "text-cloud-grey border border-transparent hover:text-fog-silver hover:bg-white/5 hover:border-white/15"
                 }
               `.trim()
             }
           >
             <LoginIcon className="w-5 h-5 flex-shrink-0" />
-            {t("actions.login")}
+            <span>{t("actions.login")}</span>
           </NavLink>
         </div>
       );

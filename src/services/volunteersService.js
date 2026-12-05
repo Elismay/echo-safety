@@ -597,8 +597,19 @@ export const uploadVolunteerEvidence = async (
     throw new Error('Evidence files must be 10 MB or smaller');
   }
   const userId = Number(actor.id);
-  const status = actor.volunteerStatus ?? null;
-  if (!['pending', 'approved'].includes(status)) {
+  const pendingApplication =
+    actor.volunteerStatus === 'approved'
+      ? null
+      : (await getVolunteerRecords('applications'))
+          .filter((item) => Number(item.userId) === userId && item.status === 'pending')
+          .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime())[0];
+  const status =
+    actor.volunteerStatus === 'approved'
+      ? 'approved'
+      : pendingApplication
+        ? 'pending'
+        : null;
+  if (!status) {
     throw new Error('Submit a volunteer application before uploading evidence');
   }
 
@@ -609,14 +620,9 @@ export const uploadVolunteerEvidence = async (
   });
   try {
     if (status === 'pending') {
-      const applications = await getVolunteerRecords('applications');
-      const application = applications
-        .filter((item) => Number(item.userId) === userId && item.status === 'pending')
-        .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime())[0];
-      if (!application) throw new Error('Pending application not found');
       const updatedApplication = {
-        ...application,
-        evidenceIds: [...new Set([...(application.evidenceIds ?? []), record.id])],
+        ...pendingApplication,
+        evidenceIds: [...new Set([...(pendingApplication.evidenceIds ?? []), record.id])],
       };
       await upsertVolunteerRecords({ applications: [updatedApplication] });
     } else {

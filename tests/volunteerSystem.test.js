@@ -64,6 +64,7 @@ const [
     reviewVolunteerApplication,
     setVolunteerSuspension,
     submitVolunteerApplication,
+    uploadVolunteerEvidence,
     updateVolunteerAvailability,
     updateVolunteerProfile,
   },
@@ -97,6 +98,9 @@ const [
 ]);
 const { getIncidentAdminNotes } = await vite.ssrLoadModule(
   '/src/data/adapters/incidentAdminNotesAdapter.js',
+);
+const { deletePrivateEvidence } = await vite.ssrLoadModule(
+  '/src/data/adapters/privateEvidenceAdapter.js',
 );
 
 after(async () => {
@@ -399,6 +403,43 @@ test('enforces application review, rejection reasons, and resubmission history',
     updateVolunteerAvailability(await getUserById(3), 'available'),
     /Administrators cannot perform volunteer actions/,
   );
+});
+
+test('allows immediate evidence upload with the auth snapshot from before application submission', async () => {
+  const volunteer = await getUserById(7);
+  const { application } = await submitVolunteerApplication(
+    volunteer,
+    applicationData,
+  );
+  const evidenceFile = new Blob(['evidence'], { type: 'application/pdf' });
+
+  if (!globalThis.indexedDB) {
+    await assert.rejects(
+      uploadVolunteerEvidence(
+        volunteer,
+        evidenceFile,
+        'identity',
+        'identity.pdf',
+      ),
+      /Private evidence storage requires IndexedDB/,
+    );
+    return;
+  }
+
+  const evidence = await uploadVolunteerEvidence(
+    volunteer,
+    evidenceFile,
+    'identity',
+    'identity.pdf',
+  );
+  try {
+    const updatedApplication = (await getVolunteerRecords('applications')).find(
+      (item) => item.id === application.id,
+    );
+    assert.ok(updatedApplication.evidenceIds.includes(evidence.id));
+  } finally {
+    await deletePrivateEvidence(evidence.id);
+  }
 });
 
 test('enforces busy and suspended assignment rules, team links, and completion review', async () => {

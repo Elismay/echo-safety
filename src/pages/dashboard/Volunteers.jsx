@@ -1,12 +1,17 @@
-import { useMemo, useState } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { useMemo, useRef, useState } from 'react';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   BadgeCheck,
   BookOpenCheck,
+  Check,
+  ChevronLeft,
+  ChevronRight,
   FileCheck2,
   FileLock2,
   HeartHandshake,
+  Paperclip,
+  Trash2,
   ShieldAlert,
   Upload,
 } from 'lucide-react';
@@ -44,6 +49,21 @@ const ASSISTANCE_TYPES = [
   'Welfare checks',
 ];
 
+const MAX_EVIDENCE_FILE_SIZE = 10 * 1024 * 1024;
+const ACCEPTED_EVIDENCE_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+]);
+
+const APPLICATION_STEPS = [
+  'applicationInfo',
+  'skillsAreas',
+  'evidence',
+  'review',
+];
+
 const splitList = (value) =>
   [...new Set(value.split(',').map((item) => item.trim()).filter(Boolean))];
 
@@ -77,6 +97,7 @@ const VolunteerPage = () => {
     formatLocalizedDateTime(value, i18n.language, { dateStyle: 'medium' }) ??
     t('common:actions.unknownDate');
   const { user, isAdmin } = useAuth();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const requestedApplicationId = searchParams.get('applicationId');
   const requestedVolunteerId = searchParams.get('volunteerId');
@@ -94,10 +115,14 @@ const VolunteerPage = () => {
   } = useVolunteers();
   const [formEdits, setFormEdits] = useState({});
   const [fileCategory, setFileCategory] = useState('identity');
+  const [applicationStep, setApplicationStep] = useState(1);
+  const [queuedEvidence, setQueuedEvidence] = useState([]);
+  const [evidenceError, setEvidenceError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
   const [formError, setFormError] = useState('');
   const [submittedApplication, setSubmittedApplication] = useState(null);
+  const evidenceInputRef = useRef(null);
 
   const userId = Number(user?.id);
   const profile = useMemo(
@@ -152,6 +177,31 @@ const VolunteerPage = () => {
       const result = await submitApplication(getPayload());
       if (result?.application) setSubmittedApplication(result.application);
       setSuccessMessage(t('volunteers:applicationSubmitted'));
+
+      const uploadErrors = [];
+      for (const evidence of queuedEvidence) {
+        try {
+          await uploadEvidence(
+            evidence.file,
+            evidence.category,
+            evidence.file.name,
+          );
+        } catch (uploadError) {
+          uploadErrors.push(
+            uploadError.message ?? t('volunteers:evidenceUploadFailed'),
+          );
+        }
+      }
+
+      setQueuedEvidence([]);
+      setEvidenceError('');
+      if (uploadErrors.length > 0) {
+        setFormError(
+          t('volunteers:evidenceUploadPartialFailure', {
+            reason: uploadErrors.join('; '),
+          }),
+        );
+      }
     } catch (submitError) {
       const errorKey = {
         'Select at least one skill': 'skillRequired',
@@ -168,6 +218,65 @@ const VolunteerPage = () => {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleEvidenceSelection = (event) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = '';
+    setEvidenceError('');
+    if (!files.length) return;
+
+    const invalidType = files.some(
+      (file) => !ACCEPTED_EVIDENCE_TYPES.has(file.type),
+    );
+    if (invalidType) {
+      setEvidenceError(t('volunteers:evidenceFileTypeError'));
+      return;
+    }
+
+    if (files.some((file) => file.size > MAX_EVIDENCE_FILE_SIZE)) {
+      setEvidenceError(t('volunteers:evidenceFileSizeError'));
+      return;
+    }
+
+    setQueuedEvidence((current) => [
+      ...current,
+      ...files.map((file, index) => ({
+        id: `${file.name}-${file.lastModified}-${Date.now()}-${index}`,
+        file,
+        category: fileCategory,
+      })),
+    ]);
+  };
+
+  const handleContinueApplication = () => {
+    setFormError('');
+    setSuccessMessage('');
+    if (applicationStep === 2) {
+      const errors = [];
+      if (!form.skills.length) errors.push(t('volunteers:errors.skillRequired'));
+      if (!form.assistanceTypes.length) {
+        errors.push(t('volunteers:errors.assistanceRequired'));
+      }
+      if (!splitList(form.operatingAreas).length) {
+        errors.push(t('volunteers:errors.operatingAreaRequired'));
+      }
+      if (errors.length) {
+        setFormError(errors.join(' '));
+        return;
+      }
+    }
+    setApplicationStep((current) => Math.min(current + 1, APPLICATION_STEPS.length));
+  };
+
+  const handlePreviousApplicationStep = () => {
+    setFormError('');
+    setEvidenceError('');
+    if (applicationStep === 1) {
+      navigate(-1);
+      return;
+    }
+    setApplicationStep((current) => Math.max(current - 1, 1));
   };
 
   const handleProfileSave = async (event) => {
@@ -242,6 +351,7 @@ const VolunteerPage = () => {
   const isRejected =
     user?.volunteerStatus === 'rejected' ||
     latestApplication?.status === 'rejected';
+  const useApplicationWizard = !isApproved && !isPending;
   const skillSuggestions = SKILLS.map((value) => ({
     value,
     label: t(`volunteers:skillOptions.${value.toLowerCase().replaceAll(' ', '_')}`, {
@@ -262,6 +372,7 @@ const VolunteerPage = () => {
       transition={{ duration: 0.22 }}
       className="mx-auto max-w-6xl space-y-6 pt-14 lg:pt-0"
     >
+      {(isApproved || isPending) && (
       <header className="relative overflow-hidden rounded-[24px] border border-rain-mist/25 bg-[#142c42]/90 px-5 py-6 shadow-[0_18px_48px_rgba(4,15,28,0.28)] sm:px-8">
         <div className="absolute inset-y-0 left-0 w-1 bg-rain-mist/80" />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
@@ -279,6 +390,7 @@ const VolunteerPage = () => {
           </div>
         </div>
       </header>
+      )}
 
       {(error || formError) && (
         <Alert type="error" title={t('volunteers:actionFailed')}>
@@ -369,7 +481,356 @@ const VolunteerPage = () => {
         </section>
       )}
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.75fr)]">
+      {useApplicationWizard ? (
+      <section className="mx-auto w-full max-w-5xl space-y-5">
+        <div className="relative px-1 sm:px-4">
+          <div className="absolute left-[12.5%] right-[12.5%] top-5 h-px bg-rain-mist/20">
+            <span
+              className="block h-full bg-gradient-to-r from-orange-300 to-cyan-300 transition-[width] duration-200"
+              style={{ width: `${((applicationStep - 1) / 3) * 100}%` }}
+            />
+          </div>
+          <ol
+            aria-label={t('volunteers:applicationProgress')}
+            className="relative grid grid-cols-4 gap-1 pb-1 sm:gap-3"
+          >
+            {APPLICATION_STEPS.map((step, index) => {
+              const stepNumber = index + 1;
+              const isCurrent = applicationStep === stepNumber;
+              const isComplete = applicationStep > stepNumber;
+              return (
+                <li
+                  key={step}
+                  aria-current={isCurrent ? 'step' : undefined}
+                  className="relative z-10 flex min-w-0 flex-col items-center text-center"
+                >
+                  <span
+                    className={`flex h-10 w-10 items-center justify-center rounded-full border text-sm font-semibold transition-colors duration-200 ${
+                      isCurrent
+                        ? 'border-orange-200 bg-orange-300/20 text-orange-100 shadow-[0_0_18px_rgba(251,146,60,0.34)] ring-2 ring-orange-300/20'
+                        : isComplete
+                          ? 'border-cyan-200/70 bg-cyan-300/15 text-cyan-100'
+                          : 'border-rain-mist/20 bg-[#112a3e]/90 text-cloud-grey/65'
+                    }`}
+                  >
+                    {isComplete ? <Check className="h-4 w-4" aria-hidden="true" /> : stepNumber}
+                  </span>
+                  <span
+                    className={`mt-2 text-[13px] leading-tight sm:text-sm ${
+                      isCurrent ? 'font-semibold text-cyan-100' : 'text-cloud-grey/70'
+                    }`}
+                  >
+                    {t(`volunteers:steps.${step}`)}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+
+        <Card className="relative overflow-hidden border border-rain-mist/35 bg-gradient-to-br from-[#244b63]/95 via-[#1b3d55]/95 to-[#132f46]/95 p-5 shadow-[0_24px_70px_rgba(2,12,24,0.42)] backdrop-blur-2xl sm:p-7">
+          <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-sky-300/10 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-28 -left-20 h-56 w-56 rounded-full bg-orange-300/8 blur-3xl" />
+          <div className="relative">
+            <header className="mb-6 border-b border-rain-mist/15 pb-5">
+              <h1 className="text-2xl font-semibold tracking-tight text-fog-silver sm:text-3xl">
+                {t('volunteers:application')}
+              </h1>
+              <p className="mt-1 text-sm leading-6 text-cloud-grey sm:text-base">
+                {t('volunteers:applicationFormDescription')}
+              </p>
+            </header>
+
+            <form
+              onSubmit={(event) => {
+                if (applicationStep === APPLICATION_STEPS.length) {
+                  handleApplicationSubmit(event);
+                } else {
+                  event.preventDefault();
+                }
+              }}
+              className="space-y-6"
+            >
+              {applicationStep === 1 && (
+                <section aria-labelledby="application-info-heading" className="space-y-5">
+                  <h2 id="application-info-heading" className="text-lg font-semibold text-fog-silver">
+                    {t('volunteers:steps.applicationInfo')}
+                  </h2>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Input
+                      label={t('volunteers:languages')}
+                      value={form.languages}
+                      disabled={isSubmitting}
+                      onChange={handleTextChange('languages')}
+                      placeholder={t('volunteers:languagesPlaceholder')}
+                      maxLength={300}
+                    />
+                    <Input
+                      label={t('volunteers:equipment')}
+                      value={form.equipment}
+                      disabled={isSubmitting}
+                      onChange={handleTextChange('equipment')}
+                      placeholder={t('volunteers:commaSeparatedItems')}
+                      maxLength={500}
+                    />
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block">
+                      <span className="mb-2 block text-sm font-medium text-fog-silver">
+                        {t('volunteers:experience')}
+                      </span>
+                      <textarea
+                        value={form.experience}
+                        disabled={isSubmitting}
+                        onChange={handleTextChange('experience')}
+                        rows={4}
+                        maxLength={2000}
+                        placeholder={t('volunteers:experiencePlaceholder')}
+                        className="w-full rounded-xl border border-rain-mist/25 bg-storm-navy/35 px-4 py-3 text-sm text-fog-silver placeholder:text-cloud-grey/60 focus:border-rain-mist/60 focus:outline-none focus:ring-2 focus:ring-rain-mist/20 disabled:opacity-60"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-2 block text-sm font-medium text-fog-silver">
+                        {t('volunteers:profileDescription')}
+                      </span>
+                      <textarea
+                        value={form.description}
+                        disabled={isSubmitting}
+                        onChange={handleTextChange('description')}
+                        rows={4}
+                        maxLength={2000}
+                        placeholder={t('volunteers:profileDescriptionPlaceholder')}
+                        className="w-full rounded-xl border border-rain-mist/25 bg-storm-navy/35 px-4 py-3 text-sm text-fog-silver placeholder:text-cloud-grey/60 focus:border-rain-mist/60 focus:outline-none focus:ring-2 focus:ring-rain-mist/20 disabled:opacity-60"
+                      />
+                    </label>
+                  </div>
+                </section>
+              )}
+
+              {applicationStep === 2 && (
+                <section aria-labelledby="skills-areas-heading" className="space-y-5">
+                  <div>
+                    <h2 id="skills-areas-heading" className="text-lg font-semibold text-fog-silver">
+                      {t('volunteers:steps.skillsAreas')}
+                    </h2>
+                    <p className="mt-1 text-sm text-cloud-grey">
+                      {t('volunteers:skillsAreasDescription')}
+                    </p>
+                  </div>
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <MultiValueInput
+                      label={t('volunteers:skills')}
+                      values={form.skills}
+                      suggestions={skillSuggestions}
+                      disabled={isSubmitting}
+                      onChange={(skills) => {
+                        setFormEdits((current) => ({ ...current, skills }));
+                        setFormError('');
+                        setSuccessMessage('');
+                      }}
+                    />
+                    <MultiValueInput
+                      label={t('volunteers:assistanceTypes')}
+                      values={form.assistanceTypes}
+                      suggestions={assistanceSuggestions}
+                      disabled={isSubmitting}
+                      onChange={(assistanceTypes) => {
+                        setFormEdits((current) => ({ ...current, assistanceTypes }));
+                        setFormError('');
+                        setSuccessMessage('');
+                      }}
+                    />
+                  </div>
+                  <Input
+                    label={t('volunteers:operatingAreas')}
+                    value={form.operatingAreas}
+                    disabled={isSubmitting}
+                    onChange={handleTextChange('operatingAreas')}
+                    placeholder={t('volunteers:commaSeparatedLocations')}
+                    maxLength={500}
+                    required
+                    hint={t('volunteers:operatingAreasHint')}
+                  />
+                </section>
+              )}
+
+              {applicationStep === 3 && (
+                <section aria-labelledby="evidence-heading" className="space-y-5">
+                  <div>
+                    <h2 id="evidence-heading" className="text-lg font-semibold text-fog-silver">
+                      {t('volunteers:steps.evidence')}
+                    </h2>
+                    <p className="mt-1 text-sm leading-6 text-cloud-grey">
+                      {t('volunteers:evidenceStepDescription')}
+                    </p>
+                  </div>
+                  <div className="max-w-sm">
+                    <label className="mb-2 block text-sm font-medium text-fog-silver">
+                      {t('volunteers:evidenceCategory')}
+                    </label>
+                    <select
+                      value={fileCategory}
+                      onChange={(event) => setFileCategory(event.target.value)}
+                      disabled={isSubmitting}
+                      className="w-full rounded-xl border border-rain-mist/25 bg-storm-navy/50 px-3 py-3 text-sm text-fog-silver focus:border-rain-mist/60 focus:outline-none focus:ring-2 focus:ring-rain-mist/20 disabled:opacity-60"
+                    >
+                      <option value="identity">{t('volunteers:identityDocument')}</option>
+                      <option value="experience">{t('volunteers:experienceEvidence')}</option>
+                      <option value="certificate">{t('volunteers:certificateEvidence')}</option>
+                    </select>
+                  </div>
+                  <div>
+                    <input
+                      ref={evidenceInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      multiple
+                      onChange={handleEvidenceSelection}
+                      className="sr-only"
+                      disabled={isSubmitting}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => evidenceInputRef.current?.click()}
+                      disabled={isSubmitting}
+                      className="flex min-h-28 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-rain-mist/40 bg-storm-navy/20 px-4 py-6 text-center text-sm text-fog-silver transition-colors hover:border-cyan-200/60 hover:bg-rain-blue/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rain-mist disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <Upload className="h-5 w-5 text-cyan-200" aria-hidden="true" />
+                      <span className="font-medium">{t('volunteers:uploadPrivateFile')}</span>
+                      <span className="text-xs text-cloud-grey">
+                        {t('volunteers:evidenceUploadRules')}
+                      </span>
+                    </button>
+                    {evidenceError && (
+                      <p className="mt-2 text-sm text-red-200" role="alert">
+                        {evidenceError}
+                      </p>
+                    )}
+                  </div>
+                  {queuedEvidence.length > 0 ? (
+                    <ul className="space-y-2" aria-label={t('volunteers:queuedEvidence')}>
+                      {queuedEvidence.map(({ id, file, category }) => (
+                        <li
+                          key={id}
+                          className="flex min-w-0 items-center gap-3 rounded-xl border border-rain-mist/20 bg-storm-navy/25 px-3 py-2.5"
+                        >
+                          <Paperclip className="h-4 w-4 shrink-0 text-cyan-200" aria-hidden="true" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm text-fog-silver">{file.name}</span>
+                            <span className="block text-xs text-cloud-grey">
+                              {t(`volunteers:${category === 'identity' ? 'identityDocument' : category === 'experience' ? 'experienceEvidence' : 'certificateEvidence'}`)}
+                              {' · '}
+                              {(file.size / (1024 * 1024)).toFixed(1)} MB
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setQueuedEvidence((current) => current.filter((item) => item.id !== id))}
+                            disabled={isSubmitting}
+                            aria-label={`${t('volunteers:removeEvidenceFile')} ${file.name}`}
+                            className="rounded-lg p-2 text-cloud-grey transition-colors hover:bg-red-300/10 hover:text-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rain-mist disabled:opacity-50"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-cloud-grey">
+                      {t('volunteers:evidenceOptional')}
+                    </p>
+                  )}
+                </section>
+              )}
+
+              {applicationStep === 4 && (
+                <section aria-labelledby="review-application-heading" className="space-y-5">
+                  <div>
+                    <h2 id="review-application-heading" className="text-lg font-semibold text-fog-silver">
+                      {t('volunteers:reviewApplication')}
+                    </h2>
+                    <p className="mt-1 text-sm text-cloud-grey">
+                      {t('volunteers:reviewApplicationDescription')}
+                    </p>
+                  </div>
+                  <dl className="grid gap-3 sm:grid-cols-2">
+                    {[
+                      [t('volunteers:skills'), form.skills.join(', ')],
+                      [t('volunteers:assistanceTypes'), form.assistanceTypes.join(', ')],
+                      [t('volunteers:operatingAreas'), form.operatingAreas],
+                      [t('volunteers:languages'), form.languages],
+                      [t('volunteers:equipment'), form.equipment],
+                      [t('volunteers:experience'), form.experience],
+                      [t('volunteers:profileDescription'), form.description],
+                      [
+                        t('volunteers:privateEvidence'),
+                        queuedEvidence.length
+                          ? queuedEvidence.map(({ file }) => file.name).join(', ')
+                          : t('volunteers:evidenceOptional'),
+                      ],
+                    ].map(([label, value]) => (
+                      <div key={label} className="min-w-0 rounded-xl border border-rain-mist/15 bg-storm-navy/20 p-3">
+                        <dt className="text-xs font-medium text-rain-mist">{label}</dt>
+                        <dd className="mt-1 break-words text-sm text-fog-silver">
+                          {value || t('common:state.noData')}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className="rounded-xl border border-rain-mist/15 bg-storm-navy/20 p-3 text-xs leading-5 text-cloud-grey">
+                    {t('volunteers:applicationReviewDisclaimer')}
+                  </p>
+                </section>
+              )}
+
+              <div className="flex flex-col-reverse gap-3 border-t border-rain-mist/15 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={handlePreviousApplicationStep}
+                  disabled={isSubmitting}
+                  className="sm:min-w-28"
+                >
+                  <ChevronLeft className="mr-1 h-4 w-4" aria-hidden="true" />
+                  {t('volunteers:back')}
+                </Button>
+                {applicationStep < APPLICATION_STEPS.length ? (
+                  <Button
+                    type="button"
+                    onClick={handleContinueApplication}
+                    disabled={isSubmitting}
+                    className="sm:min-w-36"
+                  >
+                    {t('volunteers:continue')}
+                    <ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" />
+                  </Button>
+                ) : (
+                  <Button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="sm:min-w-36"
+                  >
+                    {isSubmitting
+                      ? t('common:actions.loading')
+                      : isRejected
+                        ? t('volunteers:resubmitApplication')
+                        : t('volunteers:submitApplication')}
+                  </Button>
+                )}
+              </div>
+            </form>
+          </div>
+        </Card>
+      </section>
+      ) : (
+      <div
+        className={`grid gap-5 ${
+          isPending
+            ? 'xl:grid-cols-1'
+            : 'xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.75fr)]'
+        }`}
+      >
+        {!isPending && (
         <Card className="border-rain-mist/25 bg-[#142c42]/88 p-5 shadow-[0_16px_40px_rgba(4,15,28,0.2)] sm:p-7">
           <div className="mb-6 flex items-start justify-between gap-4">
             <div>
@@ -501,8 +962,9 @@ const VolunteerPage = () => {
             </div>
           </form>
         </Card>
+        )}
 
-        <aside className="space-y-5">
+        <aside className={`space-y-5 ${isPending ? 'mx-auto w-full max-w-3xl' : ''}`}>
           {isApproved && profile && (
             <Card className="border-rain-mist/25 bg-[#142c42]/88 p-5">
               <div className="flex items-center gap-3">
@@ -542,6 +1004,7 @@ const VolunteerPage = () => {
             </Card>
           )}
 
+          {!isPending && (
           <Card className="border-rain-mist/25 bg-[#142c42]/88 p-5">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-rain-mist/20 bg-rain-blue/20 text-rain-mist">
@@ -624,6 +1087,7 @@ const VolunteerPage = () => {
               </dl>
             )}
           </Card>
+          )}
 
           <Card className="border-rain-mist/15 bg-[#10263a]/70 p-5">
             <h2 className="font-semibold text-fog-silver">{t('volunteers:whatNext')}</h2>
@@ -650,6 +1114,7 @@ const VolunteerPage = () => {
           </Card>
         </aside>
       </div>
+      )}
     </motion.main>
   );
 };

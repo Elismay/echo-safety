@@ -135,7 +135,7 @@ const Weather = () => {
               {t(`weather.status.${statusKey}`)}
             </span>
             <Button variant="secondary" onClick={refresh} disabled={loading}>
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-4 w-4 text-sky-300 ${loading ? 'animate-spin' : ''}`} />
               <span className="ms-2">{t('weather.refresh')}</span>
             </Button>
           </div>
@@ -143,7 +143,7 @@ const Weather = () => {
 
         <div className="mt-5 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
           <div className="relative">
-            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-rain-mist" />
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cyan-300" />
             <input
               value={query}
               onChange={(event) => {
@@ -168,7 +168,7 @@ const Weather = () => {
                     }}
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm text-fog-silver hover:bg-white/10"
                   >
-                    <MapPin className="h-4 w-4 text-rain-mist" />
+                    <MapPin className="h-4 w-4 text-cyan-300" />
                     <span>{location.name}<span className="block text-xs text-cloud-grey">{location.admin1} {location.country}</span></span>
                   </button>
                 )) : (
@@ -178,13 +178,13 @@ const Weather = () => {
             )}
           </div>
           <Button variant="secondary" onClick={useCurrentLocation}>
-            <Navigation className="h-4 w-4" />
+            <Navigation className="h-4 w-4 text-cyan-300" />
             <span className="ms-2">{t('weather.useLocation')}</span>
           </Button>
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-cloud-grey">
-          <span className="flex items-center gap-2 text-fog-silver"><MapPin className="h-4 w-4 text-rain-mist" />{selectedLocation.name}, {selectedLocation.country}</span>
+          <span className="flex items-center gap-2 text-fog-silver"><MapPin className="h-4 w-4 text-cyan-300" />{selectedLocation.name}, {selectedLocation.country}</span>
           {cacheRecord && <span>{t('weather.lastUpdated')}: {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(cacheRecord.updatedAt)}</span>}
         </div>
         {locationError && <p className="mt-2 text-sm text-amber-200">{t(`weather.locationErrors.${locationError}`)}</p>}
@@ -225,17 +225,17 @@ const Weather = () => {
                     <AnimatedNumber value={Math.round(weather.current.feelsLike)} locale={locale} suffix="°C" />
                   </p>
                 </div>
-                <WeatherIcon code={currentCode} className="h-24 w-24 text-rain-mist" strokeWidth={1.25} />
+                <WeatherIcon code={currentCode} className="h-24 w-24" strokeWidth={1.5} />
               </div>
               <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {[
-                  [Droplets, t('weather.humidity'), weather.current.humidity, '%', '--%'],
-                  [Wind, t('weather.windSpeed'), Math.round(weather.current.windSpeed ?? 0), ' km/h'],
-                  [Umbrella, t('weather.rainChance'), weather.hourly[0]?.precipitationProbability, '%', '--%'],
-                  [Gauge, t('weather.pressure'), Math.round(weather.current.pressure ?? 0), ' hPa'],
-                ].map(([Icon, label, value, suffix, fallback = '—']) => (
+                  [Droplets, t('weather.humidity'), weather.current.humidity, '%', '--%', 'text-cyan-300'],
+                  [Wind, t('weather.windSpeed'), Math.round(weather.current.windSpeed ?? 0), ' km/h', undefined, 'text-teal-300'],
+                  [Umbrella, t('weather.rainChance'), weather.hourly[0]?.precipitationProbability, '%', '--%', 'text-sky-300'],
+                  [Gauge, t('weather.pressure'), Math.round(weather.current.pressure ?? 0), ' hPa', undefined, 'text-amber-300'],
+                ].map(([Icon, label, value, suffix, fallback = '—', iconTone]) => (
                   <div key={label} className="rounded-xl border border-rain-mist/20 bg-white/5 p-3">
-                    <Icon className="h-4 w-4 text-rain-mist" />
+                    <Icon className={`h-5 w-5 ${iconTone}`} />
                     <p className="mt-2 text-xs text-cloud-grey">{label}</p>
                     <p className="mt-1 font-semibold tabular-nums text-fog-silver">
                       <AnimatedNumber
@@ -294,7 +294,7 @@ const Weather = () => {
               {weather.hourly.map((hour) => (
                 <div key={hour.time} className="min-w-24 rounded-xl border border-rain-mist/20 bg-white/5 px-3 py-3 text-center">
                   <p className="text-xs text-cloud-grey">{formatTime(hour.time, locale)}</p>
-                  <WeatherIcon code={hour.weatherCode} className="mx-auto mt-2 h-8 w-8 text-rain-mist" />
+                  <WeatherIcon code={hour.weatherCode} className="mx-auto mt-2 h-8 w-8" />
                   <p className="mt-2 font-semibold tabular-nums">
                     <AnimatedNumber value={Math.round(hour.temperature)} locale={locale} suffix="°C" />
                   </p>
@@ -352,7 +352,7 @@ const Weather = () => {
                     <p className="font-medium">{formatDay(day.time, locale)}</p>
                     <p className="text-xs text-cloud-grey">{t(`weather.conditions.${getWeatherCodeInfo(day.weatherCode).labelKey}`)}</p>
                   </div>
-                  <WeatherIcon code={day.weatherCode} className="h-8 w-8 text-rain-mist" />
+                  <WeatherIcon code={day.weatherCode} className="h-8 w-8" />
                   <div className="text-end tabular-nums">
                     <span className="font-semibold">
                       <AnimatedNumber value={Math.round(day.temperatureMax)} locale={locale} suffix="°" />
