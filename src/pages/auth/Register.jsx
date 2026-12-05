@@ -101,7 +101,7 @@
               label={t('auth.fullName')}
               type="text"
               name="name"
-              id="name"
+              id="register-name"
               value={formData.name}
               onChange={(e) => handleChange('name', e.target.value)}
               placeholder={t('auth.namePlaceholder')}
@@ -115,7 +115,7 @@
               label={t('auth.email')}
               type="email"
               name="email"
-              id="email"
+              id="register-email"
               value={formData.email}
               onChange={(e) => handleChange('email', e.target.value)}
               placeholder={t('auth.emailPlaceholder')}
@@ -128,7 +128,7 @@
               label={t('auth.password')}
               type="password"
               name="password"
-              id="password"
+              id="register-password"
               value={formData.password}
               onChange={(e) => handleChange('password', e.target.value)}
               placeholder={t('auth.passwordMinLength')}
@@ -142,7 +142,7 @@
               label={t('auth.confirmPassword')}
               type="password"
               name="confirmPassword"
-              id="confirmPassword"
+              id="register-confirm-password"
               value={formData.confirmPassword}
               onChange={(e) => handleChange('confirmPassword', e.target.value)}
               placeholder={t('auth.confirmPasswordPlaceholder')}
@@ -161,16 +161,6 @@
             </Button>
           </form>
 
-          <p className="mt-4 text-center text-cloud-grey text-sm">
-            {t('auth.haveAccount')}{' '}
-            <button
-              type="button"
-              onClick={() => navigate('/login')}
-              className="text-rain-mist hover:underline font-medium"
-            >
-              {t('auth.signIn')}
-            </button>
-          </p>
         </Card>
       </div>
     );

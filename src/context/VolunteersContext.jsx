@@ -25,6 +25,7 @@ import {
   createIncidentAssignments as serviceCreateIncidentAssignments,
   createVolunteerTeam as serviceCreateVolunteerTeam,
   deactivateVolunteerTeam as serviceDeactivateVolunteerTeam,
+  deleteVolunteerTeamMessage as serviceDeleteVolunteerTeamMessage,
   deleteVolunteerTeam as serviceDeleteVolunteerTeam,
   flagIncidentForVolunteerReview as serviceFlagIncidentForVolunteerReview,
   getVolunteerTeamMessages as serviceGetVolunteerTeamMessages,
@@ -648,6 +649,23 @@ export const VolunteersProvider = ({ children }) => {
     [announceTeamMessage, user],
   );
 
+  const deleteTeamMessage = useCallback(
+    async (teamId, messageId) => {
+      setError(null);
+      try {
+        return await serviceDeleteVolunteerTeamMessage(
+          user,
+          teamId,
+          messageId,
+        );
+      } catch (err) {
+        setError(err.message ?? 'Could not delete team chat message');
+        throw err;
+      }
+    },
+    [user],
+  );
+
   const deactivateTeam = useCallback(
     (teamId) =>
       runMutation(
@@ -803,6 +821,7 @@ export const VolunteersProvider = ({ children }) => {
       deactivateTeam,
       reactivateTeam,
       deleteTeam,
+      deleteTeamMessage,
       getTeamMessages,
       sendTeamMessage,
       flagIncidentForReview,
@@ -841,6 +860,7 @@ export const VolunteersProvider = ({ children }) => {
       deactivateTeam,
       reactivateTeam,
       deleteTeam,
+      deleteTeamMessage,
       getTeamMessages,
       sendTeamMessage,
       flagIncidentForReview,

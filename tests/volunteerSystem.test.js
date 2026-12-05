@@ -73,6 +73,7 @@ const [
     createIncidentAssignments,
     createVolunteerTeam,
     deactivateVolunteerTeam,
+    deleteVolunteerTeamMessage,
     deleteVolunteerTeam,
     flagIncidentForVolunteerReview,
     reactivateVolunteerTeam,
@@ -1025,6 +1026,66 @@ test('persists isolated team chats and revokes removed-member access without del
   await initializeVolunteerManagement();
   assert.equal((await getVolunteerTeamMessages(admin, team.id)).length, 2);
   assert.equal((await getVolunteerRecords('teamMessages')).length, 3);
+});
+
+test('allows admins to delete only messages belonging to the selected team', async () => {
+  const admin = await getUserById(3);
+  const volunteer = await getUserById(1);
+  const team = await createVolunteerTeam(admin, {
+    name: 'Central response team',
+    specialization: 'First aid',
+    operatingAreas: ['Central district'],
+    description: 'Local medical support',
+    volunteerIds: [],
+  });
+  const otherTeam = await createVolunteerTeam(admin, {
+    name: 'Coastal response team',
+    specialization: 'Logistics',
+    operatingAreas: ['Coast'],
+    description: '',
+    volunteerIds: [],
+  });
+  const targetMessage = await sendVolunteerTeamMessage(
+    admin,
+    team.id,
+    'Remove this message.',
+  );
+  const otherTeamMessage = await sendVolunteerTeamMessage(
+    admin,
+    otherTeam.id,
+    'Keep this other team message.',
+  );
+
+  await assert.rejects(
+    deleteVolunteerTeamMessage(volunteer, team.id, targetMessage.id),
+    /permission/i,
+  );
+  await assert.rejects(
+    deleteVolunteerTeamMessage(admin, otherTeam.id, targetMessage.id),
+    /message not found/i,
+  );
+  await assert.rejects(
+    deleteVolunteerTeamMessage(admin, team.id, ''),
+    /invalid team message ID/i,
+  );
+  await assert.rejects(
+    deleteVolunteerTeamMessage(admin, team.id, 'missing-message-id'),
+    /message not found/i,
+  );
+  assert.equal((await getVolunteerTeamMessages(admin, team.id)).length, 1);
+  assert.equal((await getVolunteerTeamMessages(admin, otherTeam.id)).length, 1);
+
+  const deletedMessage = await deleteVolunteerTeamMessage(
+    admin,
+    team.id,
+    targetMessage.id,
+  );
+  assert.equal(deletedMessage.id, targetMessage.id);
+  assert.deepEqual(await getVolunteerTeamMessages(admin, team.id), []);
+  assert.equal(
+    (await getVolunteerTeamMessages(admin, otherTeam.id))[0].id,
+    otherTeamMessage.id,
+  );
 });
 
 test('preserves team chat when deactivated, restores it on reactivation, and removes linked data on deletion', async () => {

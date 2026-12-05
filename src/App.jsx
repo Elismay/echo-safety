@@ -5,8 +5,7 @@ import Preloader from "./components/common/Preloader";
 import WeatherBackground from "./components/common/WeatherBackground";
 import { AnimatePresence } from "framer-motion";
 import { IncidentsProvider } from "./context/IncidentsContext.jsx";
-import Login from "./pages/auth/Login";
-import Register from "./pages/auth/Register";
+import AuthTransition from "./pages/auth/AuthTransition";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import GuestRoute from "./routes/GuestRoute";
 import AdminRoute from "./routes/AdminRoute";
@@ -89,25 +88,17 @@ function App() {
 
           {/* Public routes (outside MainLayout) */}
           <Route
-            path="login"
             element={
               <GuestRoute>
                 <div className="app-shell app-shell--auth">
-                  <Login />
+                  <AuthTransition />
                 </div>
               </GuestRoute>
             }
-          />
-          <Route
-            path="register"
-            element={
-              <GuestRoute>
-                <div className="app-shell app-shell--auth">
-                  <Register />
-                </div>
-              </GuestRoute>
-            }
-          />
+          >
+            <Route path="login" element={null} />
+            <Route path="register" element={null} />
+          </Route>
 
           {/* Protected routes (inside MainLayout) */}
           <Route

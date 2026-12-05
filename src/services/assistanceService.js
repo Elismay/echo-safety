@@ -1029,6 +1029,38 @@ export const sendVolunteerTeamMessage = async (
   return message;
 };
 
+export const deleteVolunteerTeamMessage = async (
+  currentUser,
+  teamId,
+  messageId,
+) => {
+  await requireAdmin(currentUser);
+  if (typeof teamId !== 'string' || !teamId.trim()) {
+    throw new Error('Invalid team ID');
+  }
+  if (typeof messageId !== 'string' || !messageId.trim()) {
+    throw new Error('Invalid team message ID');
+  }
+
+  const [teams, messages] = await Promise.all([
+    getVolunteerRecords('teams'),
+    getVolunteerRecords('teamMessages'),
+  ]);
+  const team = teams.find((item) => item.id === teamId);
+  if (!team) throw new Error('Team not found');
+
+  const message = messages.find(
+    (item) => item.id === messageId && item.teamId === team.id,
+  );
+  if (!message) throw new Error('Team message not found');
+
+  const removedCount = await deleteVolunteerRecords('teamMessages', [
+    message.id,
+  ]);
+  if (removedCount === 0) throw new Error('Team message not found');
+  return message;
+};
+
 export const deactivateVolunteerTeam = async (currentUser, teamId) => {
   const admin = await requireAdmin(currentUser);
   const teams = await getVolunteerRecords('teams');

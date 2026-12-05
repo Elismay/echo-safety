@@ -5,9 +5,11 @@ import {
   AlertTriangle,
   ClipboardList,
   HeartHandshake,
+  LockKeyhole,
   MessageSquare,
   Send,
   ShieldCheck,
+  Trash2,
   Users,
 } from 'lucide-react';
 import {
@@ -127,6 +129,7 @@ const Assistance = () => {
     resolveIncidentReview,
     getTeamMessages,
     sendTeamMessage,
+    deleteTeamMessage,
   } = useVolunteers();
   const [selectedOffer, setSelectedOffer] = useState(null);
   const [offerDecision, setOfferDecision] = useState('accepted');
@@ -160,6 +163,8 @@ const Assistance = () => {
   const [teamMessageDraft, setTeamMessageDraft] = useState('');
   const [isChatLoading, setIsChatLoading] = useState(false);
   const [isChatSending, setIsChatSending] = useState(false);
+  const [isChatDeleting, setIsChatDeleting] = useState(false);
+  const [teamChatMessageTarget, setTeamChatMessageTarget] = useState(null);
   const [chatError, setChatError] = useState('');
   const handledTeamRoute = useRef(null);
   const handledEntityRoute = useRef(null);
@@ -572,10 +577,31 @@ const Assistance = () => {
     }
   };
 
+  const handleTeamMessageDelete = async (message) => {
+    if (!teamChatTeam || isChatDeleting) return;
+
+    setIsChatDeleting(true);
+    setChatError('');
+    try {
+      await deleteTeamMessage(teamChatTeam.id, message.id);
+      setTeamChatMessages((current) =>
+        current.filter((item) => item.id !== message.id),
+      );
+      setTeamChatMessageTarget(null);
+    } catch {
+      setChatError(
+        t('volunteers:missionDashboard.teamMessageDeleteFailed'),
+      );
+    } finally {
+      setIsChatDeleting(false);
+    }
+  };
+
   const closeTeamChat = () => {
     setTeamChatTeam(null);
     setTeamChatMessages([]);
     setTeamMessageDraft('');
+    setTeamChatMessageTarget(null);
     setChatError('');
   };
 
@@ -1538,14 +1564,69 @@ const Assistance = () => {
       <Modal
         isOpen={Boolean(teamChatTeam)}
         onClose={closeTeamChat}
-        title={teamChatTeam ? t('volunteers:teamChatTitle', { teamName: teamChatTeam.name }) : t('volunteers:teamChats')}
-        className="max-w-2xl"
+        title={
+          teamChatTeam ? (
+            <span className="team-chat-heading">
+              <span className="team-chat-heading-icon" aria-hidden="true">
+                <Users className="h-5 w-5" />
+              </span>
+              <span className="team-chat-heading-copy">
+                <span className="team-chat-heading-label">
+                  {t('volunteers:missionDashboard.teamChatHeading')}
+                </span>
+                <span className="team-chat-heading-team">
+                  {teamChatTeam.name}
+                </span>
+              </span>
+            </span>
+          ) : (
+            t('volunteers:teamChats')
+          )
+        }
+        className="team-chat-modal"
+        footer={
+          teamChatTeam?.isActive ? (
+            <form
+              onSubmit={handleTeamMessageSubmit}
+              className="team-chat-composer"
+            >
+              <label className="sr-only" htmlFor="team-chat-message">
+                {t('volunteers:missionDashboard.messageLabel')}
+              </label>
+              <textarea
+                id="team-chat-message"
+                value={teamMessageDraft}
+                onChange={(event) => setTeamMessageDraft(event.target.value)}
+                rows={1}
+                maxLength={2000}
+                placeholder={t('volunteers:messagePlaceholder')}
+                disabled={isChatSending || isChatLoading}
+                className="team-chat-input"
+              />
+              <Button
+                type="submit"
+                disabled={
+                  isChatSending ||
+                  isChatLoading ||
+                  !teamMessageDraft.trim()
+                }
+                className="team-chat-send"
+              >
+                <Send className="me-2 h-4 w-4" />
+                {isChatSending
+                  ? t('volunteers:missionDashboard.sending')
+                  : t('volunteers:missionDashboard.sendMessage')}
+              </Button>
+            </form>
+          ) : null
+        }
       >
         {teamChatTeam && (
-          <div className="space-y-4">
-            <p className="text-sm text-cloud-grey">
-              {t('volunteers:missionDashboard.teamChatAccess')}
-            </p>
+          <div className="team-chat-content">
+            <div className="team-chat-access">
+              <LockKeyhole className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <p>{t('volunteers:missionDashboard.teamChatAccess')}</p>
+            </div>
             {!teamChatTeam.isActive && (
               <Alert type="warning" title={t('volunteers:deactivatedTeam')}>
                 {t('volunteers:missionDashboard.teamChatReadOnly')}
@@ -1560,16 +1641,17 @@ const Assistance = () => {
               role="log"
               aria-label={`${teamChatTeam.name} messages`}
               aria-live="polite"
-              className="scroll-area max-h-[50vh] min-h-40 space-y-3 overflow-y-auto rounded-xl border border-rain-mist/20 bg-storm-navy/35 p-4"
+              className="team-chat-log scroll-area"
             >
               {isChatLoading ? (
                 <div className="flex items-center justify-center py-8">
                   <Spinner size="sm" label={t('volunteers:missionDashboard.loadingTeamMessages')} />
                 </div>
               ) : teamChatMessages.length === 0 ? (
-                <p className="py-8 text-center text-sm text-cloud-grey">
-                  {t('volunteers:missionDashboard.noTeamMessages')}
-                </p>
+                <div className="team-chat-empty">
+                  <MessageSquare className="h-10 w-10" aria-hidden="true" />
+                  <p>{t('volunteers:missionDashboard.noTeamMessages')}</p>
+                </div>
               ) : (
                 teamChatMessages.map((message) => {
                   const senderLabel =
@@ -1584,76 +1666,112 @@ const Assistance = () => {
                     <article
                       key={message.id}
                       id={`team-message-${message.id}`}
-                      className={`flex items-start gap-3 rounded-xl border border-rain-mist/15 bg-[#142c42]/75 p-3 ${
+                      className={`team-chat-message ${
                         String(message.id) === requestedMessageId
-                          ? 'ring-1 ring-rain-mist/50'
+                          ? 'team-chat-message--highlighted'
                           : ''
                       }`}
                     >
                       <span
                         aria-hidden="true"
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-xs font-semibold ${
+                        className={`team-chat-avatar ${
                           message.senderRole === 'admin'
-                            ? 'border-sky-200/30 bg-sky-200/15 text-sky-100'
-                            : 'border-rain-mist/25 bg-rain-blue/35 text-fog-silver'
+                            ? 'team-chat-avatar--admin'
+                            : ''
                         }`}
                       >
                         {avatarInitials}
                       </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                      <div className="team-chat-message-body">
+                        <div className="team-chat-message-meta">
                           <p className="font-medium text-fog-silver">
                             {senderLabel}
                           </p>
-                          <time
-                            dateTime={message.createdAt}
-                            className="text-xs text-cloud-grey"
-                          >
-                            {formatMessageDate(message.createdAt)}
-                          </time>
+                          <div className="team-chat-message-meta-actions">
+                            <time
+                              dateTime={message.createdAt}
+                              className="text-xs text-cloud-grey"
+                            >
+                              {formatMessageDate(message.createdAt)}
+                            </time>
+                            {isAdmin && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                className="team-chat-delete-trigger"
+                                aria-label={t(
+                                  'volunteers:missionDashboard.deleteTeamMessage',
+                                )}
+                                aria-expanded={
+                                  teamChatMessageTarget === message.id
+                                }
+                                aria-controls={
+                                  teamChatMessageTarget === message.id
+                                    ? `delete-team-message-${message.id}`
+                                    : undefined
+                                }
+                                title={t(
+                                  'volunteers:missionDashboard.deleteTeamMessage',
+                                )}
+                                disabled={isChatDeleting}
+                                onClick={() =>
+                                  setTeamChatMessageTarget((current) =>
+                                    current === message.id ? null : message.id,
+                                  )
+                                }
+                              >
+                                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                              </Button>
+                            )}
+                          </div>
                         </div>
-                        <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-cloud-grey">
+                        <p className="team-chat-message-text">
                           {message.content}
                         </p>
+                        {isAdmin && teamChatMessageTarget === message.id && (
+                          <div
+                            id={`delete-team-message-${message.id}`}
+                            className="team-chat-delete-confirm"
+                            role="group"
+                          >
+                            <p>
+                              {t(
+                                'volunteers:missionDashboard.confirmDeleteTeamMessage',
+                              )}
+                            </p>
+                            <div className="team-chat-delete-actions">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                disabled={isChatDeleting}
+                                onClick={() => setTeamChatMessageTarget(null)}
+                              >
+                                {t('common:actions.cancel')}
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="danger"
+                                disabled={isChatDeleting}
+                                onClick={() =>
+                                  void handleTeamMessageDelete(message)
+                                }
+                              >
+                                <Trash2 className="me-2 h-4 w-4" aria-hidden="true" />
+                                {isChatDeleting
+                                  ? t('common:actions.loading')
+                                  : t(
+                                      'volunteers:missionDashboard.deleteTeamMessage',
+                                    )}
+                              </Button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </article>
                   );
                 })
               )}
             </div>
-            {teamChatTeam.isActive ? (
-            <form onSubmit={handleTeamMessageSubmit} className="space-y-3">
-              <label className="block">
-                <span className="mb-2 block text-sm font-medium text-fog-silver">
-                  {t('volunteers:missionDashboard.messageLabel')}
-                </span>
-                <textarea
-                  value={teamMessageDraft}
-                  onChange={(event) => setTeamMessageDraft(event.target.value)}
-                  rows={3}
-                  maxLength={2000}
-                  placeholder={t('volunteers:messagePlaceholder')}
-                  disabled={isChatSending || isChatLoading}
-                  className="w-full rounded-xl border border-rain-mist/25 bg-storm-navy/40 px-4 py-3 text-sm text-fog-silver placeholder:text-cloud-grey/60 focus:border-rain-mist/60 focus:outline-none focus:ring-2 focus:ring-rain-mist/20"
-                />
-              </label>
-              <div className="flex justify-end border-t border-rain-mist/15 pt-3">
-                <Button
-                  type="submit"
-                  disabled={
-                    isChatSending ||
-                    isChatLoading ||
-                    !teamMessageDraft.trim()
-                  }
-                >
-                  <Send className="me-2 h-4 w-4" />
-                  {isChatSending
-                    ? t('volunteers:missionDashboard.sending')
-                    : t('volunteers:missionDashboard.sendMessage')}
-                </Button>
-              </div>
-            </form>
-            ) : null}
           </div>
         )}
       </Modal>

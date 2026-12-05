@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { useLocation, useNavigate, Link } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
 import Alert from '../../components/common/Alert';
 import Card from '../../components/common/Card';
-import Logo from '../../components/common/Logo';
 import { useTranslation } from 'react-i18next';
 
 const Login = () => {
@@ -91,11 +90,6 @@ const Login = () => {
   return (
     <div className="auth-page scroll-area">
       <Card className="auth-card w-full max-w-md glass-surface border border-rain-mist/30 p-6 sm:p-8">
-        <div className="auth-brand" dir="ltr">
-          <Logo compact className="auth-brand-logo" />
-          <span>Echo Safety</span>
-        </div>
-
         <header className="text-center mb-6">
           <h1 className="text-2xl font-semibold text-fog-silver">{t('auth.signIn')}</h1>
         </header>
@@ -111,7 +105,7 @@ const Login = () => {
             label={t('auth.email')}
             type="email"
             name="email"
-            id="email"
+            id="login-email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder={t('auth.emailPlaceholder')}
@@ -124,7 +118,7 @@ const Login = () => {
             label={t('auth.password')}
             type="password"
             name="password"
-            id="password"
+            id="login-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder={t('auth.passwordPlaceholder')}
@@ -144,12 +138,6 @@ const Login = () => {
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-cloud-grey text-sm">
-          {t('auth.noAccount')}{' '}
-          <Link to="/register" className="text-rain-mist hover:underline font-medium">
-            {t('auth.signUp')}
-          </Link>
-        </p>
       </Card>
     </div>
   );
