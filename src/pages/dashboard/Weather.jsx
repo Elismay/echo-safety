@@ -15,7 +15,10 @@ import {
 import Button from '../../components/common/Button';
 import AnimatedNumber from '../../components/common/AnimatedNumber';
 import ChartViewport from '../../components/common/ChartViewport';
-import Spinner from '../../components/common/Spinner';
+import {
+  WeatherChartSkeleton,
+  WeatherPageSkeleton,
+} from '../../components/skeletons/WeatherSkeletons';
 import WeatherIcon from '../../components/weather/WeatherIcon';
 import { getWeatherCodeInfo } from '../../utils/weatherCodes';
 import { useWeather } from '../../hooks/useWeather';
@@ -105,9 +108,7 @@ const Weather = () => {
     [locale, weather?.hourly],
   );
   const chartLoadingFallback = (
-    <div className="flex h-full items-center justify-center">
-      <Spinner size="sm" label={t('common:actions.loading')} />
-    </div>
+    <WeatherChartSkeleton label={t('common:actions.loading')} />
   );
 
   const statusKey = !isOnline
@@ -191,9 +192,7 @@ const Weather = () => {
       </header>
 
       {!weather && loading && (
-        <div className="glass-card flex min-h-64 items-center justify-center text-cloud-grey">
-          {t('weather.loading')}
-        </div>
+        <WeatherPageSkeleton label={t('weather.loading')} />
       )}
 
       {!weather && !loading && (

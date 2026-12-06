@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLiveSync } from '../../hooks/useLiveSync';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
@@ -356,6 +357,66 @@ const Assistance = () => {
     },
     [getTeamMessages, markTeamChatRead, t],
   );
+
+  // Live chat: pick up messages sent by others while the chat is open.
+  const teamChatLogRef = useRef(null);
+  const chatStickToBottomRef = useRef(true);
+  const teamChatMessagesRef = useRef(teamChatMessages);
+  const activeChatTeamId = teamChatTeam?.id ?? null;
+  const activeChatTeamIdRef = useRef(activeChatTeamId);
+
+  useEffect(() => {
+    teamChatMessagesRef.current = teamChatMessages;
+  }, [teamChatMessages]);
+
+  useEffect(() => {
+    activeChatTeamIdRef.current = activeChatTeamId;
+  }, [activeChatTeamId]);
+
+  const syncTeamChat = useCallback(async () => {
+    const teamId = activeChatTeamIdRef.current;
+    if (teamId === null) return;
+
+    const latest = await getTeamMessages(teamId, { silent: true });
+    if (activeChatTeamIdRef.current !== teamId) return;
+
+    const current = teamChatMessagesRef.current;
+    const knownIds = new Set(current.map((message) => message.id));
+    const arrived = latest.filter((message) => !knownIds.has(message.id));
+    if (arrived.length === 0 && latest.length === current.length) return;
+
+    setTeamChatMessages(latest);
+    if (arrived.length > 0) {
+      try {
+        await markTeamChatRead(teamId);
+      } catch {
+        // Notification read state is retried on the next incoming message.
+      }
+    }
+  }, [getTeamMessages, markTeamChatRead]);
+
+  useLiveSync(syncTeamChat, {
+    enabled: activeChatTeamId !== null && !isChatLoading,
+    intervalMs: 3000,
+    storageKeys: ['echo-safety-volunteers'],
+  });
+
+  const previousChatLengthRef = useRef(0);
+  useEffect(() => {
+    const previousLength = previousChatLengthRef.current;
+    previousChatLengthRef.current = teamChatMessages.length;
+    const log = teamChatLogRef.current;
+    if (!log || previousLength === 0) return;
+    if (teamChatMessages.length > previousLength && chatStickToBottomRef.current) {
+      log.scrollTop = log.scrollHeight;
+    }
+  }, [teamChatMessages.length]);
+
+  const handleChatLogScroll = (event) => {
+    const log = event.currentTarget;
+    chatStickToBottomRef.current =
+      log.scrollHeight - log.scrollTop - log.clientHeight < 120;
+  };
 
   const requestedTeamId = searchParams.get('teamId');
   const requestedTeamView = searchParams.get('view');
@@ -1641,6 +1702,8 @@ const Assistance = () => {
               role="log"
               aria-label={`${teamChatTeam.name} messages`}
               aria-live="polite"
+              ref={teamChatLogRef}
+              onScroll={handleChatLogScroll}
               className="team-chat-log scroll-area"
             >
               {isChatLoading ? (

@@ -169,6 +169,16 @@ beforeEach(async () => {
   globalThis.localStorage = new MemoryStorage();
   await initializeUsers();
   await initializeIncidents();
+
+  // The mock seed ships user #1 as an approved volunteer and user #2 as a pending
+  // applicant. These tests drive the application flow themselves, so reset both
+  // before building volunteer data.
+  const seededUsers = JSON.parse(globalThis.localStorage.getItem('echo-safety-users'));
+  for (const user of seededUsers) {
+    if (user.id === 1 || user.id === 2) user.volunteerStatus = null;
+  }
+  globalThis.localStorage.setItem('echo-safety-users', JSON.stringify(seededUsers));
+
   await initializeVolunteerManagement();
   await initializeNotifications();
 });
@@ -204,11 +214,11 @@ test('keeps Admin notes private and records accurate incident activity', async (
 
   await assert.rejects(
     getAdminIncidentNotes(incident.id, reporter),
-    /Only administrators/i,
+    /do not have permission/i,
   );
   await assert.rejects(
     addAdminIncidentNote(incident.id, 'Private note', reporter),
-    /Only administrators/i,
+    /do not have permission/i,
   );
 
   const publicReporter = await getPublicReporterProfile(reporter.id);
@@ -364,7 +374,7 @@ test('enforces application review, rejection reasons, and resubmission history',
   );
   await assert.rejects(
     reviewVolunteerApplication(volunteer, first.application.id, 'approved'),
-    /Only administrators/,
+    /Only authorized administrators/,
   );
   await assert.rejects(
     reviewVolunteerApplication(admin, first.application.id, 'rejected'),
@@ -662,10 +672,13 @@ test('uses the existing notification store with recipient and event deduplicatio
   const first = await createVolunteerEventNotifications(applicationEvent);
   const duplicate = await createVolunteerEventNotifications(applicationEvent);
 
-  assert.equal(first.length, 1);
-  assert.equal(first[0].userId, 3);
+  assert.deepEqual(
+    first.map((notification) => notification.userId).sort(),
+    [3, 4],
+  );
   assert.deepEqual(duplicate, []);
   assert.equal((await getNotificationsByRecipient(3)).length, 1);
+  assert.equal((await getNotificationsByRecipient(4)).length, 1);
   assert.equal((await getNotificationsByRecipient(1)).length, 0);
 
   const inactiveUsers = JSON.parse(
@@ -866,9 +879,12 @@ test('notifies current teammates and admins about messages, prevents duplicates,
   );
   const notifications =
     await createTeamMessageNotifications(volunteerMessage);
+  // Admin-side recipients are everyone with volunteer-management permission:
+  // the Super Administrator (#3) and the Operations Manager (#4).
+  const operationsManager = await getUserById(4);
   assert.deepEqual(
     notifications.map((notification) => notification.userId).sort(),
-    [admin.id, teammate.id].sort(),
+    [admin.id, operationsManager.id, teammate.id].sort(),
   );
   assert.ok(
     notifications.every(
@@ -920,9 +936,10 @@ test('notifies current teammates and admins about messages, prevents duplicates,
   );
   const adminNotifications =
     await createTeamMessageNotifications(adminMessage);
+  // The sender is excluded; the other admin-side user (Operations Manager) is notified.
   assert.deepEqual(
-    adminNotifications.map((notification) => notification.userId),
-    [volunteer.id],
+    adminNotifications.map((notification) => notification.userId).sort(),
+    [volunteer.id, operationsManager.id].sort(),
   );
 });
 
@@ -1113,7 +1130,7 @@ test('preserves team chat when deactivated, restores it on reactivation, and rem
 
   await assert.rejects(
     deleteVolunteerTeam(volunteer, team.id),
-    /Only administrators/i,
+    /do not have permission/i,
   );
   await deactivateVolunteerTeam(admin, team.id);
   assert.equal(
@@ -1137,7 +1154,7 @@ test('preserves team chat when deactivated, restores it on reactivation, and rem
 
   const deletion = await deleteVolunteerTeam(admin, team.id);
   assert.equal(deletion.removedMessages, 1);
-  assert.equal(deletion.removedNotifications, 1);
+  assert.equal(deletion.removedNotifications, 2); // admin + operations manager
   assert.equal(
     (await getVolunteerRecords('teams')).some((item) => item.id === team.id),
     false,

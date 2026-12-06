@@ -123,7 +123,7 @@ export const createIncident = async (incident) => {
     throw new Error('Storage not initialized');
   }
 
-  const validatedImages = validateImages(incident.images);
+  const validatedImages = validateImages(incident.images ?? []);
   const createdAt = incident.createdAt ?? new Date().toISOString();
   const id = generateId(data);
 

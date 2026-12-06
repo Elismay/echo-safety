@@ -290,6 +290,7 @@ export const updateIncident = async (id, updates, currentUser) => {
   });
   const updatedAt = new Date().toISOString();
   const isOperationsManager = currentUser.role === 'operations_manager';
+  const isReporterEdit = currentUser.role === 'user';
   contentUpdates.updatedAt = updatedAt;
   contentUpdates.updatedBy = Number(currentUser.id);
   contentUpdates.activity = [
@@ -298,11 +299,17 @@ export const updateIncident = async (id, updates, currentUser) => {
       : []),
     createActivityEvent(
       existingIncident.id,
-      'admin_report_updated',
-      isOperationsManager ? 'Report updated by Operations Manager' : 'Report updated by Admin',
-      isOperationsManager
-        ? 'Incident details were updated by an Operations Manager.'
-        : 'Incident details were updated by the report submitter.',
+      isReporterEdit ? 'report_updated' : 'admin_report_updated',
+      isReporterEdit
+        ? 'Report updated by reporter'
+        : isOperationsManager
+          ? 'Report updated by Operations Manager'
+          : 'Report updated by Admin',
+      isReporterEdit
+        ? 'Incident details were updated by the report submitter.'
+        : isOperationsManager
+          ? 'Incident details were updated by an Operations Manager.'
+          : 'Incident details were updated by an Administrator.',
       currentUser,
       updatedAt,
     ),

@@ -288,25 +288,25 @@ const Sidebar = ({
             <span>{t("role.operationsManager")}</span>
           </NavLink>
         ) : (
-          <div className="flex items-center gap-3">
+          <NavLink
+            to="/profile"
+            onClick={handleClose}
+            className="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-white/5"
+          >
             <div className="w-9 h-9 rounded-full border border-white/15 bg-white/10 backdrop-blur-md flex items-center justify-center flex-shrink-0">
               <UserIcon className="w-5 h-5 text-rain-mist" />
             </div>
 
             <div className="min-w-0">
-              <NavLink
-                to="/profile"
-                onClick={handleClose}
-                className="text-sm font-medium text-fog-silver truncate hover:text-rain-mist transition-colors"
-              >
+              <span className="block truncate text-sm font-medium text-fog-silver">
                 {user?.name}
-              </NavLink>
+              </span>
 
               <p className="text-xs text-cloud-grey truncate capitalize">
                 {getUserRoleLabel()}
               </p>
             </div>
-          </div>
+          </NavLink>
         )}
       </div>
     );

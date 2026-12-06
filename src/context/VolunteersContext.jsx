@@ -612,12 +612,12 @@ export const VolunteersProvider = ({ children }) => {
   );
 
   const getTeamMessages = useCallback(
-    async (teamId) => {
-      setError(null);
+    async (teamId, { silent = false } = {}) => {
+      if (!silent) setError(null);
       try {
         return await serviceGetVolunteerTeamMessages(user, teamId);
       } catch (err) {
-        setError(err.message ?? 'Could not load team messages');
+        if (!silent) setError(err.message ?? 'Could not load team messages');
         throw err;
       }
     },

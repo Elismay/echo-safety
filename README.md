@@ -316,10 +316,14 @@ These are potential next steps, not implemented features:
 - Evaluate further code splitting for the large map-related production chunk.
 - Expand coordination and resilience features for real emergency-response deployments.
 
+
 ## Contributors
 
-**Elisamy Brahim** appears as the author in the local Git history inspected for this README. No repository hosting URL or contributor profile link is configured in this checkout.
+- **Elisamy Brahim**
+- **Fatima Aziz**
+- **Ayoub Sousaid**
 
+**GitHub Repository:** [Echo Safety](https://github.com/Elismay/echo-safety)
 ## License
 
 No license has been specified in this repository; a `LICENSE` file is not present.

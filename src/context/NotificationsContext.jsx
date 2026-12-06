@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { NotificationsContext } from './notificationsContext';
 import { useAuth } from '../hooks/useAuth';
+import { useLiveSync } from '../hooks/useLiveSync';
 import {
   initializeNotifications,
   getNotificationsForUser,
@@ -82,6 +83,22 @@ export const NotificationsProvider = ({ children }) => {
       mounted = false;
     };
   }, [isAuthLoading, isAuthenticated, user]);
+
+  // Pull in notifications created elsewhere (other tab / other user's action)
+  // without toggling isLoading, so lists and the unread badge update in place.
+  const syncNotifications = useCallback(async () => {
+    if (!isAuthenticated || !user) return;
+    const data = await getNotificationsForUser(user);
+    const next = Array.isArray(data) ? data : [];
+    setNotifications((current) =>
+      JSON.stringify(current) === JSON.stringify(next) ? current : next,
+    );
+  }, [isAuthenticated, user]);
+
+  useLiveSync(syncNotifications, {
+    enabled: isAuthenticated && Boolean(user) && !isAuthLoading && !isLoading,
+    storageKeys: ['echo-safety-notifications'],
+  });
 
   const announceNewIncident = useCallback(
     async (incident) => {

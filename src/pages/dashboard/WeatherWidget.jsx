@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import WeatherIcon from '../../components/weather/WeatherIcon';
 import AnimatedNumber from '../../components/common/AnimatedNumber';
+import { WeatherWidgetSkeleton } from '../../components/skeletons/WeatherSkeletons';
 import { getWeatherCodeInfo } from '../../utils/weatherCodes';
 import { useWeather } from '../../hooks/useWeather';
 
@@ -23,7 +24,7 @@ const WeatherWidget = () => {
         <span className={`weather-widget-status weather-widget-status--${statusTone}`}>{status}</span>
       </div>
       {loading && !current ? (
-        <div className="p-6 text-center text-sm text-cloud-grey">{t('weather.loading')}</div>
+        <WeatherWidgetSkeleton label={t('weather.loading')} />
       ) : !current ? (
         <div className="p-6 text-center text-sm text-cloud-grey">{t('weather.unavailable')}</div>
       ) : (

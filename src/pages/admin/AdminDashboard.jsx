@@ -45,6 +45,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { useTranslation } from "react-i18next";
 import AnimatedNumber from "../../components/common/AnimatedNumber";
 import ChartViewport from "../../components/common/ChartViewport";
+import AdminDashboardSkeleton from "../../components/skeletons/AdminDashboardSkeleton";
 
 // --------------------------------------------------
 // Configuration
@@ -185,7 +186,7 @@ const StatCard = ({ title, value, description, icon: Icon, iconStyle }) => {
               transition: { duration: 0.16 },
             }
       }
-      className="relative min-h-[150px] overflow-hidden rounded-[20px] border border-rain-mist/20 bg-[#1B334A]/80 backdrop-blur-2xl p-5 shadow-[0_18px_45px_rgba(6,20,35,0.18)]"
+      className="relative min-h-[150px] overflow-hidden rounded-[20px] border border-rain-mist/20 bg-[#1B334A]/80 backdrop-blur-md p-5 shadow-[0_18px_45px_rgba(6,20,35,0.18)]"
     >
       <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-rain-mist/70 via-rain-mist/10 to-transparent" />
       <div className="flex h-full items-start justify-between gap-3">
@@ -220,7 +221,7 @@ const StatCard = ({ title, value, description, icon: Icon, iconStyle }) => {
 const ChartCard = ({ title, subtitle, children }) => (
   <motion.section
     variants={CARD_VARIANTS}
-    className="relative overflow-hidden rounded-[22px] border border-rain-mist/20 bg-[#163047]/82 backdrop-blur-2xl p-5 shadow-[0_18px_50px_rgba(6,20,35,0.16)] min-w-0"
+    className="relative overflow-hidden rounded-[22px] border border-rain-mist/20 bg-[#163047]/82 backdrop-blur-md p-5 shadow-[0_18px_50px_rgba(6,20,35,0.16)] min-w-0"
   >
     <div className="absolute inset-x-0 top-0 h-px bg-rain-mist/35" />
     <div className="mb-4 flex items-end justify-between gap-4">
@@ -279,7 +280,7 @@ const RecentReports = ({ reports, users }) => {
   return (
     <motion.section
       variants={CARD_VARIANTS}
-      className="relative overflow-hidden rounded-[22px] border border-rain-mist/20 bg-[#163047]/82 backdrop-blur-2xl p-5 shadow-[0_18px_50px_rgba(6,20,35,0.16)] min-w-0"
+      className="relative overflow-hidden rounded-[22px] border border-rain-mist/20 bg-[#163047]/82 backdrop-blur-md p-5 shadow-[0_18px_50px_rgba(6,20,35,0.16)] min-w-0"
     >
       <div className="absolute inset-x-0 top-0 h-px bg-rain-mist/35" />
       <div className="flex items-center justify-between gap-3 mb-5">
@@ -413,7 +414,7 @@ const QuickAccess = () => {
   return (
     <motion.section
       variants={CARD_VARIANTS}
-      className="relative overflow-hidden rounded-[22px] border border-rain-mist/20 bg-[#163047]/82 backdrop-blur-2xl p-5 shadow-[0_18px_50px_rgba(6,20,35,0.16)]"
+      className="relative overflow-hidden rounded-[22px] border border-rain-mist/20 bg-[#163047]/82 backdrop-blur-md p-5 shadow-[0_18px_50px_rgba(6,20,35,0.16)]"
     >
       <div className="absolute inset-x-0 top-0 h-px bg-rain-mist/35" />
       <div className="mb-5">
@@ -660,28 +661,16 @@ const AdminDashboard = () => {
       mobileViewport.removeEventListener("change", handleViewportChange);
   }, []);
 
-  const isPageLoading = incidentsLoading || isUsersLoading;
+  // Show the skeleton only for the first load. During a manual refresh the
+  // current data stays on screen (the refresh button already spins).
+  const isPageLoading =
+    (incidentsLoading && safeIncidents.length === 0) ||
+    (isUsersLoading && safeUsers.length === 0);
   const pageError = incidentsError;
 
   if (isPageLoading) {
     return (
-      <div className="space-y-6">
-        <div className="h-28 rounded-2xl bg-rain-blue/10 animate-pulse" />
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-          {Array.from({ length: 9 }).map((_, index) => (
-            <div
-              key={index}
-              className="h-36 rounded-2xl bg-rain-blue/10 animate-pulse"
-            />
-          ))}
-        </div>
-
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-          <div className="h-80 rounded-2xl bg-rain-blue/10 animate-pulse" />
-          <div className="h-80 rounded-2xl bg-rain-blue/10 animate-pulse" />
-        </div>
-      </div>
+      <AdminDashboardSkeleton label={t("common:actions.loading")} />
     );
   }
 
@@ -722,7 +711,7 @@ const AdminDashboard = () => {
       className="space-y-7"
     >
       {/* Dashboard Header */}
-      <header className="relative overflow-hidden rounded-[24px] border border-rain-mist/25 bg-[#1A354D]/78 backdrop-blur-2xl p-6 sm:p-8 shadow-[0_24px_60px_rgba(6,20,35,0.22)]">
+      <header className="relative overflow-hidden rounded-[24px] border border-rain-mist/25 bg-[#1A354D]/78 backdrop-blur-md p-6 sm:p-8 shadow-[0_24px_60px_rgba(6,20,35,0.22)]">
         <div className="absolute inset-y-0 left-0 w-1 bg-rain-mist/70" />
         <div className="relative z-10">
           <div className="flex items-center gap-2 text-rain-mist text-xs font-semibold">
@@ -798,7 +787,8 @@ const AdminDashboard = () => {
         <motion.div
           variants={GRID_VARIANTS}
           initial={shouldReduceMotion ? false : "hidden"}
-          animate="visible"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.15 }}
           className="grid grid-cols-1 xl:grid-cols-[0.85fr_1.15fr] gap-5"
         >
           {/* Pie Chart */}
@@ -812,10 +802,12 @@ const AdminDashboard = () => {
               <ChartViewport
                 className="h-[300px] w-full"
                 shouldReduceMotion={shouldReduceMotion}
+                mountInView
+                threshold={0.25}
               >
                 {(isAnimationActive) => (
                 <ResponsiveContainer width="100%" height="100%">
-                  <PieChart key={isAnimationActive ? "visible" : "hidden"}>
+                  <PieChart>
                     <Pie
                       data={statusChartData}
                       dataKey="value"
@@ -829,11 +821,7 @@ const AdminDashboard = () => {
                       animationDuration={700}
                     >
                       {statusChartData.map((entry) => (
-                        <Cell
-                          key={entry.name}
-                          fill={entry.color}
-                          style={{ filter: `drop-shadow(0 0 6px ${entry.color}55)` }}
-                        />
+                        <Cell key={entry.name} fill={entry.color} />
                       ))}
                     </Pie>
 
@@ -873,11 +861,12 @@ const AdminDashboard = () => {
               <ChartViewport
                 className="h-[300px] w-full"
                 shouldReduceMotion={shouldReduceMotion}
+                mountInView
+                threshold={0.25}
               >
                 {(isAnimationActive) => (
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
-                    key={isAnimationActive ? "visible" : "hidden"}
                     data={typeChartData}
                     margin={{
                       top: 10,
@@ -934,7 +923,6 @@ const AdminDashboard = () => {
                       maxBarSize={48}
                       isAnimationActive={isAnimationActive}
                       animationDuration={400}
-                      style={{ filter: "drop-shadow(0 0 8px rgba(105,185,232,0.28))" }}
                     />
                   </BarChart>
                 </ResponsiveContainer>
