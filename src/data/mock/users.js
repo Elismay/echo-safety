@@ -1,18 +1,11 @@
-/**
- * Mock users for Echo Safety authentication system.
- *
- * SECURITY NOTE: Password hashes below are MOCK/DEMO ONLY.
- * They use a simple deterministic "hash" for development demonstration.
- * DO NOT USE IN PRODUCTION. Real authentication must use server-side
- * bcrypt/argon2 hashing with proper salt (handled by Supabase or similar backend).
- */
 
+/* lhachi its just example  */
 const mockHash = (password) => `mock-hash-${password}`;
 
 export const mockUsers = [
   {
     id: 1,
-    name: 'Ahmed Hassan',
+    name: 'Ahmed',
     email: 'ahmed@example.com',
     passwordHash: mockHash('password123'),
     role: 'user',
@@ -25,8 +18,8 @@ export const mockUsers = [
   },
   {
     id: 2,
-    name: 'Lina Khaled',
-    email: 'lina.pending@example.com',
+    name: 'Khaled',
+    email: 'Khaled@example.com',
     passwordHash: mockHash('password123'),
     role: 'user',
     volunteerStatus: 'pending',
@@ -38,7 +31,7 @@ export const mockUsers = [
   },
   {
     id: 3,
-    name: 'Super Administrator',
+    name: ' Administrator',
     email: 'admin@example.com',
     passwordHash: mockHash('admin123'),
     role: 'admin',
@@ -51,9 +44,9 @@ export const mockUsers = [
   },
   {
     id: 4,
-    name: 'Volunteer Coordinator',
-    email: 'mini.admin@example.com',
-    passwordHash: mockHash('miniadmin123'),
+    name: 'Volunteer Manager',
+    email: 'Manager@example.com',
+    passwordHash: mockHash('Manager123'),
     role: 'operations_manager',
     volunteerStatus: null,
     accountStatus: 'active',
@@ -64,7 +57,7 @@ export const mockUsers = [
   },
   {
     id: 5,
-    name: 'Youssef Salem',
+    name: 'blocked',
     email: 'blocked@example.com',
     passwordHash: mockHash('password123'),
     role: 'user',
@@ -98,8 +91,8 @@ export const mockUsers = [
   },
   {
     id: 7,
-    name: 'SANDALA ABDELKARIM  ',
-    email: 'noor@example.com',
+    name: 'sandalaa abdlkarim  ',
+    email: 'sandalaa@example.com',
     passwordHash: mockHash('password123'),
     role: 'user',
     volunteerStatus: null,

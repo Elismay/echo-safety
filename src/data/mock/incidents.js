@@ -11,7 +11,7 @@ export const mockIncidents = [
     y: 32,
     location: 'Boulevard Abdelmoumen, Sidi Maarouf, Casablanca',
     createdAt: '2026-11-15T14:30:00Z',
-    reporterName: 'Ahmed Benali',
+    reporterName: 'Ahmed',
     reporterId: 1,
     images: []
   },
@@ -27,7 +27,7 @@ export const mockIncidents = [
     y: 18,
     location: 'Avenue des FAR, Ifrane',
     createdAt: '2026-11-14T10:15:00Z',
-    reporterName: 'Fatima Zahraoui',
+    reporterName: 'Khaled',
     reporterId: 2,
     images: []
   },
@@ -43,7 +43,7 @@ export const mockIncidents = [
     y: 55,
     location: 'Route Nationale 8, Tizi n\'Test, Taroudant Province',
     createdAt: '2026-11-13T16:45:00Z',
-    reporterName: 'Mohammed El Amrani',
+    reporterName: 'Ahmed',
     reporterId: 1,
     images: []
   },
@@ -59,7 +59,7 @@ export const mockIncidents = [
     y: 22,
     location: 'Forêt de la Maamora, Kenitra Province',
     createdAt: '2026-11-15T11:20:00Z',
-    reporterName: 'Youssef Tazi',
+    reporterName: 'Khaled',
     reporterId: 2,
     images: []
   },
@@ -75,8 +75,8 @@ export const mockIncidents = [
     y: 28,
     location: 'National Road 1, Km 62, Mohammedia',
     createdAt: '2026-11-15T08:30:00Z',
-    reporterName: 'Karim El Fassi',
-    reporterId: 1,
+    reporterName: 'sandalaa abdlkarim',
+    reporterId: 7,
     images: []
   },
   {
@@ -91,8 +91,8 @@ export const mockIncidents = [
     y: 25,
     location: 'Route Régionale 407, Sidi Slimane Province',
     createdAt: '2026-11-12T14:00:00Z',
-    reporterName: 'Omar Bennis',
-    reporterId: 2,
+    reporterName: 'OTGROU HASSAN',
+    reporterId: 6,
     images: []
   },
   {
@@ -107,7 +107,7 @@ export const mockIncidents = [
     y: 12,
     location: 'Boulevard Mohamed V, Tetouan',
     createdAt: '2026-11-14T06:45:00Z',
-    reporterName: 'Amina Bouazza',
+    reporterName: 'Ahmed',
     reporterId: 1,
     images: []
   },
@@ -123,7 +123,7 @@ export const mockIncidents = [
     y: 10,
     location: 'Zone Portuaire, Tanger',
     createdAt: '2026-11-15T09:10:00Z',
-    reporterName: 'Hassan El Idrissi',
+    reporterName: 'Khaled',
     reporterId: 2,
     images: []
   },
@@ -139,8 +139,8 @@ export const mockIncidents = [
     y: 38,
     location: 'Route Nationale 9, Km 45, Azilal Province',
     createdAt: '2026-11-14T11:30:00Z',
-    reporterName: 'Samira Chakir',
-    reporterId: 1,
+    reporterName: 'sandalaa abdlkarim',
+    reporterId: 7,
     images: []
   },
   {
@@ -155,8 +155,72 @@ export const mockIncidents = [
     y: 65,
     location: 'Avenue Hassan II, Talborjt, Agadir',
     createdAt: '2026-11-12T07:20:00Z',
-    reporterName: 'Rachid Amrani',
+    reporterName: 'OTGROU HASSAN',
+    reporterId: 6,
+    images: []
+  },
+  {
+    id: 11,
+    title: 'Road Diversion - Oued Chqouq Bridge Works (Hôtel Bougafer)',
+    description: 'Road closed and traffic diverted on National Road 10 near Hôtel Bougafer due to ongoing construction of the Oued Chqouq flood-protection bridge. Drivers must follow temporary diversion signs.',
+    type: 'blocked-road',
+    status: 'Processing',
+    latitude: 31.503131,
+    longitude:  -5.540688,
+    x: 56,
+    y: 47,
+    location: 'Boulevard Mohamed V, Route Nationale 10 (Near Hôtel Bougafer), Tinghir',
+    createdAt: '2026-11-10T09:30:00Z',
+    reporterName: 'Ahmed',
+    reporterId: 1,
+    images: []
+  },
+  {
+    id: 12,
+    title: 'Bridge Construction - Oued Imider (N10)',
+    description: 'Ongoing bridge construction works over Oued Imider along National Road 10. Single-lane diversion active with speed restrictions and heavy machinery operating near the wadi crossing.',
+    type: 'infrastructure',
+    status: 'Processing',
+    latitude: 31.37027,
+    longitude: -5.79165,
+    x: 55,
+    y: 48,
+    location: 'Oued Imider, Route Nationale 10, Tinghir Province',
+    createdAt: '2026-10-03T11:00:00Z',
+    reporterName: 'Khaled',
     reporterId: 2,
+    images: []
+  },
+  {
+    id: 13,
+    title: 'Blocked Road - N10 Eastern Entrance Widening Works',
+    description: 'Road widening and reinforcement works at the eastern entrance of Tinghir on National Road 10 causing traffic bottlenecks and partial lane closures.',
+    type: 'blocked-road',
+    status: 'Verified',
+    latitude: 31.5120,
+    longitude: -5.5050,
+    x: 57,
+    y: 47,
+    location: 'Entrée Est, Route Nationale 10, Tinghir',
+    createdAt: '2026-09-02T14:15:00Z',
+    reporterName: 'sandalaa abdlkarim',
+    reporterId: 7,
+    images: []
+  },
+  {
+    id: 14,
+    title: 'Flash Flood - Touroug & Oued Todra Overflow',
+    description: 'Heavy rainfall triggered wadi flooding in Tinghir Province, cutting off rural road access around Touroug and prompting precautionary evacuations near low-lying riverbanks.',
+    type: 'flood',
+    status: 'Verified',
+    latitude: 31.4250,
+    longitude: -4.8350,
+    x: 62,
+    y: 48,
+    location: 'Commune de Touroug, Tinghir Province',
+    createdAt: '2026-10-12T16:20:00Z',
+    reporterName: 'Ahmed',
+    reporterId: 1,
     images: []
   }
 ];
